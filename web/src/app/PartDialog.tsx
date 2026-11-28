@@ -244,7 +244,7 @@ function Form(props: { title: string; item: PartItem | null; items: PartItem[]; 
                 }}
                 options={[
                   ...(optional ? [{ value: "", label: t("part.pin.none") }] : []),
-                  ...boardPins.map(([number, info]) => ({ value: number, label: pinLabel(number, info) })),
+                  ...boardPins.map(([number, info]) => ({ value: number, label: pinLabel(number, info, board) })),
                 ]}
                 testid={`part-pin-${pin.role}`}
               />

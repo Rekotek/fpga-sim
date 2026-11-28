@@ -351,6 +351,7 @@
   "pin.status.onboard": "деталь платы",
   "pin.status.header": "гребёнка",
   "pin.status.clock": "такт",
+  "pin.status.clockSource": "такт {label}",
   "pin.status.forbidden": "запретный",
   "binding.title": "Привязка выводов",
   "binding.fromCst": "Действует файл привязки {file}: таблица только для чтения.",

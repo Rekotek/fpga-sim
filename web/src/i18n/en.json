@@ -351,6 +351,7 @@
   "pin.status.onboard": "onboard part",
   "pin.status.header": "header",
   "pin.status.clock": "clock",
+  "pin.status.clockSource": "clock {label}",
   "pin.status.forbidden": "forbidden",
   "binding.title": "Pin binding",
   "binding.fromCst": "Constraint file {file} is in effect: the table is read-only.",

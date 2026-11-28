@@ -196,7 +196,7 @@ def test_clock_extra_on_board_with_two_clocks(tmp_path: Path) -> None:
     """Tang Nano 20K has one clock pin, so the second clock is checked on an invented board."""
     board = json.loads((REPO / "boards" / "tang-nano-20k.json").read_text(encoding="utf-8"))
     board["id"] = "two-clocks"
-    board["clocks"].append({"id": "osc2", "pin": 10, "hz": 12000000, "label": "12 МГц"})
+    board["clocks"].append({"id": "osc2", "pin": 10, "hz": 12000000, "label": {"ru": "12 МГц", "en": "12 MHz"}})
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "two-clocks.json").write_text(json.dumps(board), encoding="utf-8")
     os.symlink(REPO / "spec", tmp_path / "spec")

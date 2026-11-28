@@ -11,7 +11,7 @@
   },
   "io": { "standard": "LVCMOS33", "voltage": 3.3 },
   "clocks": [
-    { "id": "osc27", "pin": 4, "hz": 27000000, "label": "27 МГц" }
+    { "id": "osc27", "pin": 4, "hz": 27000000, "label": { "ru": "27 МГц", "en": "27 MHz" } }
   ],
   "pins": {
     "4":  { "name": "CLK_27M", "status": "clock" },
@@ -114,10 +114,10 @@
     { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [59, 60, 61, 62], "since": null }
   ],
   "shared": [
-    { "pins": [17, 18, 19, 20], "users": ["LED2–LED5", "джойстик 2"] },
-    { "pins": [33, 34, 35, 36, 37, 38, 39, 40, 25, 26], "users": ["HDMI", "разъём RGB LCD"] },
-    { "pins": [52, 53], "users": ["EDID HDMI", "джойстик 1"] },
-    { "pins": [71, 72], "users": ["джойстик 1", "макетка"] }
+    { "pins": [17, 18, 19, 20], "users": [{ "ru": "LED2–LED5", "en": "LED2–LED5" }, { "ru": "джойстик 2", "en": "joystick 2" }] },
+    { "pins": [33, 34, 35, 36, 37, 38, 39, 40, 25, 26], "users": [{ "ru": "HDMI", "en": "HDMI" }, { "ru": "разъём RGB LCD", "en": "RGB LCD connector" }] },
+    { "pins": [52, 53], "users": [{ "ru": "EDID HDMI", "en": "HDMI EDID" }, { "ru": "джойстик 1", "en": "joystick 1" }] },
+    { "pins": [71, 72], "users": [{ "ru": "джойстик 1", "en": "joystick 1" }, { "ru": "макетка", "en": "breadboard" }] }
   ],
   "geometry": {
     "unit": "mm",

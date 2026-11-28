@@ -78,15 +78,21 @@ describe("английский текст в данных", () => {
     expect(problemsOf("spec/diagnostics.json")).toEqual([]);
   });
 
-  it("пометки выводов и устройства плат", () => {
+  it("пометки выводов, устройства, такты и общие группы плат", () => {
     for (const file of readdirSync(new URL("boards/", ROOT)).filter((f) => f.endsWith(".json"))) {
       const board = readJson(`boards/${file}`) as {
         pins: Record<string, { note?: unknown }>;
         devices: { label: unknown }[];
+        clocks: { label?: unknown }[];
+        shared: { users: unknown[] }[];
       };
       for (const [pin, info] of Object.entries(board.pins))
         if (info.note !== undefined) expect(typeof info.note, `${file} вывод ${pin}`).toBe("object");
       for (const device of board.devices) expect(typeof device.label, file).toBe("object");
+      for (const clock of board.clocks)
+        if (clock.label !== undefined) expect(typeof clock.label, `${file} такт`).toBe("object");
+      for (const group of board.shared)
+        for (const user of group.users) expect(typeof user, `${file} общая группа`).toBe("object");
       expect(problemsOf(`boards/${file}`)).toEqual([]);
     }
   });
