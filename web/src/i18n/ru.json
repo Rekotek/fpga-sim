@@ -379,6 +379,7 @@
   "binding.problem.PINS_NO_PORT": "Такого порта у верхнего модуля нет.",
   "binding.problem.PINS_NO_PIN": "Вывода {pin} у платы нет.",
   "binding.problem.PINS_PIN_TWICE": "Вывод {pin} занят двумя портами.",
+  "binding.problem.DEVICE_NOT_MODELED": "Вывод {pin} ведёт к устройству «{device}». Модели устройства в симуляторе пока нет: она появится в версии {since}.",
   "binding.export": "Выгрузить как .cst",
   "binding.exported": "Создан файл {file}; поле pins очищено.",
   "part.addTitle": "Добавить деталь",

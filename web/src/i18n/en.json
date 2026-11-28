@@ -379,6 +379,7 @@
   "binding.problem.PINS_NO_PORT": "The top module has no such port.",
   "binding.problem.PINS_NO_PIN": "The board has no pin {pin}.",
   "binding.problem.PINS_PIN_TWICE": "Pin {pin} is used by two ports.",
+  "binding.problem.DEVICE_NOT_MODELED": "Pin {pin} goes to the device “{device}”. The simulator has no model of the device yet: it will come in version {since}.",
   "binding.export": "Export as .cst",
   "binding.exported": "File {file} created; pins field cleared.",
   "part.addTitle": "Add part",

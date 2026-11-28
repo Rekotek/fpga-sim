@@ -106,6 +106,40 @@ describe("привязка из поля pins", () => {
     }
   });
 
+  test("вывод устройства без модели: привязка остаётся, есть предупреждение DEVICE_NOT_MODELED", () => {
+    const hdmi = { ru: "HDMI", en: "HDMI" };
+    const binding = bindPins(board, ports, { "led[0]": { pin: 33 }, "led[1]": { pin: 83 } });
+    expect(binding.pins).toHaveLength(2);
+    expect(binding.problems).toEqual([
+      { code: "DEVICE_NOT_MODELED", severity: "warning", name: "led[0]", pin: 33, device: hdmi, since: 2 },
+      {
+        code: "DEVICE_NOT_MODELED",
+        severity: "warning",
+        name: "led[1]",
+        pin: 83,
+        device: { ru: "TF-карта", en: "TF card" },
+        since: 3,
+      },
+    ]);
+    // The same note for a binding read from a .cst file (the server response).
+    expect(bindResolved(board, { ports, pins: binding.pins, clock: null }).problems).toEqual(binding.problems);
+  });
+
+  test("флеш-память без версии модели: только PIN_FORBIDDEN, без второго предупреждения", () => {
+    const binding = bindPins(board, ports, { "led[0]": { pin: 59 } });
+    expect(binding.problems.map((p) => p.code)).toEqual(["PIN_FORBIDDEN"]);
+    expect(bindResolved(board, { ports, pins: binding.pins, clock: null }).problems.map((p) => p.code)).toEqual([
+      "PIN_FORBIDDEN",
+    ]);
+  });
+
+  test("Tang Nano 9K: выводы TF-карты на гребёнке дают предупреждение", () => {
+    const nano9k = boardById("tang-nano-9k");
+    if (!nano9k) throw new Error("нет файла платы 9K");
+    const binding = bindPins(nano9k, ports, { "led[0]": { pin: 36 } });
+    expect(binding.problems.map((p) => [p.code, p.pin, p.since])).toEqual([["DEVICE_NOT_MODELED", 36, 3]]);
+  });
+
   test("нет вывода у платы, нет порта у схемы", () => {
     const binding = bindPins(board, ports, { clk: { pin: 999 }, nope: { pin: 74 }, "led[7]": { pin: 75 } });
     expect(binding.pins).toEqual([]);

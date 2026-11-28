@@ -4,7 +4,7 @@
 // the interface does not parse the design text.
 import type { Resolved, ResolvedPin, ResolvedPort } from "../build/types";
 import type { Pull } from "../sim/messages";
-import { DEFAULT_BOARD, type Board, type PartDescription, type SettingField } from "./assets";
+import { DEFAULT_BOARD, type Board, type LocalizedText, type PartDescription, type SettingField } from "./assets";
 
 export interface PinBinding {
   pin: number;
@@ -108,13 +108,17 @@ export interface BindRow {
   pull: Pull;
 }
 
-export type BindCode = "PINS_NO_PORT" | "PINS_NO_PIN" | "PINS_PIN_TWICE" | "PIN_FORBIDDEN" | "CLOCK_EXTRA";
+export type BindCode =
+  "PINS_NO_PORT" | "PINS_NO_PIN" | "PINS_PIN_TWICE" | "PIN_FORBIDDEN" | "CLOCK_EXTRA" | "DEVICE_NOT_MODELED";
 
 export interface BindProblem {
   code: BindCode;
   severity: "error" | "warning";
   name: string;
   pin: number | null;
+  // DEVICE_NOT_MODELED only: the board device label (text per language) and the version of its model.
+  device?: LocalizedText;
+  since?: number;
 }
 
 export interface Binding {
@@ -150,6 +154,22 @@ function finish(board: Board, ports: readonly ResolvedPort[], rows: BindRow[], p
     if (!source || row.pin === null || port?.dir !== "in" || port.width !== 1) continue;
     if (clock === null) clock = { port: row.port, pin: row.pin, hz: source.hz };
     else problems.push({ code: "CLOCK_EXTRA", severity: "warning", name: row.name, pin: row.pin });
+  }
+  // A board device without a model, as on the server (resolve.py, decision 110): a device with a version
+  // gives a note; a forbidden pin already has PIN_FORBIDDEN and gets no second message.
+  for (const row of rows) {
+    if (row.pin === null || board.pins[String(row.pin)]?.status === "forbidden") continue;
+    const pin = row.pin;
+    const device = board.devices.find((d) => d.since !== null && d.pins.includes(pin));
+    if (device?.since == null) continue;
+    problems.push({
+      code: "DEVICE_NOT_MODELED",
+      severity: "warning",
+      name: row.name,
+      pin,
+      device: device.label,
+      since: device.since,
+    });
   }
   return { rows, pins, clock, problems };
 }

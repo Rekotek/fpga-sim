@@ -207,6 +207,29 @@ test("привязка к выводам 59–62 показывает преду
   await expect(page.getByTestId("bind-warning")).toHaveCount(0);
 });
 
+test("привязка к выводу HDMI сразу показывает в окне, что модели устройства нет", async ({ page }) => {
+  await openWithoutCst(page);
+  await page.getByTestId("binding-open").click();
+  await bind(page, "led[2]", 33);
+  await expect.poll(() => pinOf(page, "led[2]")).toBe(33);
+  const warning = page.getByTestId("bind-warning");
+  await expect(warning).toHaveAttribute("data-code", "DEVICE_NOT_MODELED");
+  await expect(warning).toContainText("33");
+  await expect(warning).toContainText("«HDMI»");
+  await expect(warning).toContainText("версии 2");
+  expect(await sim(page, (api) => api.binding().problems)).toEqual([
+    { code: "DEVICE_NOT_MODELED", name: "led[2]", pin: 33 },
+  ]);
+  // The server gives the same note on check: it shows in the "Messages" tab.
+  await expect
+    .poll(() => sim(page, (api) => api.messages().map((m) => m.code)), { timeout: 15_000 })
+    .toContain("DEVICE_NOT_MODELED");
+  // A free pin gives no warning.
+  await bind(page, "led[2]", 75);
+  await expect.poll(() => pinOf(page, "led[2]")).toBe(75);
+  await expect(warning).toHaveCount(0);
+});
+
 test("debounce: при bounceMs = 5 счётчик без подавления растёт больше чем на 1 за нажатие, с подавлением — ровно на 1", async ({
   page,
 }) => {

@@ -9,8 +9,8 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: clock labels and shared pin users of board files as text per language (decision 184),
-deployed on 2026-11-28.
+Latest work: the binding dialog shows the note about a board device without a model (decision 186),
+not deployed.
 
 ## Next tasks
 
@@ -101,6 +101,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   The pin choice lists of the binding and part dialogs name the clock source: "4 CLK_27M — такт 27 МГц".
   The tooltip on the board drawing was not possible: the clock pins are on no header. Deployed: server
   `20261128-2027-58b928c`, static files `20261128-2028-58b928c`.
+- **2026-11-28.** The binding dialog shows the note `DEVICE_NOT_MODELED` under the port row at once
+  after a pin of a board device without a model is chosen (HDMI, I2S, MS5351, TF), for the `pins` field
+  and a `.cst` file (decision 186). Before, it was visible only in the "Messages" tab after a build.
+  Not deployed.
 
 ## Deployments
 
@@ -176,6 +180,9 @@ The 9K board:
 - There are no lessons for 9K: `~/fpga` holds only lessons for 20K.
 - The source does not name the purpose of pins 31, 32, 63, 79–85; the pins of flash memory, PSRAM
   and JTAG are not in the board file.
+- The `explain` of `DEVICE_NOT_MODELED` in `spec/diagnostics.json` says the port output goes nowhere
+  and the input reads as 0. On the 9K the TF pins 36–39 are on a header: a breadboard part there is
+  simulated, and the sentence is not true for it (found with decision 185).
 
 Interface:
 
@@ -185,8 +192,6 @@ Interface:
   cell is changed in `fpgasim.json`.
 - For a part with several pins (UART on the breadboard), dragging a wire does not work: the pins are
   chosen in the dialog.
-- The notice `DEVICE_NOT_MODELED` in the binding dialog: for now it is visible only on the
-  "Messages" tab after a build (decision 110).
 - `devices` on the drawing itself: in the board file they have no coordinates, and the format needs
   a change (decision 53).
 - Entering hexadecimal codes in the terminal line; keeping the terminal log between runs (decision
