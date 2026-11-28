@@ -9,12 +9,17 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: breadboard parts move with the mouse and wires start at pin terminals (decision 187), not
-deployed yet.
+Latest work: breadboard parts move with the mouse and wires start at pin terminals (decision 187),
+deployed on 2026-11-29.
 
 ## Next tasks
 
-The author has named no tasks. Open items are in the "Open" sections below. The postponed work of
+The author's task of 2026-11-28: the interface items of "Open: deferred → Interface", in order ("design,
+fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187). Next: `devices`
+on the drawing, which needs a board file format change and the author's consent; then the terminal,
+the waveform and VCD items. The design work (a part dialog on a click, WS2812 size) is the designer's,
+the author did not name it. Whether the server and core items belong to "further" is to be asked when
+the interface items are done. Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge: do not start without the author's command.
 
@@ -114,15 +119,16 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   Deployed: static files `20261128-2158-6d59983`.
 - **2026-11-29.** Breadboard parts move between cells with the mouse; a drop on an occupied cell swaps
   the parts. Under each part is a row of pin terminals, and a wire is dragged from a terminal for every
-  part type, the UART and the button included (decision 187, the author chose the gesture). Not deployed.
+  part type, the UART and the button included (decision 187, the author chose the gesture). Deployed:
+  static files `20261128-2312-5bca567`.
 
 ## Deployments
 
-Now (2026-11-28): build server `20261128-2027-58b928c` (clock labels of board files in two languages,
-decision 184; core 0.2.2 unchanged) and static files `20261128-2158-6d59983` (the `explain` of
-`DEVICE_NOT_MODELED` covers a breadboard part on a header pin; the previous static files are
-`20261128-2125-cdf3a92`, the device note in the binding dialog, decision 186); after them
-`make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set. The previous server is
+Now (2026-11-29): build server `20261128-2027-58b928c` (clock labels of board files in two languages,
+decision 184; core 0.2.2 unchanged) and static files `20261128-2312-5bca567` (breadboard parts move
+with the mouse, wires start at pin terminals, decision 187; the previous static files are
+`20261128-2158-6d59983`, the `explain` of `DEVICE_NOT_MODELED` for a breadboard part on a header pin);
+after them `make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set. The previous server is
 `20261125-2244-028f6f8` (refusals in the interface language, decision 183).
 The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant] enabled = true`, the key is `/etc/fpgasim/anthropic.key`; `/v1/info` answers
 `{"enabled": true, "model": "claude-sonnet-5-5"}`. Without `FPGASIM_USER_LOGIN` and
