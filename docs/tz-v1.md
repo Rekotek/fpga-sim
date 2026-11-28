@@ -1441,7 +1441,7 @@ End-to-end tests check behavior by this data, not by Canvas pixels.
 - Open ports: 22, 80, 443.
 - The build image is built on the VPS itself: the author's Mac has a different processor architecture, and the project build time must be measured where it will be in use. The Dockerfile must also build on a Mac, for development and tests.
 - Deployment: `make deploy-server`. The script `deploy/deploy.sh` sends the repository over SSH (the SSH host `VPS` of the site settings, decision 173; `fpga-build` in the author's deployment), builds the images, restarts Compose and checks `/v1/health`.
-- Rollback: the image tags are kept for the two previous deployments; `deploy/rollback.sh` returns the previous one.
+- Rollback: the image tags are kept for the previous deployment; `deploy/rollback.sh` returns it (decision 185).
 - Backups: once a day the service writes a copy of the accounts database to `/var/lib/fpgasim/backup` and keeps the last 14; the daily copy goes to Cloudflare R2 (`deploy/offsite-r2.sh`), and `make backup-accounts` fetches the last copy to the author's Mac; restore is `fpgasim-admin db restore` (`docs/tz-accounts.md`, sections 2.5 and 3.8; the procedure is in `docs/deploy-server.md`). The cache and keys have no copies: the cache can be rebuilt, and keys are issued anew.
 - Other services of the author may run on the VPS. The deployment scripts touch only the listed folders, their own Compose project and their own images.
 
