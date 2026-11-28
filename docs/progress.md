@@ -9,8 +9,8 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: clock labels and shared pin users of board files as text per language (decision 184),
-deployed on 2026-11-28.
+Latest work: the binding dialog shows the note about a board device without a model (decision 186),
+not deployed.
 
 ## Next tasks
 
@@ -101,6 +101,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   The pin choice lists of the binding and part dialogs name the clock source: "4 CLK_27M — такт 27 МГц".
   The tooltip on the board drawing was not possible: the clock pins are on no header. Deployed: server
   `20261128-2027-58b928c`, static files `20261128-2028-58b928c`.
+- **2026-11-28.** The binding dialog shows the note `DEVICE_NOT_MODELED` under the port row at once
+  after a pin of a board device without a model is chosen (HDMI, I2S, MS5351, TF), for the `pins` field
+  and a `.cst` file (decision 186). Before, it was visible only in the "Messages" tab after a build.
+  Not deployed.
 
 ## Deployments
 
@@ -185,8 +189,6 @@ Interface:
   cell is changed in `fpgasim.json`.
 - For a part with several pins (UART on the breadboard), dragging a wire does not work: the pins are
   chosen in the dialog.
-- The notice `DEVICE_NOT_MODELED` in the binding dialog: for now it is visible only on the
-  "Messages" tab after a build (decision 110).
 - `devices` on the drawing itself: in the board file they have no coordinates, and the format needs
   a change (decision 53).
 - Entering hexadecimal codes in the terminal line; keeping the terminal log between runs (decision

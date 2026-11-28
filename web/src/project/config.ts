@@ -109,12 +109,7 @@ export interface BindRow {
 }
 
 export type BindCode =
-  | "PINS_NO_PORT"
-  | "PINS_NO_PIN"
-  | "PINS_PIN_TWICE"
-  | "PIN_FORBIDDEN"
-  | "CLOCK_EXTRA"
-  | "DEVICE_NOT_MODELED";
+  "PINS_NO_PORT" | "PINS_NO_PIN" | "PINS_PIN_TWICE" | "PIN_FORBIDDEN" | "CLOCK_EXTRA" | "DEVICE_NOT_MODELED";
 
 export interface BindProblem {
   code: BindCode;

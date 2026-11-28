@@ -242,6 +242,11 @@ starts with a pointer to a later decision.
 
 - 183. Server and core refusals in the interface language
 - 184. Clock labels and shared pin users as text per language
+- 185. Two deployments are kept on the VPS, not three
+
+**2026-11-28. Author's tasks**
+
+- 186. The binding dialog shows the note about a board device without a model
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -2153,9 +2158,8 @@ a pin from `devices`. The note had no code, and the server did not read the `dev
 - A device without pins in the board file (SDRAM) gives no note: nothing can be bound to it.
 - The board file format and the protocol did not change. The binding is not part of the cache key,
   so the note arrives on a cache hit too.
-- The binding dialog in the interface does not show the note: it is visible in the "Messages"
-  tab after a build. Showing it in the dialog is recorded in "Open: deferred" of
-  `docs/progress.md`.
+- The binding dialog in the interface did not show the note: it was visible in the "Messages"
+  tab after a build. Since 2026-11-28 the dialog shows it too (decision 186).
 
 ## 2026-11-20. Interface design
 
@@ -3324,3 +3328,23 @@ board files stayed strings in decision 168, because nothing showed them.
   second rollback worked). To go back two deployments, deploy the older commit again.
 - The release log on the VPS still lists `20261123-1604-5fc1666`, whose images were removed by hand on
   2026-11-28. The next deployment removes the line: `prune` keeps only the last two lines.
+## 2026-11-28. Author's tasks
+
+### 186. The binding dialog shows the note about a board device without a model
+
+The author chose the item from "Open: deferred". Before, the note `DEVICE_NOT_MODELED` (decision 110)
+was visible only in the "Messages" tab after a build: a student who chose an HDMI pin in the dialog
+did not learn that the pin leads nowhere in the simulator.
+
+- The interface computes the note itself, in `finish()` of `web/src/project/config.ts`, by the same
+  rule as the server (`resolve.py`): a bound pin of a `devices` device with a `since` version gives the
+  note; a device with `since: null` gives none; a forbidden pin gets only `PIN_FORBIDDEN`. The rule
+  covers both binding sources: the `pins` field and a `.cst` file (the server's `resolved.pins`).
+- The note appears under the port row, as `PIN_FORBIDDEN` and `CLOCK_EXTRA` do, at once after the pin
+  is chosen, without waiting for the build. The text (`binding.problem.DEVICE_NOT_MODELED`) names the
+  pin, the device in the interface language and the version, and says what the port does without the
+  model: the output goes nowhere, the input reads as 0.
+- Pins that give the note: on the 20K the HDMI pins 33–40, I2S 51 and 54–56, MS5351 10, 11, 13 and TF
+  81–84; on the 9K the HDMI pins 68–75 and TF 36–39 (on a header).
+- The formats and the protocol did not change. `window.__fpgasim.binding().problems` keeps its shape
+  (`code`, `name`, `pin`).
