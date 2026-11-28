@@ -66,6 +66,8 @@ test("проект без .cst: после привязки в диалоге с
   await page.getByTestId("binding-open").click();
   await expect(page.getByTestId("binding-table")).toBeVisible();
   await bind(page, "clk", 4);
+  // The clock pin names its source by clocks[].label of the board file.
+  await expect(page.getByTestId("bind-pin-clk")).toHaveText("4 CLK_27M — такт 27 МГц");
   await bind(page, "led[0]", 15);
   await bind(page, "led[1]", 16);
   await bind(page, "led[2]", 17);

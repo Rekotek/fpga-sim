@@ -9,8 +9,8 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: server and core refusals and core notices in the interface language (decision 183),
-deployed on 2026-11-26.
+Latest work: clock labels and shared pin users of board files as text per language (decision 184),
+2026-11-28, not deployed yet.
 
 ## Next tasks
 
@@ -97,6 +97,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   its own string by the reason, core notices by the code. The Russian `text` stays for the log and
   `fpgasim-admin`; the output of Verilator and Icarus stays as it is. Core 0.2.2. Deployed: server
   `20261125-2244-028f6f8`, static files `20261125-2258-028f6f8`.
+- **2026-11-28.** Clock labels and shared pin users of board files as text per language (decision 184).
+  The pin choice lists of the binding and part dialogs name the clock source: "4 CLK_27M — такт 27 МГц".
+  The tooltip on the board drawing was not possible: the clock pins are on no header. Not deployed yet.
 
 ## Deployments
 
@@ -166,8 +169,6 @@ English language (decision 168):
 
 - The code and comments of examples and lessons are in Russian (the author's choice: only the
   interface).
-- `clocks[].label` and `shared[].users[]` in board files are strings: on first display, convert
-  them to text per language.
 
 The 9K board:
 

@@ -259,7 +259,7 @@ The file `boards/<id>.json`, schema `spec/board.schema.json`. The interface rece
 
 Pin statuses (`status`): `clock` (clock), `onboard` (used by a built-in part but available to both code and the breadboard), `free` (free), `header` (brought out to a header, used by another connector on the board), `forbidden` (must not be used). A pin that is not in the file cannot be bound: the error `CST_NO_PIN` (binding from a `.cst`) or `PINS_NO_PIN` (binding from `fpgasim.json`).
 
-Text per language is an object `{ "ru": …, "en": … }`, as in the part description (`$defs/text` in `spec/part.schema.json`, decision 168); `ru` is required. Clock labels (`clocks[].label`) and `shared` group labels are plain strings: neither the interface nor the server shows them.
+Text per language is an object `{ "ru": …, "en": … }`, as in the part description (`$defs/text` in `spec/part.schema.json`, decision 168); `ru` is required. The clock label (`clocks[].label`) and the users of a `shared` group (`shared[].users[]`) are text per language too (decision 184). The pin choice lists show the clock label after the `clock` status; the `shared` users are not shown: the pin `note` already names them.
 
 Polarity is set in the settings of the built-in part (`activeLevel`), not in the code: on the 9K the buttons have the opposite polarity.
 
@@ -283,7 +283,7 @@ Data source: the course reference site (the pinout page). The geometry is schema
   },
   "io": { "standard": "LVCMOS33", "voltage": 3.3 },
   "clocks": [
-    { "id": "osc27", "pin": 4, "hz": 27000000, "label": "27 МГц" }
+    { "id": "osc27", "pin": 4, "hz": 27000000, "label": { "ru": "27 МГц", "en": "27 MHz" } }
   ],
   "pins": {
     "4":  { "name": "CLK_27M", "status": "clock" },
@@ -386,10 +386,10 @@ Data source: the course reference site (the pinout page). The geometry is schema
     { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [59, 60, 61, 62], "since": null }
   ],
   "shared": [
-    { "pins": [17, 18, 19, 20], "users": ["LED2–LED5", "джойстик 2"] },
-    { "pins": [33, 34, 35, 36, 37, 38, 39, 40, 25, 26], "users": ["HDMI", "разъём RGB LCD"] },
-    { "pins": [52, 53], "users": ["EDID HDMI", "джойстик 1"] },
-    { "pins": [71, 72], "users": ["джойстик 1", "макетка"] }
+    { "pins": [17, 18, 19, 20], "users": [{ "ru": "LED2–LED5", "en": "LED2–LED5" }, { "ru": "джойстик 2", "en": "joystick 2" }] },
+    { "pins": [33, 34, 35, 36, 37, 38, 39, 40, 25, 26], "users": [{ "ru": "HDMI", "en": "HDMI" }, { "ru": "разъём RGB LCD", "en": "RGB LCD connector" }] },
+    { "pins": [52, 53], "users": [{ "ru": "EDID HDMI", "en": "HDMI EDID" }, { "ru": "джойстик 1", "en": "joystick 1" }] },
+    { "pins": [71, 72], "users": [{ "ru": "джойстик 1", "en": "joystick 1" }, { "ru": "макетка", "en": "breadboard" }] }
   ],
   "geometry": {
     "unit": "mm",
