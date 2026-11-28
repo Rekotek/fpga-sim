@@ -7,14 +7,16 @@
 #
 # It touches only its own Compose project (fpgasim), its own images (fpgasim-*) and /var/lib/fpgasim.
 # Release log: /var/lib/fpgasim/deploy/releases. A line is "release service-image build-image",
-# the last line is the active one. The active release and two previous ones are kept (spec section 10.2).
+# the last line is the active one. The active release and the previous one are kept (decision 185).
 # Only a release after which the service answered /v1/health goes into the log. If the new release
 # did not answer, the script restores the active one itself and exits with an error.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 STATE=/var/lib/fpgasim/deploy
 PORT="${FPGASIM_PORT:-8090}"
-KEEP=3
+# Two, not three: a kept build image of 3.7 GB pins about 7.5 GB of build cache that
+# docker builder prune does not free while the image lives. Decision 185.
+KEEP=2
 mkdir -p "${STATE}" /var/lib/fpgasim/cache /var/lib/fpgasim/jobs
 # Accounts database (accounts spec section 2.1 in docs/tz-accounts.md): it holds password hashes, the folder is closed.
 mkdir -p -m 700 /var/lib/fpgasim/accounts
@@ -43,7 +45,7 @@ activate() {  # activate <service image> <build image>
 }
 
 prune() {
-    # Removes the images of releases older than the last three. An image listed in one
+    # Removes the images of releases older than the last two. An image listed in one
     # of the kept log lines (for example, the shared build image) is not deleted.
     [ -f "${STATE}/releases" ] || return 0
     tail -n "${KEEP}" "${STATE}/releases" > "${STATE}/releases.keep"

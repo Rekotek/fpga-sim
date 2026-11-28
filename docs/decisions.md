@@ -891,8 +891,8 @@ Added after the automatic security review; each has a test.
   `deploy/remote.sh` there detached from the SSH session and waits for the result: building the tools image from scratch
   takes about half an hour.
 - The service image gets a deployment tag (`fpgasim-api:<date>-<commit>`). The deployment log is
-  `/var/lib/fpgasim/deploy/releases`; the current deployment and the two previous ones are kept,
-  and `deploy/rollback.sh` returns the previous one.
+  `/var/lib/fpgasim/deploy/releases`; the current deployment and the previous one are kept
+  (decision 185), and `deploy/rollback.sh` returns the previous one.
 - `fpgasim-admin` on the VPS runs through the wrapper `/opt/fpgasim/deploy/fpgasim-admin`: the utility works
   inside the service container, because `/etc/fpgasim` belongs to root.
 - The settings in `/etc/fpgasim/config.toml` may be absent: the defaults of section 8.5 apply.
@@ -3307,3 +3307,20 @@ board files stayed strings in decision 168, because nothing showed them.
   languages and themes: they show the clock row.
 - The change touches `boards/`: it needs both `make deploy-web` and `make deploy-server` (the server
   image carries the board files, although the server does not read these two fields).
+
+### 185. Two deployments are kept on the VPS, not three
+
+2026-11-28. The author chose it after the disk of the VPS (`hermes`, shared with other projects) reached
+81 %.
+
+- `deploy/remote.sh` keeps the images of the active deployment and the previous one (`KEEP=2`). The spec
+  (section 10.2) and decision 40 said "the two previous ones".
+- Reason: when the runtime version changes, two build images of 3.7 GB each stay on the disk, and each
+  pins about 7.5 GB of build cache. `docker builder prune --max-used-space` on the host counts only the
+  private cache records and does not free records that share layers with a living image. On 2026-11-28 the
+  build cache was 17.9 GB, and the daily prune freed 0 B for five days. After the images of the third
+  deployment from the end were removed by hand, `docker builder prune` freed 9.2 GB.
+- The cost: one rollback is possible, two rollbacks in a row are not (with three kept deployments the
+  second rollback worked). To go back two deployments, deploy the older commit again.
+- The release log on the VPS still lists `20261123-1604-5fc1666`, whose images were removed by hand on
+  2026-11-28. The next deployment removes the line: `prune` keeps only the last two lines.
