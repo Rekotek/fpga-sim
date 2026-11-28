@@ -22,7 +22,7 @@ export const HELP_SECTIONS: [name: string, items: number, shots: HelpShot[]][] =
   ["account", 6, []],
   ["build", 4, ["workspace"]],
   ["run", 4, []],
-  ["board", 5, ["board", "binding", "terminal"]],
+  ["board", 6, ["board", "binding", "terminal"]],
   ["debug", 5, ["signals", "waves", "testbench"]],
   ["folder", 3, []],
   ["limits", 2, []],

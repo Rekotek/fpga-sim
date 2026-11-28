@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
-import { bindPartPin, currentScene, currentSimulation, openDialog, partCommand } from "../app/actions";
+import { bindPartPin, currentScene, currentSimulation, movePart, openDialog, partCommand } from "../app/actions";
 import { IconButton } from "../app/kit";
 import { useApp } from "../app/state";
 import { useTheme } from "../app/theme";
@@ -59,6 +59,8 @@ export function BoardView() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const hint = useRef<HTMLDivElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  // A press on a part that opens a bottom panel tab: where it was, in window pixels.
+  const tabPress = useRef<{ part: string; tab: "terminal"; x: number; y: number } | null>(null);
   // Theme change: themeColor returns the new colors, and the next frame redraws the drawing.
   useTheme((s) => s.revision);
 
@@ -81,10 +83,10 @@ export function BoardView() {
     const found = at ? scene.hover(at.x, at.y, live, now) : null;
     if (!at) scene.leave();
     scene.draw(ctx, width, height, ratio, live, now);
-    element.style.cursor = found?.clickable ? "pointer" : "default";
+    element.style.cursor = found?.cursor ?? "default";
     const box = hint.current;
     if (box) {
-      box.hidden = !found || !at;
+      box.hidden = !found || !at || found.lines.length === 0;
       if (found && at) {
         const text = hintText(found.lines);
         if (box.textContent !== text) box.textContent = text;
@@ -103,8 +105,13 @@ export function BoardView() {
     };
     const onUp = (event: PointerEvent): void => {
       const kind = event.type === "pointercancel" ? "cancel" : "up";
-      const bind = currentScene()?.pointerUp(kind, event.shiftKey, sendPart);
-      if (bind) bindPartPin(bind.part, bind.role, bind.pin);
+      const press = tabPress.current;
+      tabPress.current = null;
+      if (press && kind === "up" && Math.hypot(event.clientX - press.x, event.clientY - press.y) < 4)
+        useApp.setState({ bottomTab: `${press.tab}:${press.part}` });
+      const drop = currentScene()?.pointerUp(kind, event.shiftKey, sendPart);
+      if (drop?.kind === "bind") bindPartPin(drop.part, drop.role, drop.pin);
+      if (drop?.kind === "move") movePart(drop.part, drop.cell);
     };
     const onBlur = (): void => {
       currentScene()?.drop(sendPart);
@@ -150,7 +157,8 @@ export function BoardView() {
             if (event.button !== 0) return;
             const at = place(event);
             const opens = currentScene()?.tabAt(at.x, at.y);
-            if (opens) useApp.setState({ bottomTab: `${opens.tab}:${opens.part}` });
+            // The tab opens on a release without a move: a drag of a breadboard UART moves it (decision 187).
+            tabPress.current = opens ? { ...opens, x: event.clientX, y: event.clientY } : null;
             if (currentScene()?.pointerDown(at.x, at.y, event.shiftKey, sendPart)) event.preventDefault();
           }}
           onPointerMove={(event) => {

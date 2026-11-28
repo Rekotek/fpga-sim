@@ -3,14 +3,14 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-11-28)
+## Where we are now (2026-11-29)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: the `explain` of `DEVICE_NOT_MODELED` covers a breadboard part on a header pin, deployed on
-2026-11-28.
+Latest work: breadboard parts move with the mouse and wires start at pin terminals (decision 187), not
+deployed yet.
 
 ## Next tasks
 
@@ -112,6 +112,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   that the input always reads as 0: a breadboard part on a device pin that is on a header (TF pins 36–39
   of the 9K) is simulated as usual; without a part, the output goes nowhere and the input reads as 0.
   Deployed: static files `20261128-2158-6d59983`.
+- **2026-11-29.** Breadboard parts move between cells with the mouse; a drop on an occupied cell swaps
+  the parts. Under each part is a row of pin terminals, and a wire is dragged from a terminal for every
+  part type, the UART and the button included (decision 187, the author chose the gesture). Not deployed.
 
 ## Deployments
 
@@ -194,10 +197,6 @@ Interface:
 
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
-- Moving parts between cells with the mouse: motion is taken by dragging a wire (decision 67). The
-  cell is changed in `fpgasim.json`.
-- For a part with several pins (UART on the breadboard), dragging a wire does not work: the pins are
-  chosen in the dialog.
 - `devices` on the drawing itself: in the board file they have no coordinates, and the format needs
   a change (decision 53).
 - Entering hexadecimal codes in the terminal line; keeping the terminal log between runs (decision

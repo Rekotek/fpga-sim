@@ -77,8 +77,10 @@ export const api: DebugApi = {
       ...status,
       ...(terminal ? { terminal: [...terminal.bytes()] } : {}),
       point,
+      ...scene?.breadboardPlace(id),
     };
   },
+  cell: (x, y) => currentScene()?.cellPoint({ x, y }) ?? null,
   partEvents: (id) =>
     (currentSimulation()?.live.events ?? [])
       .filter((e) => e.part === id)
