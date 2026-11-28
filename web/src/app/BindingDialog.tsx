@@ -132,7 +132,8 @@ export function BindingDialog() {
                             const user = binding.rows.find((r) => r.pin === Number(pin) && r.name !== row.name);
                             return {
                               value: pin,
-                              label: pinLabel(pin, info, board) + (user ? t("binding.takenBy", { port: user.name }) : ""),
+                              label:
+                                pinLabel(pin, info, board) + (user ? t("binding.takenBy", { port: user.name }) : ""),
                             };
                           }),
                         ]}
