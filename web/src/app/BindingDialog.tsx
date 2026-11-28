@@ -151,7 +151,7 @@ export function BindingDialog() {
                           data-testid="bind-warning"
                           data-code={w.code}
                         >
-                          {t(`binding.problem.${w.code}`, { pin: w.pin })}
+                          {t(`binding.problem.${w.code}`, { pin: w.pin, device: w.device, since: w.since })}
                         </p>
                       ))}
                     </TableCell>
