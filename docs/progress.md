@@ -180,6 +180,9 @@ The 9K board:
 - There are no lessons for 9K: `~/fpga` holds only lessons for 20K.
 - The source does not name the purpose of pins 31, 32, 63, 79–85; the pins of flash memory, PSRAM
   and JTAG are not in the board file.
+- The `explain` of `DEVICE_NOT_MODELED` in `spec/diagnostics.json` says the port output goes nowhere
+  and the input reads as 0. On the 9K the TF pins 36–39 are on a header: a breadboard part there is
+  simulated, and the sentence is not true for it (found with decision 185).
 
 Interface:
 

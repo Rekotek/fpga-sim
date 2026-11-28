@@ -3342,8 +3342,9 @@ did not learn that the pin leads nowhere in the simulator.
   covers both binding sources: the `pins` field and a `.cst` file (the server's `resolved.pins`).
 - The note appears under the port row, as `PIN_FORBIDDEN` and `CLOCK_EXTRA` do, at once after the pin
   is chosen, without waiting for the build. The text (`binding.problem.DEVICE_NOT_MODELED`) names the
-  pin, the device in the interface language and the version, and says what the port does without the
-  model: the output goes nowhere, the input reads as 0.
+  pin, the device in the interface language and the version, as the message text in
+  `spec/diagnostics.json` does. It does not say what the port does without the model: on the 9K the TF
+  pins are on a header, and a breadboard part on them is simulated.
 - Pins that give the note: on the 20K the HDMI pins 33–40, I2S 51 and 54–56, MS5351 10, 11, 13 and TF
   81–84; on the 9K the HDMI pins 68–75 and TF 36–39 (on a header).
 - The formats and the protocol did not change. `window.__fpgasim.binding().problems` keeps its shape
