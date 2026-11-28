@@ -14,7 +14,12 @@ deployed on 2026-11-29.
 
 ## Next tasks
 
-The author has named no tasks. Open items are in the "Open" sections below. The postponed work of
+The author's task of 2026-11-28: the interface items of "Open: deferred → Interface", in order ("design,
+fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187). Next: `devices`
+on the drawing, which needs a board file format change and the author's consent; then the terminal,
+the waveform and VCD items. The design work (a part dialog on a click, WS2812 size) is the designer's,
+the author did not name it. Whether the server and core items belong to "further" is to be asked when
+the interface items are done. Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge: do not start without the author's command.
 
