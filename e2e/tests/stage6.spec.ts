@@ -136,6 +136,11 @@ test("внешний светодиод на выводе 73 светится п
   await page.getByTestId("part-add").click();
   await choose(page.getByTestId("part-type"), "led");
   await page.getByTestId("part-id").fill("led_ext1");
+  // The pin list of the part dialog also names the clock source.
+  await page.getByTestId("part-pin-in").click();
+  await expect(page.locator('[role="option"][data-value="4"]')).toHaveText("4 CLK_27M — такт 27 МГц");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("part-dialog")).toBeVisible();
   await choose(page.getByTestId("part-pin-in"), "73");
   await choose(page.getByTestId("setting-color"), "green");
   await page.getByTestId("part-save").click();
