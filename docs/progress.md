@@ -10,7 +10,7 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 "After acceptance". What runs on the production URLs: section "Deployments".
 
 Latest work: clock labels and shared pin users of board files as text per language (decision 184),
-2026-11-28, not deployed yet.
+deployed on 2026-11-28.
 
 ## Next tasks
 
@@ -99,14 +99,15 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `20261125-2244-028f6f8`, static files `20261125-2258-028f6f8`.
 - **2026-11-28.** Clock labels and shared pin users of board files as text per language (decision 184).
   The pin choice lists of the binding and part dialogs name the clock source: "4 CLK_27M — такт 27 МГц".
-  The tooltip on the board drawing was not possible: the clock pins are on no header. Not deployed yet.
+  The tooltip on the board drawing was not possible: the clock pins are on no header. Deployed: server
+  `20261128-2027-58b928c`, static files `20261128-2028-58b928c`.
 
 ## Deployments
 
-Now (2026-11-26): build server `20261125-2244-028f6f8` and static files `20261125-2258-028f6f8` (refusals in
-the interface language, decision 183, core 0.2.2); after them `make e2e-prod` gave 38 of 38 with
-`FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set (10 minutes: the new core version rebuilds every lesson
-without the cache). The previous server is `20261123-1604-5fc1666` (the assistant fixes, decisions 178–180).
+Now (2026-11-28): build server `20261128-2027-58b928c` and static files `20261128-2028-58b928c` (clock
+labels of board files in two languages, decision 184; core 0.2.2 unchanged); after them `make e2e-prod`
+gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set. The previous server is
+`20261125-2244-028f6f8` (refusals in the interface language, decision 183).
 The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant] enabled = true`, the key is `/etc/fpgasim/anthropic.key`; `/v1/info` answers
 `{"enabled": true, "model": "claude-sonnet-5-5"}`. Without `FPGASIM_USER_LOGIN` and
 `FPGASIM_USER_PASSWORD` in the environment the two `accounts.spec.ts` tests skip; the login is `e2e`, the

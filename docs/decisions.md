@@ -2987,7 +2987,7 @@ was removed after the work: `git show 5fc1666:docs/superpowers/plans/2026-11-22-
 - The part descriptions and the diagnostics table got `en`. In the board file, `pins.*.note` and
   `devices[].label` are text per language (`$defs/text` from `spec/part.schema.json`), the author's
   choice. `clocks[].label` and `shared[].users[]` stayed strings: neither the interface nor the
-  server shows them. The board format version stayed 1: board files come only from the repository.
+  server showed them (on 2026-11-28 they became text per language too, decision 184). The board format version stayed 1: board files come only from the repository.
 - In the note `DEVICE_NOT_MODELED`, the server puts the whole device label into the argument
   `device`. The interface substitution chooses the language. The source text of the note is in
   Russian, as before.
