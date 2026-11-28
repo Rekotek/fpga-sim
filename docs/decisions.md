@@ -3328,6 +3328,7 @@ board files stayed strings in decision 168, because nothing showed them.
   second rollback worked). To go back two deployments, deploy the older commit again.
 - The release log on the VPS still lists `20261123-1604-5fc1666`, whose images were removed by hand on
   2026-11-28. The next deployment removes the line: `prune` keeps only the last two lines.
+
 ## 2026-11-28. Author's tasks
 
 ### 186. The binding dialog shows the note about a board device without a model
