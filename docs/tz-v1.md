@@ -1380,7 +1380,7 @@ In the development build and with the parameter `?debug=1`, the object `window._
 |---|---|
 | `state()` | Simulation state, time, clock cycle, speed ratio |
 | `net(pin)` | Level, toggles since the start, last fraction at one |
-| `part(id)` | Part state (brightness, colors, terminal bytes) |
+| `part(id)` | Part state (brightness, colors, terminal bytes); for a breadboard part, its cell and pin terminal points (decision 187) |
 | `partEvents(id)` | Part events (`partEvent`) since the start of the simulation |
 | `diagnostics()` | The list of messages of the last build |
 | `signals()` | Signals of the loaded core (the `signals` reply) |
@@ -1404,6 +1404,7 @@ In the development build and with the parameter `?debug=1`, the object `window._
 | `assistant()` | The assistant's conversation: question, answer, tools used, tokens, error |
 | `pins()` | Pins of the board drawing: number, status, level, point on the drawing |
 | `parts()` | Project parts: name, type, pins, origin (board or breadboard), whether enabled |
+| `cell(x, y)` | The center of a breadboard field cell on the drawing |
 | `binding()` | The binding in effect: source, `.cst` file, table rows and pins |
 | `file(path)` | The saved text of a project file or `null` |
 | `messages()` | Rows of the messages panel |

@@ -3379,5 +3379,8 @@ switch; Option + drag); the design is in `docs/superpowers/specs/2026-11-29-part
   (or with a taken one) gets the first free cell when drawn, and would otherwise jump after a move. The
   cell does not go to the core: a move starts no build. The format of `fpgasim.json` did not change.
 - A drag survives a redraw of the parts: a config write can land after the next press.
+- A press on a part with a bottom panel tab (UART) opens the tab on a release without a move, not on the
+  press: a drag of a breadboard UART moves it and keeps the current tab.
+- The help ("Board and breadboard") got a paragraph about moving parts and pin dots.
 - `window.__fpgasim.part(id)` gives `cell` and `terminals` (role → point) of a breadboard part;
   `cell(x, y)` gives the center of a field cell.

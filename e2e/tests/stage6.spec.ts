@@ -520,6 +520,11 @@ test("детали макетки переносятся мышью между �
   // A part dropped on an occupied cell swaps cells with the part there.
   await drag(page, (await part("u"))?.point ?? { x: 0, y: 0 }, await cell(1, 1));
   await expect.poll(positions).toEqual({ a: { x: 1, y: 0 }, u: { x: 1, y: 1 }, b: { x: 0, y: 1 } });
+  // A drag of the UART does not open its terminal; a click does.
+  expect(await sim(page, (api) => api.bottomTab())).not.toBe("terminal:u");
+  const uart = (await part("u"))?.point ?? { x: 0, y: 0 };
+  await page.mouse.click(box.x + uart.x, box.y + uart.y);
+  await expect.poll(() => sim(page, (api) => api.bottomTab())).toBe("terminal:u");
 
   // A button moves by the empty area of its cell: the press does not reach the part.
   const center = await cell(0, 1);

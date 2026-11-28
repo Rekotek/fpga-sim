@@ -94,7 +94,7 @@ export class BoardScene {
   private moving: { part: ScenePart; dx: number; dy: number; x: number; y: number } | null = null;
   private terminals: Terminal[] = [];
   private hoverPin: number | null = null;
-  private hoverTerminal: Terminal | null = null;
+  private hoverTerminal: { part: string; role: string } | null = null; // survives the terminal layout of a frame
 
   constructor(readonly board: Board) {
     this.contacts = boardContacts(board);
@@ -361,13 +361,20 @@ export class BoardScene {
         for (const terminal of this.terminals) {
           if (terminal.part !== part) continue;
           const pin = part.config.pins[terminal.role];
-          const lit = this.hoverTerminal === terminal || (this.drag?.role === terminal.role && this.drag.part === part);
-          ctx.fillStyle = themeColor(
-            lit ? "--board-active" : pin === undefined ? "--board-field-line" : "--board-wire",
-          );
+          const lit =
+            (this.hoverTerminal?.part === part.config.id && this.hoverTerminal.role === terminal.role) ||
+            (this.drag?.role === terminal.role && this.drag.part === part);
+          // An unconnected pin is a ring: a filled dot of a pale color is lost on the dark field.
           ctx.beginPath();
-          ctx.arc(terminal.x, terminal.y, TERMINAL_R, 0, 2 * Math.PI);
-          ctx.fill();
+          ctx.arc(terminal.x, terminal.y, pin === undefined ? TERMINAL_R * 0.8 : TERMINAL_R, 0, 2 * Math.PI);
+          if (pin === undefined && !lit) {
+            ctx.strokeStyle = themeColor("--board-wire");
+            ctx.lineWidth = 0.15;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = themeColor(lit ? "--board-active" : "--board-wire");
+            ctx.fill();
+          }
           const text = pin === undefined ? "—" : String(pin);
           label(text, terminal.x + TERMINAL_R + 0.3, terminal.y, "left", color, 0.8);
         }
@@ -555,7 +562,7 @@ export class BoardScene {
     if (this.moving) return { lines: [], cursor: "grabbing" };
     const terminal = this.drag ? undefined : this.terminalAt(px, py);
     if (terminal) {
-      this.hoverTerminal = terminal;
+      this.hoverTerminal = { part: terminal.part.config.id, role: terminal.role };
       const pin = terminal.part.config.pins[terminal.role];
       const label = terminal.part.roles.find((r) => r.role === terminal.role)?.label ?? terminal.role;
       return {
@@ -572,15 +579,18 @@ export class BoardScene {
     if (part) {
       const at = this.toMm(px, py);
       const local = { x: at.x - part.x, y: at.y - part.y };
-      const lines = part.widget.hint?.(this.view(part, live, nowMs), local) ?? [
-        { key: "hint.partOnly", args: { label: part.config.label } },
+      // A copy: the move line must not go into an array the widget may keep.
+      const lines = [
+        ...(part.widget.hint?.(this.view(part, live, nowMs), local) ?? [
+          { key: "hint.partOnly", args: { label: part.config.label } },
+        ]),
       ];
       const opens = part.widget.tab !== undefined && part.enabled;
       // A button body presses, the rest of a breadboard part and its cell move it.
       const onBody = this.partAt(px, py) === part;
       const cursor =
         onBody && part.interactive ? "pointer" : part.origin === "breadboard" ? "grab" : opens ? "pointer" : "default";
-      if (part.origin === "breadboard") lines.push({ key: "hint.partMove" });
+      if (part.origin === "breadboard" && cursor === "grab") lines.push({ key: "hint.partMove" });
       return { lines, cursor };
     }
     const contact = this.contactAt(px, py);
