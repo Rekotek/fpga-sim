@@ -508,8 +508,8 @@
         "en": "Pin `{pin}` goes to the device “{device}”. A model of the device will come in version {since}"
       },
       "explain": {
-        "ru": "Порт `{port}` привязан к выводу, который на плате соединён с этим устройством. Привязка верна, и на настоящей плате схема будет работать с устройством. В симуляторе модели устройства пока нет: выход порта никуда не идёт, вход читается как 0.",
-        "en": "Port `{port}` is assigned to a pin that is connected to this device on the board. The assignment is correct, and on a real board the circuit will work with the device. The simulator has no model of the device yet: the port output goes nowhere, and the input reads as 0."
+        "ru": "Порт `{port}` привязан к выводу, который на плате соединён с этим устройством. Привязка верна, и на настоящей плате схема будет работать с устройством. В симуляторе модели устройства пока нет: устройство не принимает выход порта и не подаёт сигнал на вход. Если вывод выходит на гребёнку и к нему подключена деталь макетки, симулятор считает эту деталь как обычно. Без детали выход порта никуда не идёт, вход читается как 0.",
+        "en": "Port `{port}` is assigned to a pin that is connected to this device on the board. The assignment is correct, and on a real board the circuit will work with the device. The simulator has no model of the device yet: the device does not receive the port output and does not drive the input. If the pin is on a header and a breadboard part is connected to it, the simulator simulates that part as usual. Without a part, the port output goes nowhere, and the input reads as 0."
       }
     },
     "CST_IO_TYPE": {
