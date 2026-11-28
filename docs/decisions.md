@@ -242,10 +242,10 @@ starts with a pointer to a later decision.
 
 - 183. Server and core refusals in the interface language
 - 184. Clock labels and shared pin users as text per language
-- 185. Two deployments are kept on the VPS, not three
 
 **2026-11-28. Author's tasks**
 
+- 185. Two deployments are kept on the VPS, not three
 - 186. The binding dialog shows the note about a board device without a model
 
 ## 2026-11-18. Stage 0: measuring speed and build time
@@ -3312,9 +3312,11 @@ board files stayed strings in decision 168, because nothing showed them.
 - The change touches `boards/`: it needs both `make deploy-web` and `make deploy-server` (the server
   image carries the board files, although the server does not read these two fields).
 
+## 2026-11-28. Author's tasks
+
 ### 185. Two deployments are kept on the VPS, not three
 
-2026-11-28. The author chose it after the disk of the VPS (`hermes`, shared with other projects) reached
+2026-11-28. The author chose it after the disk of the VPS (shared with other projects) reached
 81 %.
 
 - `deploy/remote.sh` keeps the images of the active deployment and the previous one (`KEEP=2`). The spec
@@ -3328,8 +3330,6 @@ board files stayed strings in decision 168, because nothing showed them.
   second rollback worked). To go back two deployments, deploy the older commit again.
 - The release log on the VPS still lists `20261123-1604-5fc1666`, whose images were removed by hand on
   2026-11-28. The next deployment removes the line: `prune` keeps only the last two lines.
-
-## 2026-11-28. Author's tasks
 
 ### 186. The binding dialog shows the note about a board device without a model
 

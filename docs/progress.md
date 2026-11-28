@@ -101,6 +101,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   The pin choice lists of the binding and part dialogs name the clock source: "4 CLK_27M — такт 27 МГц".
   The tooltip on the board drawing was not possible: the clock pins are on no header. Deployed: server
   `20261128-2027-58b928c`, static files `20261128-2028-58b928c`.
+- **2026-11-28.** The VPS keeps two deployments, not three (decision 185): `KEEP=2` in
+  `deploy/remote.sh`, because the build images and their cache filled the disk. It takes effect at the next
+  `make deploy-server`.
 - **2026-11-28.** The binding dialog shows the note `DEVICE_NOT_MODELED` under the port row at once
   after a pin of a board device without a model is chosen (HDMI, I2S, MS5351, TF), for the `pins` field
   and a `.cst` file (decision 186). Before, it was visible only in the "Messages" tab after a build.
@@ -183,7 +186,7 @@ The 9K board:
   and JTAG are not in the board file.
 - The `explain` of `DEVICE_NOT_MODELED` in `spec/diagnostics.json` says the port output goes nowhere
   and the input reads as 0. On the 9K the TF pins 36–39 are on a header: a breadboard part there is
-  simulated, and the sentence is not true for it (found with decision 185).
+  simulated, and the sentence is not true for it (found with decision 186).
 
 Interface:
 
