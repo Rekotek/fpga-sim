@@ -90,7 +90,7 @@ export class BoardScene {
   private fit: Fit = { scale: 1, dx: 0, dy: 0 };
   private active: ScenePart | null = null; // the part the mouse is pressed on
   // A drag from a breadboard part: a wire from a terminal or a move of the part.
-  private drag: { kind: "wire"; part: ScenePart; role: string; x: number; y: number } | null = null;
+  private drag: { part: ScenePart; role: string; x: number; y: number } | null = null;
   private moving: { part: ScenePart; dx: number; dy: number; x: number; y: number } | null = null;
   private terminals: Terminal[] = [];
   private hoverPin: number | null = null;
@@ -475,7 +475,7 @@ export class BoardScene {
   pointerDown(px: number, py: number, shift: boolean, send: SendPart): boolean {
     const terminal = this.terminalAt(px, py);
     if (terminal) {
-      this.drag = { kind: "wire", part: terminal.part, role: terminal.role, ...this.toMm(px, py) };
+      this.drag = { part: terminal.part, role: terminal.role, ...this.toMm(px, py) };
       return true;
     }
     const part = this.partAt(px, py);

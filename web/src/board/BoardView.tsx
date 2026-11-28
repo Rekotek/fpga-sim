@@ -84,7 +84,7 @@ export function BoardView() {
     element.style.cursor = found?.cursor ?? "default";
     const box = hint.current;
     if (box) {
-      box.hidden = !found || !at;
+      box.hidden = !found || !at || found.lines.length === 0;
       if (found && at) {
         const text = hintText(found.lines);
         if (box.textContent !== text) box.textContent = text;
