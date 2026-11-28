@@ -66,6 +66,8 @@ test("проект без .cst: после привязки в диалоге с
   await page.getByTestId("binding-open").click();
   await expect(page.getByTestId("binding-table")).toBeVisible();
   await bind(page, "clk", 4);
+  // The clock pin names its source by clocks[].label of the board file.
+  await expect(page.getByTestId("bind-pin-clk")).toHaveText("4 CLK_27M — такт 27 МГц");
   await bind(page, "led[0]", 15);
   await bind(page, "led[1]", 16);
   await bind(page, "led[2]", 17);
@@ -134,6 +136,11 @@ test("внешний светодиод на выводе 73 светится п
   await page.getByTestId("part-add").click();
   await choose(page.getByTestId("part-type"), "led");
   await page.getByTestId("part-id").fill("led_ext1");
+  // The pin list of the part dialog also names the clock source.
+  await page.getByTestId("part-pin-in").click();
+  await expect(page.locator('[role="option"][data-value="4"]')).toHaveText("4 CLK_27M — такт 27 МГц");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("part-dialog")).toBeVisible();
   await choose(page.getByTestId("part-pin-in"), "73");
   await choose(page.getByTestId("setting-color"), "green");
   await page.getByTestId("part-save").click();

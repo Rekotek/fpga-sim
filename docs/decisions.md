@@ -241,6 +241,7 @@ starts with a pointer to a later decision.
 **2026-11-25. Author's tasks**
 
 - 183. Server and core refusals in the interface language
+- 184. Clock labels and shared pin users as text per language
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3285,3 +3286,24 @@ and the `fpgasim-admin` command (Russian, only the author reads them).
   ("тестовый сбой", "сервис модели ответил 500"): the detail stays in the server log.
 - The item "Icarus summary arrives as text" of `docs/progress.md` was wrong: the summary comes from the
   Verilator parser with the code `DIAGNOSTICS_TRUNCATED`, and the table already translated it.
+
+### 184. Clock labels and shared pin users as text per language
+
+2026-11-28. The author chose the item of "Open: deferred": `clocks[].label` and `shared[].users[]` of
+board files stayed strings in decision 168, because nothing showed them.
+
+- Both fields are text per language (`$defs/text` of `spec/part.schema.json`), as `pins.*.note` and
+  `devices[].label`. The values are translated word for word: "27 МГц" is "27 MHz"; the English names of
+  the shared users repeat the pin notes ("joystick 2", "HDMI EDID", "TF card", "pin header"). The board
+  format version stays 1: board files come only from the repository, as in decision 168.
+- The author asked for a visible use of the clock label. The first proposal was the pin tooltip on the
+  board drawing, but the clock pins (4 on the 20K, 52 on the 9K) are on no header, and the drawing has
+  no contact for them. The label is shown in the pin choice lists of the binding dialog and of the part
+  dialog instead: "4 CLK_27M — такт 27 МГц", in English "4 CLK_27M — clock 27 MHz" (the string
+  `pin.status.clockSource`). Without a label the list shows the status alone.
+- The shared users are not shown: the pin `note` already names the other user of each shared pin in both
+  languages. The field is ready for a future view of conflicts between connectors.
+- The help screenshots of the binding dialog (`web/public/help/binding-*.png`) are taken again in both
+  languages and themes: they show the clock row.
+- The change touches `boards/`: it needs both `make deploy-web` and `make deploy-server` (the server
+  image carries the board files, although the server does not read these two fields).

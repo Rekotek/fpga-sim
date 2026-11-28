@@ -55,6 +55,22 @@
       }
     },
     {
+      "name": "подпись такта строкой, а не текстом по языкам",
+      "at": "/clocks/0/label",
+      "from": "boards/tang-nano-20k.json",
+      "set": {
+        "/clocks/0/label": "27 МГц"
+      }
+    },
+    {
+      "name": "пользователь общей группы без русского текста",
+      "at": "/shared/0/users/0/ru",
+      "from": "boards/tang-nano-20k.json",
+      "set": {
+        "/shared/0/users/0": { "en": "joystick 2" }
+      }
+    },
+    {
       "name": "контакт гребёнки с выводом и питанием",
       "at": "/headers/0/contacts/0",
       "from": "boards/tang-nano-20k.json",

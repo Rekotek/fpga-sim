@@ -11,7 +11,7 @@
   },
   "io": { "standard": "LVCMOS33", "voltage": 3.3 },
   "clocks": [
-    { "id": "osc27", "pin": 52, "hz": 27000000, "label": "27 МГц" }
+    { "id": "osc27", "pin": 52, "hz": 27000000, "label": { "ru": "27 МГц", "en": "27 MHz" } }
   ],
   "pins": {
     "3":  { "name": "S1", "status": "onboard", "standard": "LVCMOS18", "note": { "ru": "Банк 1,8 В; подтянут на плате к 1,8 В", "en": "1.8 V bank; pulled up to 1.8 V on the board" } },
@@ -109,8 +109,8 @@
     { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [], "since": null }
   ],
   "shared": [
-    { "pins": [68, 69, 70, 71, 72, 73, 74, 75], "users": ["HDMI", "гребёнка"] },
-    { "pins": [36, 37, 38, 39], "users": ["TF-карта", "гребёнка"] }
+    { "pins": [68, 69, 70, 71, 72, 73, 74, 75], "users": [{ "ru": "HDMI", "en": "HDMI" }, { "ru": "гребёнка", "en": "pin header" }] },
+    { "pins": [36, 37, 38, 39], "users": [{ "ru": "TF-карта", "en": "TF card" }, { "ru": "гребёнка", "en": "pin header" }] }
   ],
   "geometry": {
     "unit": "mm",

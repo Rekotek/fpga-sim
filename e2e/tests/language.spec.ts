@@ -1,5 +1,5 @@
 // English interface (decision 168): choice by address and by browser, the switch, saving an edit
-// before a reload, translation of build messages and of the board device label.
+// before a reload, translation of build messages, of the board device label and of the clock source label.
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, build, createFromExample, openAs, openWithKey, replaceEditorText, sim, KEY } from "./stand";
 
@@ -50,6 +50,16 @@ test.describe("браузер на английском", () => {
     const device = messages.find((m) => m.code === "DEVICE_NOT_MODELED");
     expect(device?.text).toContain("TF card");
     for (const m of messages) expect(`${m.text} ${m.explain ?? ""}`).not.toMatch(CYRILLIC);
+    expect(await visibleText(page)).not.toMatch(CYRILLIC);
+  });
+
+  test("окно привязки: тактовый вывод называет генератор по-английски", async ({ page }) => {
+    await openWithKey(page);
+    await createFromExample(page, "blink3");
+    expect(await build(page)).toBe("ok");
+    await page.getByTestId("binding-open").click();
+    await expect(page.getByTestId("binding-table")).toBeVisible();
+    await expect(page.getByTestId("bind-pin-clk")).toHaveText("4 CLK_27M — clock 27 MHz");
     expect(await visibleText(page)).not.toMatch(CYRILLIC);
   });
 

@@ -41,7 +41,7 @@
           "id": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
           "pin": { "$ref": "#/$defs/pin" },
           "hz": { "type": "integer", "minimum": 1 },
-          "label": { "type": "string" }
+          "label": { "$ref": "part.schema.json#/$defs/text" }
         }
       }
     },
@@ -140,7 +140,7 @@
         "additionalProperties": false,
         "properties": {
           "pins": { "type": "array", "items": { "$ref": "#/$defs/pin" }, "minItems": 1, "uniqueItems": true },
-          "users": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 2 }
+          "users": { "type": "array", "items": { "$ref": "part.schema.json#/$defs/text" }, "minItems": 2 }
         }
       }
     },

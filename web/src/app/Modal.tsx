@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { t } from "../i18n";
+import { localized, t } from "../i18n";
+import type { Board } from "../project/assets";
 import { openDialog } from "./actions";
 
 // Stateless dialog frame: the help and "Simulator limits" use it too.
@@ -66,7 +67,16 @@ export function Modal(props: {
   );
 }
 
-// Board pin label in choice lists: number, name and state from the board file.
-export function pinLabel(pin: string, info: { name: string; status: string }): string {
-  return t("pin.option", { pin, name: info.name, status: t(`pin.status.${info.status}` as "pin.status.free") });
+// Board pin label in choice lists: number, name and state from the board file. A clock pin also names its
+// source by the clocks[].label of the board file, if the label is set.
+export function pinLabel(
+  pin: string,
+  info: { name: string; status: string },
+  board: Pick<Board, "clocks"> | undefined,
+): string {
+  const clock = info.status === "clock" ? board?.clocks.find((c) => String(c.pin) === pin)?.label : undefined;
+  const status = clock
+    ? t("pin.status.clockSource", { label: localized(clock) })
+    : t(`pin.status.${info.status}` as "pin.status.free");
+  return t("pin.option", { pin, name: info.name, status });
 }

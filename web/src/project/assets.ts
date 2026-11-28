@@ -52,7 +52,7 @@ export interface Board {
   name: string;
   fpga?: { ideName?: string };
   io: { standard: string };
-  clocks: { id: string; pin: number; hz: number; label?: string }[];
+  clocks: { id: string; pin: number; hz: number; label?: LocalizedText }[];
   pins: Record<string, BoardPin>;
   headers: BoardHeader[];
   parts: BoardPart[];
