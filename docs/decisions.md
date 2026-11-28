@@ -3303,5 +3303,7 @@ board files stayed strings in decision 168, because nothing showed them.
   `pin.status.clockSource`). Without a label the list shows the status alone.
 - The shared users are not shown: the pin `note` already names the other user of each shared pin in both
   languages. The field is ready for a future view of conflicts between connectors.
+- The help screenshots of the binding dialog (`web/public/help/binding-*.png`) are taken again in both
+  languages and themes: they show the clock row.
 - The change touches `boards/`: it needs both `make deploy-web` and `make deploy-server` (the server
   image carries the board files, although the server does not read these two fields).
