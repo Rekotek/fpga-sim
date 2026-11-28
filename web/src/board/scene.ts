@@ -3,7 +3,7 @@
 // drawing on every screen frame and by window.__fpgasim. The board itself is one color in both themes; everything
 // drawn on the area background (pin labels, the breadboard field, wires) takes theme colors.
 import { themeColor } from "../app/theme";
-import { localized, t } from "../i18n";
+import { localized } from "../i18n";
 import { partDescription, type Board } from "../project/assets";
 import { BREADBOARD_COLUMNS, withDefaults, type PartItem } from "../project/config";
 import { createWidget } from "../parts";
@@ -33,14 +33,32 @@ interface ScenePart {
   interactive: boolean;
   origin: "board" | "breadboard";
   enabled: boolean;
+  cell: Cell | null; // breadboard cell; null for a built-in part
+  roles: { role: string; label: Record<string, string> | string }[]; // pins in the order of the description
 }
 
-// A request to bind a breadboard part pin: the result of dragging from a part to a header pad.
-export interface BindRequest {
-  part: string;
-  role: string;
-  pin: number;
+interface Cell {
+  x: number;
+  y: number;
 }
+
+// A pin terminal under a breadboard part (decision 187): a dot and the pin number. The wire of the pin
+// starts at the dot; dragging from the terminal binds the pin. Coordinates are in millimeters.
+interface Terminal {
+  part: ScenePart;
+  role: string;
+  x: number; // dot center
+  y: number;
+  left: number; // the terminal box: the dot and the number
+  right: number;
+}
+
+const TERMINAL_R = 0.38; // dot radius, mm
+
+// The result of a drag on the breadboard: a pin binding (from a terminal to a header pad) or a move
+// of a part to another cell (decision 187).
+export type DropRequest =
+  { kind: "bind"; part: string; role: string; pin: number } | { kind: "move"; part: string; cell: Cell };
 
 export type SendPart = (part: string, cmd: string, args?: Record<string, unknown>) => void;
 
@@ -71,8 +89,12 @@ export class BoardScene {
   private field: Field | null = null; // breadboard field; null while it has no parts
   private fit: Fit = { scale: 1, dx: 0, dy: 0 };
   private active: ScenePart | null = null; // the part the mouse is pressed on
-  private drag: { part: ScenePart; x: number; y: number } | null = null; // wire from a breadboard part
+  // A drag from a breadboard part: a wire from a terminal or a move of the part.
+  private drag: { kind: "wire"; part: ScenePart; role: string; x: number; y: number } | null = null;
+  private moving: { part: ScenePart; dx: number; dy: number; x: number; y: number } | null = null;
+  private terminals: Terminal[] = [];
   private hoverPin: number | null = null;
+  private hoverTerminal: Terminal | null = null;
 
   constructor(readonly board: Board) {
     this.contacts = boardContacts(board);
@@ -99,6 +121,10 @@ export class BoardScene {
       const box = widget.layout(config, desc);
       const geometry = this.board.parts.find((p) => p.id === item.id)?.geometry;
       const at = item.position && field ? cellCenter(field, item.position) : (geometry ?? { x: 0, y: 0 });
+      const roles: ScenePart["roles"] = desc?.pins.map((pin) => ({ role: pin.role, label: pin.label })) ?? [];
+      // A role absent from the description (a part type without a description) still gets a terminal.
+      for (const role of Object.keys(item.pins))
+        if (!roles.some((r) => r.role === role)) roles.push({ role, label: role });
       return {
         config,
         widget,
@@ -108,10 +134,69 @@ export class BoardScene {
         interactive: "onPointer" in widget && item.enabled,
         origin: item.origin,
         enabled: item.enabled,
+        cell: item.origin === "breadboard" ? (item.position ?? null) : null,
+        roles,
       };
     });
     if (this.active && !this.parts.includes(this.active)) this.active = null;
-    this.drag = null;
+    // A drag survives a redraw of the parts (a config write lands later than the next press): it moves
+    // over to the new record of the same part.
+    const same = (old: ScenePart): ScenePart | undefined =>
+      this.parts.find((p) => p.origin === "breadboard" && p.config.id === old.config.id);
+    const dragged = this.drag && same(this.drag.part);
+    this.drag = this.drag && dragged ? { ...this.drag, part: dragged } : null;
+    const moved = this.moving && same(this.moving.part);
+    this.moving = this.moving && moved ? { ...this.moving, part: moved } : null;
+    this.terminals = [];
+    this.hoverTerminal = null;
+  }
+
+  // Terminals are laid out under the part name: their width depends on the font, which depends on the scale.
+  private layoutTerminals(ctx: CanvasRenderingContext2D, fontPx: number, scale: number): void {
+    ctx.font = `${String(fontPx)}px ${FONT}`;
+    const gap = 0.3; // between the dot and the number
+    const space = 0.8; // between terminals
+    const line = (fontPx * 1.2) / scale;
+    const terminals: Terminal[] = [];
+    for (const part of this.parts) {
+      if (part.origin !== "breadboard") continue;
+      const items = part.roles.map(({ role }) => {
+        const pin = part.config.pins[role];
+        const text = pin === undefined ? "—" : String(pin);
+        return { role, width: 2 * TERMINAL_R + gap + ctx.measureText(text).width / scale };
+      });
+      const total = items.reduce((sum, item) => sum + item.width, 0) + space * Math.max(0, items.length - 1);
+      const y = this.partLabelY(part) + line;
+      let left = this.movedX(part) - total / 2;
+      for (const item of items) {
+        terminals.push({ part, role: item.role, x: left + TERMINAL_R, y, left, right: left + item.width });
+        left += item.width + space;
+      }
+    }
+    this.terminals = terminals;
+  }
+
+  // Where a part is drawn: a moving part follows the pointer.
+  private movedX(part: ScenePart): number {
+    return this.moving?.part === part ? this.moving.x - this.moving.dx : part.x;
+  }
+
+  private movedY(part: ScenePart): number {
+    return this.moving?.part === part ? this.moving.y - this.moving.dy : part.y;
+  }
+
+  private partLabelY(part: ScenePart): number {
+    return this.movedY(part) + part.box.y + part.box.h + 0.9;
+  }
+
+  // The field cell under a point in millimeters, or null outside the field.
+  private cellAt(x: number, y: number): Cell | null {
+    const field = this.field;
+    if (!field) return null;
+    const cx = Math.floor((x - field.x) / CELL);
+    const cy = Math.floor((y - field.y) / CELL);
+    if (cx < 0 || cy < 0 || cx >= field.columns || cy >= field.rows) return null;
+    return { x: cx, y: cy };
   }
 
   // ---- Drawing ----
@@ -144,6 +229,7 @@ export class BoardScene {
       toBoard();
     };
 
+    this.layoutTerminals(ctx, size * 0.8, fit.scale);
     toBoard();
     ctx.fillStyle = "#23272e";
     ctx.strokeStyle = "#0e1013";
@@ -214,25 +300,37 @@ export class BoardScene {
           ctx.fill();
         }
       }
-      ctx.lineWidth = 0.22;
-      for (const part of this.parts) {
-        if (part.origin !== "breadboard") continue;
-        for (const pin of Object.values(part.config.pins)) {
-          const contact = this.contacts.find((c) => c.pin === pin);
-          if (!contact) continue;
-          ctx.strokeStyle = themeColor(live?.byPin.get(pin)?.level ? "--board-wire-high" : "--board-wire");
-          ctx.beginPath();
-          ctx.moveTo(part.x, part.y);
-          ctx.lineTo(contact.x, contact.y);
-          ctx.stroke();
-        }
-      }
-      if (this.drag) {
-        ctx.strokeStyle = "#3d8bff";
+      // The target cell of a moving part.
+      const target = this.moving ? this.cellAt(this.moving.x, this.moving.y) : null;
+      if (target) {
+        const c = cellCenter(field, target);
+        ctx.strokeStyle = themeColor("--board-active");
+        ctx.lineWidth = 0.25;
         ctx.setLineDash([0.6, 0.4]);
         ctx.beginPath();
-        ctx.moveTo(this.drag.part.x, this.drag.part.y);
-        ctx.lineTo(this.drag.x, this.drag.y);
+        ctx.roundRect(c.x - CELL / 2 + 0.3, c.y - CELL / 2 + 0.3, CELL - 0.6, CELL - 0.6, 0.6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.lineWidth = 0.22;
+      for (const terminal of this.terminals) {
+        const pin = terminal.part.config.pins[terminal.role];
+        const contact = pin === undefined ? undefined : this.contacts.find((c) => c.pin === pin);
+        if (!contact || pin === undefined) continue;
+        ctx.strokeStyle = themeColor(live?.byPin.get(pin)?.level ? "--board-wire-high" : "--board-wire");
+        ctx.beginPath();
+        ctx.moveTo(terminal.x, terminal.y);
+        ctx.lineTo(contact.x, contact.y);
+        ctx.stroke();
+      }
+      const drag = this.drag;
+      const from = drag && this.terminals.find((t) => t.part === drag.part && t.role === drag.role);
+      if (drag && from) {
+        ctx.strokeStyle = themeColor("--board-active");
+        ctx.setLineDash([0.6, 0.4]);
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(drag.x, drag.y);
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -241,7 +339,7 @@ export class BoardScene {
     // Parts: built-in and on the breadboard. A disabled built-in part is drawn pale.
     for (const part of this.parts) {
       ctx.save();
-      ctx.translate(part.x, part.y);
+      ctx.translate(this.movedX(part), this.movedY(part));
       if (!part.enabled) ctx.globalAlpha = 0.25;
       part.widget.draw(ctx, this.view(part, part.enabled ? live : null, nowMs));
       ctx.restore();
@@ -252,16 +350,27 @@ export class BoardScene {
     const rows = new Map<string, ScenePart[]>();
     for (const part of this.parts) {
       if (part.origin === "breadboard") {
-        // Under a breadboard part go its name and, one line below, the pin numbers: on one line the labels
+        // Under a breadboard part go its name and, one line below, the pin terminals: on one line the labels
         // of neighboring cells would overlap.
-        const pins = Object.values(part.config.pins).join(", ");
-        const below = part.y + part.box.y + part.box.h + 0.9;
         // For a probe the label is the label setting (spec section 6.5), if it is set.
         const own = part.config.type === "probe" ? part.config.settings.label : "";
         const title = typeof own === "string" && own !== "" ? own : part.config.label;
         const color = themeColor("--board-label");
-        label(title, part.x, below, "center", color, 0.8);
-        label(t("board.partPins", { pins }), part.x, below + (size * 0.95) / fit.scale, "center", color, 0.8);
+        label(title, this.movedX(part), this.partLabelY(part), "center", color, 0.8);
+        toBoard();
+        for (const terminal of this.terminals) {
+          if (terminal.part !== part) continue;
+          const pin = part.config.pins[terminal.role];
+          const lit = this.hoverTerminal === terminal || (this.drag?.role === terminal.role && this.drag.part === part);
+          ctx.fillStyle = themeColor(
+            lit ? "--board-active" : pin === undefined ? "--board-field-line" : "--board-wire",
+          );
+          ctx.beginPath();
+          ctx.arc(terminal.x, terminal.y, TERMINAL_R, 0, 2 * Math.PI);
+          ctx.fill();
+          const text = pin === undefined ? "—" : String(pin);
+          label(text, terminal.x + TERMINAL_R + 0.3, terminal.y, "left", color, 0.8);
+        }
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         if (!part.widget.plain) continue;
       }
@@ -274,9 +383,11 @@ export class BoardScene {
       const h = size * 0.8 + 6;
       ctx.fillStyle = "#737a84";
       ctx.beginPath();
-      ctx.roundRect(fit.dx + part.x * fit.scale - w / 2, fit.dy + part.y * fit.scale - h / 2, w, h, 3);
+      const px = this.movedX(part);
+      const py = this.movedY(part);
+      ctx.roundRect(fit.dx + px * fit.scale - w / 2, fit.dy + py * fit.scale - h / 2, w, h, 3);
       ctx.fill();
-      label(part.config.label, part.x, part.y, "center", "#f2f3f5", 0.8);
+      label(part.config.label, px, py, "center", "#f2f3f5", 0.8);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
     // Parts of one type in a row (LEDs): if labels do not fit the pitch, the common start
@@ -344,40 +455,72 @@ export class BoardScene {
     };
   }
 
-  // Returns true if the press landed on a part driven by the mouse, or started
-  // a wire drag. A wire is dragged from a breadboard part without mouse control (LED,
-  // probe); for a button and a switch the pin is changed in a dialog.
+  private terminalAt(px: number, py: number): Terminal | undefined {
+    const { x, y } = this.toMm(px, py);
+    const reach = Math.max(TERMINAL_R + 0.25, 0.8);
+    return this.terminals.find((t) => x >= t.left - 0.25 && x <= t.right + 0.25 && Math.abs(y - t.y) <= reach);
+  }
+
+  // The breadboard part whose cell holds the point: the empty area of a cell also moves its part.
+  private cellPartAt(px: number, py: number): ScenePart | undefined {
+    const { x, y } = this.toMm(px, py);
+    const cell = this.cellAt(x, y);
+    if (!cell) return undefined;
+    return this.parts.find((p) => p.origin === "breadboard" && p.cell?.x === cell.x && p.cell.y === cell.y);
+  }
+
+  // A press on the drawing (decision 187). Order: a pin terminal starts a wire; a part driven by the
+  // mouse (button, switch) gets the press; any other breadboard part, or the empty area of its cell,
+  // starts a move. Returns true if the press was taken.
   pointerDown(px: number, py: number, shift: boolean, send: SendPart): boolean {
+    const terminal = this.terminalAt(px, py);
+    if (terminal) {
+      this.drag = { kind: "wire", part: terminal.part, role: terminal.role, ...this.toMm(px, py) };
+      return true;
+    }
     const part = this.partAt(px, py);
-    if (!part) return false;
-    if (part.interactive && part.widget.onPointer) {
+    if (part?.interactive && part.widget.onPointer) {
       this.active = part;
       part.widget.onPointer({ kind: "down", shift }, this.sender(part, send));
       return true;
     }
-    if (part.origin !== "breadboard" || Object.keys(part.config.pins).length !== 1) return false;
-    this.drag = { part, ...this.toMm(px, py) };
+    const moved = part?.origin === "breadboard" ? part : this.cellPartAt(px, py);
+    if (!moved) return false;
+    const at = this.toMm(px, py);
+    this.moving = { part: moved, dx: at.x - moved.x, dy: at.y - moved.y, ...at };
     return true;
   }
 
   pointerMove(px: number, py: number): void {
-    if (this.drag) this.drag = { part: this.drag.part, ...this.toMm(px, py) };
+    const at = this.toMm(px, py);
+    if (this.drag) this.drag = { ...this.drag, ...at };
+    if (this.moving) this.moving = { ...this.moving, ...at };
   }
 
-  // Mouse release. If a wire from a breadboard part is released on a header pad with an FPGA pin,
-  // returns a binding request.
-  pointerUp(kind: "up" | "cancel", shift: boolean, send: SendPart): BindRequest | null {
+  // Mouse release. A wire released on a header pad with an FPGA pin gives a binding request; a part
+  // released on another field cell gives a move request.
+  pointerUp(kind: "up" | "cancel", shift: boolean, send: SendPart): DropRequest | null {
     const part = this.active;
     this.active = null;
     part?.widget.onPointer?.({ kind, shift }, this.sender(part, send));
     const drag = this.drag;
+    const moving = this.moving;
     this.drag = null;
-    if (!drag || kind !== "up") return null;
-    const reach = PAD / 2 + 0.3;
-    const contact = this.contacts.find((c) => Math.abs(drag.x - c.x) <= reach && Math.abs(drag.y - c.y) <= reach);
-    const role = Object.keys(drag.part.config.pins)[0];
-    if (!contact || contact.pin === null || role === undefined) return null;
-    return { part: drag.part.config.id, role, pin: contact.pin };
+    this.moving = null;
+    if (kind !== "up") return null;
+    if (drag) {
+      const reach = PAD / 2 + 0.3;
+      const contact = this.contacts.find((c) => Math.abs(drag.x - c.x) <= reach && Math.abs(drag.y - c.y) <= reach);
+      if (!contact || contact.pin === null) return null;
+      return { kind: "bind", part: drag.part.config.id, role: drag.role, pin: contact.pin };
+    }
+    if (moving) {
+      const cell = this.cellAt(moving.x, moving.y);
+      const from = moving.part.cell;
+      if (!cell || (from && from.x === cell.x && from.y === cell.y)) return null;
+      return { kind: "move", part: moving.part.config.id, cell };
+    }
+    return null;
   }
 
   // The part under the pointer whose click opens a bottom panel tab (UART terminal).
@@ -395,6 +538,7 @@ export class BoardScene {
   drop(send: SendPart): void {
     this.active = null;
     this.drag = null;
+    this.moving = null;
     for (const part of this.parts) part.widget.drop?.(this.sender(part, send));
   }
 
@@ -405,9 +549,26 @@ export class BoardScene {
   }
 
   // What is under the pointer: tooltip lines and the pointer shape.
-  hover(px: number, py: number, live: Live | null, nowMs: number): { lines: HintLine[]; clickable: boolean } | null {
-    const part = this.partAt(px, py);
+  hover(px: number, py: number, live: Live | null, nowMs: number): { lines: HintLine[]; cursor: string } | null {
     this.hoverPin = null;
+    this.hoverTerminal = null;
+    if (this.moving) return { lines: [], cursor: "grabbing" };
+    const terminal = this.drag ? undefined : this.terminalAt(px, py);
+    if (terminal) {
+      this.hoverTerminal = terminal;
+      const pin = terminal.part.config.pins[terminal.role];
+      const label = terminal.part.roles.find((r) => r.role === terminal.role)?.label ?? terminal.role;
+      return {
+        lines: [
+          pin === undefined
+            ? { key: "hint.terminal.none", args: { label } }
+            : { key: "hint.terminal", args: { label, pin } },
+          { key: "hint.terminal.drag" },
+        ],
+        cursor: "crosshair",
+      };
+    }
+    const part = this.partAt(px, py) ?? this.cellPartAt(px, py);
     if (part) {
       const at = this.toMm(px, py);
       const local = { x: at.x - part.x, y: at.y - part.y };
@@ -415,12 +576,17 @@ export class BoardScene {
         { key: "hint.partOnly", args: { label: part.config.label } },
       ];
       const opens = part.widget.tab !== undefined && part.enabled;
-      return { lines, clickable: part.interactive || part.origin === "breadboard" || opens };
+      // A button body presses, the rest of a breadboard part and its cell move it.
+      const onBody = this.partAt(px, py) === part;
+      const cursor =
+        onBody && part.interactive ? "pointer" : part.origin === "breadboard" ? "grab" : opens ? "pointer" : "default";
+      if (part.origin === "breadboard") lines.push({ key: "hint.partMove" });
+      return { lines, cursor };
     }
     const contact = this.contactAt(px, py);
     if (!contact) return null;
     if (contact.pin === null)
-      return { lines: [{ key: "hint.power", args: { name: contact.power } }], clickable: false };
+      return { lines: [{ key: "hint.power", args: { name: contact.power } }], cursor: "default" };
     this.hoverPin = contact.pin;
     const info = this.board.pins[String(contact.pin)];
     const net = live?.byPin.get(contact.pin);
@@ -429,7 +595,7 @@ export class BoardScene {
     if (info?.note) lines.push({ key: "hint.note", args: { note: localized(info.note) } });
     if (net?.port) lines.push({ key: "hint.port", args: { port: net.name ?? net.port } });
     if (net) lines.push({ key: "hint.level", args: { level: net.level } });
-    return { lines, clickable: false };
+    return { lines, cursor: "default" };
   }
 
   leave(): void {
@@ -460,6 +626,24 @@ export class BoardScene {
     const part = this.parts.find((p) => p.config.id === id);
     if (!part) return null;
     return { x: this.fit.dx + part.x * this.fit.scale, y: this.fit.dy + part.y * this.fit.scale };
+  }
+
+  // A breadboard part: its cell and the centers of its pin terminals in drawing area pixels.
+  breadboardPlace(id: string): { cell?: Cell; terminals?: Record<string, { x: number; y: number }> } {
+    const part = this.parts.find((p) => p.config.id === id);
+    if (!part?.cell) return {};
+    const terminals: Record<string, { x: number; y: number }> = {};
+    for (const t of this.terminals) {
+      if (t.part === part)
+        terminals[t.role] = { x: this.fit.dx + t.x * this.fit.scale, y: this.fit.dy + t.y * this.fit.scale };
+    }
+    return { cell: { ...part.cell }, terminals };
+  }
+
+  cellPoint(cell: Cell): { x: number; y: number } | null {
+    if (!this.field) return null;
+    const c = cellCenter(this.field, cell);
+    return { x: this.fit.dx + c.x * this.fit.scale, y: this.fit.dy + c.y * this.fit.scale };
   }
 
   // Header pads; point is the pad center in drawing area pixels.

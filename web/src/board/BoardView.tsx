@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
-import { bindPartPin, currentScene, currentSimulation, openDialog, partCommand } from "../app/actions";
+import { bindPartPin, currentScene, currentSimulation, movePart, openDialog, partCommand } from "../app/actions";
 import { IconButton } from "../app/kit";
 import { useApp } from "../app/state";
 import { useTheme } from "../app/theme";
@@ -81,7 +81,7 @@ export function BoardView() {
     const found = at ? scene.hover(at.x, at.y, live, now) : null;
     if (!at) scene.leave();
     scene.draw(ctx, width, height, ratio, live, now);
-    element.style.cursor = found?.clickable ? "pointer" : "default";
+    element.style.cursor = found?.cursor ?? "default";
     const box = hint.current;
     if (box) {
       box.hidden = !found || !at;
@@ -103,8 +103,9 @@ export function BoardView() {
     };
     const onUp = (event: PointerEvent): void => {
       const kind = event.type === "pointercancel" ? "cancel" : "up";
-      const bind = currentScene()?.pointerUp(kind, event.shiftKey, sendPart);
-      if (bind) bindPartPin(bind.part, bind.role, bind.pin);
+      const drop = currentScene()?.pointerUp(kind, event.shiftKey, sendPart);
+      if (drop?.kind === "bind") bindPartPin(drop.part, drop.role, drop.pin);
+      if (drop?.kind === "move") movePart(drop.part, drop.cell);
     };
     const onBlur = (): void => {
       currentScene()?.drop(sendPart);

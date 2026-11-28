@@ -2188,6 +2188,31 @@ export function bindPartPin(id: string, role: string, pin: number): void {
   });
 }
 
+// Dragging a breadboard part to another field cell (decision 187). A part that held the cell takes the
+// old cell of the moved part. Every drawn breadboard part gets its drawn cell written: a part without a
+// cell in the file would otherwise jump to the first free cell. The cell does not go to the core: no build.
+export function movePart(id: string, cell: { x: number; y: number }): void {
+  const board = boardById(get().project?.board ?? "");
+  if (!board) return;
+  void updateConfig((config) => {
+    const drawn = projectParts(board, config).filter((item) => item.origin === "breadboard");
+    const from = drawn.find((item) => item.id === id)?.position;
+    if (!from) return false;
+    const cells = new Map(drawn.flatMap((item) => (item.position ? [[item.id, item.position] as const] : [])));
+    for (const [other, at] of cells) if (at.x === cell.x && at.y === cell.y) cells.set(other, from);
+    cells.set(id, cell);
+    // A record of a wrong shape and a part with a taken name are not drawn: they stay as they are.
+    const seen = new Set<string>();
+    config.parts = rawParts(config).map((raw) => {
+      const key = partId(raw);
+      const at = typeof key === "string" && !seen.has(key) ? cells.get(key) : undefined;
+      if (typeof key === "string") seen.add(key);
+      return at ? { ...(raw as BreadboardPart), position: { x: at.x, y: at.y } } : raw;
+    }) as BreadboardPart[];
+    return undefined;
+  });
+}
+
 // The top module choice on TOP_AMBIGUOUS (spec section 2.5): a write to design.top and a new build.
 export async function chooseTop(name: string): Promise<void> {
   const done = await updateConfig((config) => {

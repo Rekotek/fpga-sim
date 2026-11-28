@@ -248,6 +248,10 @@ starts with a pointer to a later decision.
 - 185. Two deployments are kept on the VPS, not three
 - 186. The binding dialog shows the note about a board device without a model
 
+**2026-11-29. Author's tasks**
+
+- 187. Breadboard parts move with the mouse; wires start at pin terminals
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -1325,7 +1329,8 @@ Fixed:
   field would take a quarter of the width from the board drawing. A cell is 9 mm, two columns, as many rows as
   fit the board height; a part with a cell outside these limits widens the field.
 - The interface chooses the cell of a new part (the first free one). Rearranging parts with the mouse is not
-  done: the same motion is taken by dragging a wire. The cell can be changed in `fpgasim.json`.
+  done: the same motion is taken by dragging a wire. The cell can be changed in `fpgasim.json`. (Replaced
+  by decision 187: parts move with the mouse, wires start at pin terminals.)
 - A line goes from a part to a header contact; for a pin that is not on the headers (buttons S1, S2,
   clock) there is no line, and the pin number is written under the part.
 - Dragging from a part to a header contact changes the pin of parts with one pin that are not
@@ -3350,3 +3355,29 @@ did not learn that the pin leads nowhere in the simulator.
   81–84; on the 9K the HDMI pins 68–75 and TF 36–39 (on a header).
 - The formats and the protocol did not change. `window.__fpgasim.binding().problems` keeps its shape
   (`code`, `name`, `pin`).
+
+### 187. Breadboard parts move with the mouse; wires start at pin terminals
+
+2026-11-29. The author's tasks 14 and 15 of "Open: deferred → Interface": parts could not be moved with
+the mouse, because dragging a part drew its wire (decision 67), and a part with several pins (UART) could
+not be wired by dragging. The author chose the gesture from three variants (pin terminals; a "Wiring" mode
+switch; Option + drag); the design is in `docs/superpowers/specs/2026-11-29-part-move-design.md`.
+
+- The text line with pin numbers under a breadboard part became a row of terminals: a dot and the pin
+  number (a dash for an unconnected pin), in the order of the part description. The line of a pin starts
+  at its terminal. The tooltip of a terminal names the pin by the `label` of the part description: a short
+  role label does not fit a 9 mm cell.
+- A press on a terminal and a release on a header contact with an FPGA pin binds that pin. This works for
+  every breadboard part, the button and the switch included; it replaces the part of decision 67 that
+  limited dragging to parts with one pin and no mouse control.
+- A press on a button or switch body is a part command, as before. A press on the body of another
+  breadboard part or on the empty area of any breadboard part's cell starts a move: the part follows the
+  pointer, the target cell is outlined. A drop on another field cell moves the part; on an occupied cell
+  the two parts swap; outside the field or on the same cell nothing changes. A click on UART still opens
+  its terminal.
+- A move writes the drawn cell of every breadboard part to `position`: a part without a cell in the file
+  (or with a taken one) gets the first free cell when drawn, and would otherwise jump after a move. The
+  cell does not go to the core: a move starts no build. The format of `fpgasim.json` did not change.
+- A drag survives a redraw of the parts: a config write can land after the next press.
+- `window.__fpgasim.part(id)` gives `cell` and `terminals` (role → point) of a breadboard part;
+  `cell(x, y)` gives the center of a field cell.

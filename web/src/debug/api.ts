@@ -44,7 +44,12 @@ export interface DebugApi {
     queued?: number; // UART: bytes in the transmit queue
     terminal?: number[]; // UART: terminal log bytes since the simulation start
     point: { x: number; y: number };
+    // A breadboard part (decision 187): its field cell and the centers of its pin terminals, in pixels.
+    cell?: { x: number; y: number };
+    terminals?: Record<string, { x: number; y: number }>;
   } | null;
+  // The center of a breadboard field cell in the drawing area, in pixels; null without the field.
+  cell(x: number, y: number): { x: number; y: number } | null;
   // Part events (partEvent) since the simulation start, at most the last 500 across all parts.
   partEvents(id: string): { event: string; data: Record<string, unknown>; time: string }[];
   // Bottom panel tab: "messages", "nets", "signals", "waves", "testbench" or "terminal:<part name>".

@@ -37,6 +37,19 @@ async function openWithoutCst(page: Page): Promise<void> {
   await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
 }
 
+type Point = { x: number; y: number };
+
+// A mouse drag on the board drawing between two points of the drawing area.
+async function drag(page: Page, from: Point, to: Point): Promise<void> {
+  const box = await page.getByTestId("board").boundingBox();
+  if (!box) throw new Error("нет области платы");
+  await page.mouse.move(box.x + from.x, box.y + from.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + (from.x + to.x) / 2, box.y + (from.y + to.y) / 2);
+  await page.mouse.move(box.x + to.x, box.y + to.y);
+  await page.mouse.up();
+}
+
 // Binding of a port bit in the "Pin binding" dialog.
 async function bind(page: Page, port: string, pin: number): Promise<void> {
   await choose(page.getByTestId(`bind-pin-${port}`), String(pin));
@@ -171,13 +184,10 @@ test("внешний светодиод на выводе 73 светится п
   // A part pin changes by dragging from the part to a header contact.
   const box = await page.getByTestId("board").boundingBox();
   if (!box) throw new Error("нет области платы");
-  const from = await sim(page, (api) => api.part("led_ext1")?.point ?? { x: 0, y: 0 });
+  // The wire starts at the pin terminal under the part (decision 187).
+  const from = await sim(page, (api) => api.part("led_ext1")?.terminals?.in ?? { x: 0, y: 0 });
   const to = await sim(page, (api) => api.pins().find((p) => p.pin === 74)?.point ?? { x: 0, y: 0 });
-  await page.mouse.move(box.x + from.x, box.y + from.y);
-  await page.mouse.down();
-  await page.mouse.move(box.x + (from.x + to.x) / 2, box.y + (from.y + to.y) / 2);
-  await page.mouse.move(box.x + to.x, box.y + to.y);
-  await page.mouse.up();
+  await drag(page, from, to);
   await expect.poll(() => sim(page, (api) => api.parts().find((p) => p.id === "led_ext1")?.pins)).toEqual({ in: 74 });
   expect(await builds(page)).toBe(1);
 
@@ -430,4 +440,98 @@ test("fpgasim.json с ошибкой: симуляция и чертёж ост�
   await page.getByTestId("binding-open").click();
   await bind(page, "clk", 4);
   await expect.poll(() => boundPins(page)).toHaveLength(1);
+});
+
+test("детали макетки переносятся мышью между клетками, провод тянется от точки вывода у любой детали", async ({
+  page,
+}) => {
+  await openWithoutCst(page);
+  // The binding creates fpgasim.json.
+  await page.getByTestId("binding-open").click();
+  await bind(page, "clk", 4);
+  await expect.poll(() => boundPins(page)).toHaveLength(1);
+  await page.getByTestId("dialog-close").click();
+  // Three parts: the UART has no cell in the file and no pins, the button is driven by the mouse.
+  await page.getByTestId("file").filter({ hasText: "fpgasim.json" }).click();
+  await replaceEditorText(
+    page,
+    JSON.stringify({
+      format: 1,
+      parts: [
+        { id: "a", type: "led", pins: { in: 73 }, position: { x: 0, y: 0 } },
+        { id: "u", type: "uart", pins: {} },
+        { id: "b", type: "button", pins: { out: 74 }, position: { x: 0, y: 1 } },
+      ],
+    }),
+  );
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect.poll(() => sim(page, (api) => api.editor().dirty)).toEqual([]);
+  const part = (id: string) => simWith(page, id, (api, name) => api.part(name));
+  const cellOf = async (id: string) => (await part(id))?.cell;
+  const cell = (x: number, y: number) =>
+    simWith(page, [x, y], (api, [cx, cy]) => api.cell(cx ?? 0, cy ?? 0) ?? { x: 0, y: 0 });
+  const pinPoint = (pin: number) =>
+    simWith(page, pin, (api, n) => api.pins().find((p) => p.pin === n)?.point ?? { x: 0, y: 0 });
+  const terminal = async (id: string, role: string) => (await part(id))?.terminals?.[role] ?? { x: 0, y: 0 };
+  await expect.poll(() => cellOf("u")).toEqual({ x: 1, y: 0 });
+  await expect.poll(async () => Object.keys((await part("u"))?.terminals ?? {})).toEqual(["fromFpga", "toFpga"]);
+  const free = (
+    await sim(page, (api) =>
+      api
+        .pins()
+        .filter((p) => p.state === "free")
+        .map((p) => p.pin),
+    )
+  ).filter((pin) => pin !== 73 && pin !== 74);
+  const [p1, p2, p3] = free;
+  if (p1 === undefined || p2 === undefined || p3 === undefined) throw new Error("мало свободных выводов");
+  const before = await builds(page);
+
+  // Both UART pins are wired by dragging from their terminals.
+  await drag(page, await terminal("u", "fromFpga"), await pinPoint(p1));
+  await expect.poll(() => sim(page, (api) => api.parts().find((p) => p.id === "u")?.pins)).toEqual({ fromFpga: p1 });
+  await drag(page, await terminal("u", "toFpga"), await pinPoint(p2));
+  await expect
+    .poll(() => sim(page, (api) => api.parts().find((p) => p.id === "u")?.pins))
+    .toEqual({ fromFpga: p1, toFpga: p2 });
+
+  // The button pin changes by dragging too, and a press on its body still presses it.
+  await drag(page, await terminal("b", "out"), await pinPoint(p3));
+  await expect.poll(() => sim(page, (api) => api.parts().find((p) => p.id === "b")?.pins)).toEqual({ out: p3 });
+  const box = await page.getByTestId("board").boundingBox();
+  if (!box) throw new Error("нет области платы");
+  const body = (await part("b"))?.point ?? { x: 0, y: 0 };
+  await page.mouse.move(box.x + body.x, box.y + body.y);
+  await page.mouse.down();
+  await expect.poll(async () => (await part("b"))?.pressed).toBe(true);
+  await page.mouse.up();
+  await expect.poll(async () => (await part("b"))?.pressed).toBe(false);
+  expect(await cellOf("b")).toEqual({ x: 0, y: 1 });
+
+  // A part moves to an empty cell; the part without a cell in the file keeps its drawn cell.
+  await drag(page, (await part("a"))?.point ?? { x: 0, y: 0 }, await cell(1, 1));
+  await expect.poll(() => cellOf("a")).toEqual({ x: 1, y: 1 });
+  const positions = async () =>
+    Object.fromEntries(
+      ((await savedConfig(page)).parts as { id: string; position?: unknown }[]).map((p) => [p.id, p.position]),
+    );
+  await expect.poll(positions).toEqual({ a: { x: 1, y: 1 }, u: { x: 1, y: 0 }, b: { x: 0, y: 1 } });
+
+  // A part dropped on an occupied cell swaps cells with the part there.
+  await drag(page, (await part("u"))?.point ?? { x: 0, y: 0 }, await cell(1, 1));
+  await expect.poll(positions).toEqual({ a: { x: 1, y: 0 }, u: { x: 1, y: 1 }, b: { x: 0, y: 1 } });
+
+  // A button moves by the empty area of its cell: the press does not reach the part.
+  const center = await cell(0, 1);
+  const next = await cell(1, 1);
+  const quarter = (next.x - center.x) / 3; // a third of a 9 mm cell lies outside the 3 mm button
+  await drag(page, { x: center.x - quarter, y: center.y - quarter }, await cell(0, 2));
+  await expect.poll(() => cellOf("b")).toEqual({ x: 0, y: 2 });
+  expect((await part("b"))?.pressed).toBe(false);
+
+  // A drop outside the field changes nothing.
+  await drag(page, (await part("a"))?.point ?? { x: 0, y: 0 }, await pinPoint(p1));
+  await expect.poll(() => cellOf("a")).toEqual({ x: 1, y: 0 });
+  expect(await sim(page, (api) => api.parts().find((p) => p.id === "a")?.pins)).toEqual({ in: 73 });
+  expect(await builds(page)).toBe(before);
 });

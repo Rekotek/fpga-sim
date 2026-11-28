@@ -1350,7 +1350,7 @@ interface PartWidget {
 }
 ```
 
-- The version 1 breadboard is logical: a part is placed in a cell of the field and joined to a pin with a line. There are no holes and no wiring by rows. A pin is chosen by dragging from the part to a header contact or in the dialog. The field stands to the right of the board and appears when the breadboard has at least one part; the interface chooses the cell for a new part. Dragging works for parts with one pin that are not operated with the mouse (LED, probe, WS2812); for a button and a switch the pin is changed in the dialog (decision 67). For a part with several pins (UART) the pins are chosen in the dialog, and any of them can be left unconnected.
+- The version 1 breadboard is logical: a part is placed in a cell of the field and joined to a pin with a line. There are no holes and no wiring by rows. The field stands to the right of the board and appears when the breadboard has at least one part; the interface chooses the cell for a new part (decision 67). Under each breadboard part is a row of pin terminals: a dot and the pin number, or a dash for an unconnected pin; the line of a pin starts at its terminal. A pin is chosen by dragging from its terminal to a header contact, for every part type, or in the dialog; any pin of a part with several pins (UART) can be left unconnected. A part moves to another cell by dragging the part or the empty area of its cell; a button and a switch are moved only by the empty area, because a press on their body is a part command. A drop on an occupied cell swaps the two parts; the move writes `position` in `fpgasim.json` (decision 187).
 - The button keys work when the focus is not in the editor or the terminal.
 
 ### 9.5. Build and run on the interface side

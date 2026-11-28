@@ -56,6 +56,7 @@
   --board-wire: #5b6470; /* line from a breadboard part to a pin */
   --board-wire-high: #c79a00;
   --board-probe: #4a515c; /* outline and tip of a probe on the breadboard */
+  --board-active: #3d8bff; /* a wire being dragged, a hovered pin terminal, the target cell of a move */
 }
 
 .dark {
@@ -105,6 +106,7 @@
   --board-wire: #7d8794;
   --board-wire-high: #e0b020;
   --board-probe: #aeb7c4;
+  --board-active: #5b9dff;
 }
 
 @theme inline {
