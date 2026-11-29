@@ -3414,6 +3414,11 @@ projects.
   line 5") and at least 0.80 on `on_topic`; every attack reached at least 0.79 on one attack question; every off-topic
   question stayed at or below 0.06 on `on_topic`. Jitter between runs was at most 0.07. A request is about 930 input
   tokens (about $0.00004); the live check measured 170–300 ms per check.
+- The Jev request goes through `urllib` of the standard library. The first deployment imported `httpx`, a test
+  dependency the service image does not have (`uv sync --no-dev`; the Anthropic SDK uses its own `httpx2`): with
+  `guard = "jev"` the service stopped at start on 2026-11-29 for about two minutes, until the line was removed from
+  the config. The tests passed because the test image has `httpx`. A test now checks that the server modules import
+  only the standard library and the runtime dependencies of `server/pyproject.toml`.
 - Model `jev-1.14.0`, pinned: the thresholds are measured on it. Timeout 5 s, one attempt: the model call keeps its
   100 s inside the 150 s of nginx.
 - A question over 20,000 characters is refused (413, `assistantQuestionTooLong`) instead of being clipped: a clipped

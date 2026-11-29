@@ -127,6 +127,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   live in the browser with the real Jev and the scripted model. The key is in the keychain (`fpgasim-typesafe`);
   production needs `make deploy-server`, the key and `guard = "jev"` (`docs/deploy-server.md`, "Question check").
   Not covered: text inside earlier turns, tool results and project files (the system prompt rule only).
+  Deployed on 2026-11-29 (`20261129-2056-4789b61`); switching the check on stopped the service at start for about
+  two minutes: `guard.py` imported `httpx`, a test-only dependency. Fixed with `urllib` and a test of the server
+  imports against the runtime dependencies (decision 188).
 
 ## Deployments
 
