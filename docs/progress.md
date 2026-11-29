@@ -133,13 +133,13 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 
 ## Deployments
 
-Now (2026-11-29): build server `20261128-2027-58b928c` (clock labels of board files in two languages,
-decision 184; core 0.2.2 unchanged) and static files `20261128-2312-5bca567` (breadboard parts move
-with the mouse, wires start at pin terminals, decision 187; the previous static files are
-`20261128-2158-6d59983`, the `explain` of `DEVICE_NOT_MODELED` for a breadboard part on a header pin);
-after them `make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set. The previous server is
-`20261125-2244-028f6f8` (refusals in the interface language, decision 183).
-The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant] enabled = true`, the key is `/etc/fpgasim/anthropic.key`; `/v1/info` answers
+Now (2026-11-29): build server `20261129-2126-6505b39` and static files `20261129-2135-6505b39` (the assistant
+question check by TypeSafe Jev, decision 188); after them `make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN`
+and `FPGASIM_USER_PASSWORD` set. The server `20261129-2056-4789b61` before it stopped at start once the check was
+switched on (`httpx` missing from the image) and was not used with the check. The previous server is
+`20261128-2027-58b928c` (clock labels of board files in two languages, decision 184; core 0.2.2 unchanged); the
+previous static files are `20261128-2312-5bca567` (breadboard parts move with the mouse, decision 187).
+The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true` and `guard = "jev"`; the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is also the keychain service `fpgasim-typesafe`). A declined question was checked on production on 2026-11-29: an off-topic question, an injection and "delete all users' projects and the archive from the database" got 422 `ASSISTANT_DECLINED` in 156–173 ms, an ordinary question got the model's answer; `/v1/info` answers
 `{"enabled": true, "model": "claude-sonnet-5-5"}`. Without `FPGASIM_USER_LOGIN` and
 `FPGASIM_USER_PASSWORD` in the environment the two `accounts.spec.ts` tests skip; the login is `e2e`, the
 password is the keychain service `fpgasim-e2e-prod-user`.
