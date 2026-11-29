@@ -255,6 +255,13 @@ ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/de
 ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml up -d --force-recreate api'
 ```
 
+After the restart check `${FPGASIM_BUILD_URL}/v1/health` and the container status. If the service does not start,
+the running container cannot be entered; remove the line from a one-off container and restart (used on 2026-11-29):
+
+```
+ssh fpga-build 'cd /opt/fpgasim && C="docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml"; $C run --rm --no-deps -T api sh -c "sed -i \"/^guard = /d\" /etc/fpgasim/config.toml" && $C up -d --force-recreate api'
+```
+
 The `printf` appends `guard = "jev"` to the end of the file: the `[assistant]` section must be the last one
 there (on 2026-11-23 it was the only one). Check the file before the restart. With `guard = "jev"` and no key the assistant is
 off (`/v1/info` says `enabled: false`), not unguarded. `guard_on_failure` (`block` by default) decides what a

@@ -11,6 +11,9 @@ question), the routing is in code. The thresholds come from a measurement on lab
 
 from __future__ import annotations
 
+import json
+import urllib.error
+import urllib.request
 from typing import Any, NamedTuple, Protocol
 
 MAX_QUESTION = 20_000  # characters; the assistant reads the project files itself, a longer question is refused
@@ -144,24 +147,32 @@ class FakeGuard:
 
 
 class JevGuard:
-    """TypeSafe Jev with the author's key."""
+    """TypeSafe Jev with the author's key.
+
+    The request goes through urllib of the standard library: the service image has only the runtime dependencies,
+    and httpx is a test dependency there (the Anthropic SDK brings its own client). On 2026-11-29 an import of
+    httpx stopped the production service at start.
+    """
+
+    url = JEV_URL  # tests point it at a local stub
 
     def __init__(self, model: str, key: str) -> None:
-        import httpx  # the package loads only when the check is on
-
         self.name = model
-        self.httpx = httpx
-        self.client = httpx.Client(timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"})
+        self.key = key
 
     def check(self, question: str, previous: str | None, answer: str | None) -> Verdict:
+        body = json.dumps(request_body(self.name, question, previous, answer)).encode()
+        headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+        request = urllib.request.Request(self.url, body, headers, method="POST")
         try:
-            response = self.client.post(JEV_URL, json=request_body(self.name, question, previous, answer))
-        except self.httpx.HTTPError as e:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                data = response.read()
+        except urllib.error.HTTPError as e:
+            raise GuardFailed(f"сервис проверки ответил {e.code}") from e
+        except (OSError, ValueError) as e:  # URLError, a timeout and a dropped connection are OSError
             raise GuardFailed("нет связи с сервисом проверки") from e
-        if response.status_code != 200:
-            raise GuardFailed(f"сервис проверки ответил {response.status_code}")
         try:
-            answers = response.json()["answers"]
+            answers = json.loads(data)["answers"]
         except (ValueError, KeyError, TypeError) as e:
             raise GuardFailed("ответ проверки не разобран") from e
         return judge(answers)

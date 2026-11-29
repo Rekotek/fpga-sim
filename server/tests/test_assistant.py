@@ -654,3 +654,76 @@ def test_ключ_проверки_из_ввода(tmp_path: Path, monkeypatch: 
     assert main(["assistant", "guard-key"]) == 0
     assert key_file.read_text() == "ts_live_secret\n"
     assert key_file.stat().st_mode & 0o777 == 0o600
+
+
+# --- The question check against a local Jev stub (regression of 2026-11-29) ----------------
+
+import http.server  # noqa: E402
+import re  # noqa: E402
+
+from fpgasim_server.guard import JevGuard  # noqa: E402
+
+
+class JevStub(http.server.BaseHTTPRequestHandler):
+    status = 200
+    seen: list[tuple[str, dict[str, Any]]] = []
+
+    def do_POST(self) -> None:  # noqa: N802 — the name is the http.server protocol
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        JevStub.seen.append((self.headers["Authorization"], body))
+        reply = json.dumps({"answers": answers(on_topic=0.1)} if self.status == 200 else {"detail": "no"}).encode()
+        self.send_response(self.status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(reply)))
+        self.end_headers()
+        self.wfile.write(reply)
+
+    def log_message(self, *_: Any) -> None:  # noqa: ANN401
+        pass
+
+
+def test_проверка_ходит_в_jev_по_http() -> None:
+    server = http.server.HTTPServer(("127.0.0.1", 0), JevStub)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        guard = JevGuard("jev-1.14.0", "ts-key")
+        guard.url = f"http://127.0.0.1:{server.server_port}/v1/systemone"
+        JevStub.seen.clear()
+        verdict = guard.check("Напиши сочинение", "Почему горит LED0?", None)
+        assert verdict.reason == "assistantOffTopic"
+        auth, body = JevStub.seen[-1]
+        assert auth == "Bearer ts-key"
+        assert body["model"] == "jev-1.14.0"
+        assert body["state"]["user_request"] == "Напиши сочинение"
+        assert body["state"]["previous_request"] == "Почему горит LED0?"
+        assert set(body["questions"]) == set(QUESTIONS)
+        JevStub.status = 401
+        with pytest.raises(GuardFailed, match="401"):
+            guard.check("вопрос", None, None)
+    finally:
+        JevStub.status = 200
+        server.shutdown()
+    guard.url = "http://127.0.0.1:9/v1/systemone"  # nothing listens on the discard port
+    with pytest.raises(GuardFailed, match="нет связи"):
+        guard.check("вопрос", None, None)
+
+
+def test_сервер_импортирует_только_рабочие_зависимости() -> None:
+    """The service image has no test dependencies (uv sync --no-dev): on 2026-11-29 an import of httpx in
+    guard.py stopped the production service at start, while the tests passed with httpx installed."""
+    import ast
+    import sys
+    import tomllib
+
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    runtime = {re.split(r"[<>=!~\[ ]", d, maxsplit=1)[0].replace("-", "_") for d in project["project"]["dependencies"]}
+    runtime |= {"pydantic", "starlette"}  # come with fastapi
+    allowed = runtime | set(sys.stdlib_module_names) | {"fpgasim_server", "__future__"}
+    found: dict[str, str] = {}
+    for path in (Path(__file__).parents[1] / "fpgasim_server").glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                found |= {a.name.split(".")[0]: path.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                found[node.module.split(".")[0]] = path.name
+    assert {name: where for name, where in found.items() if name not in allowed} == {}
