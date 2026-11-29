@@ -121,6 +121,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   the parts. Under each part is a row of pin terminals, and a wire is dragged from a terminal for every
   part type, the UART and the button included (decision 187, the author chose the gesture). Deployed:
   static files `20261128-2312-5bca567`.
+- **2026-11-29. The assistant question check** (decision 188): TypeSafe Jev checks each new question before the
+  model; off-topic questions, prompt injections, orders to destroy data and requests for other users' data get a
+  refusal without model tokens. Thresholds measured on 55 labelled questions (`tools/dev/jev-measure.py`), checked
+  live in the browser with the real Jev and the scripted model. The key is in the keychain (`fpgasim-typesafe`);
+  production needs `make deploy-server`, the key and `guard = "jev"` (`docs/deploy-server.md`, "Question check").
+  Not covered: text inside earlier turns, tool results and project files (the system prompt rule only).
 
 ## Deployments
 

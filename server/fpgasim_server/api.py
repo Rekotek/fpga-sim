@@ -41,10 +41,10 @@ from .accounts import (
     verify_login,
 )
 from .assistant import Model, ModelFailed, Reply, check_messages, context, last_text, make_model
-from .guard import MAX_QUESTION, Guard, GuardFailed, Verdict, make_guard
 from .cache import ARTIFACTS, TB_DUMP, BuildCache, TestbenchStore
 from .config import Settings, load_settings
 from .diagnostics import Diagnostic, diag, has_errors, load_gowin_primitives, parse_iverilog, parse_verilator
+from .guard import MAX_QUESTION, Guard, GuardFailed, Verdict, make_guard
 from .jobs import Busy, JobOutcome, JobRunner
 from .keys import KeyStore
 from .projects import Change, ProjectStore
@@ -1137,9 +1137,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 )
             question = last_text(messages)
             if question is not None and len(question) > MAX_QUESTION:
-                raise ApiError(
-                    413, "ASSISTANT_TOO_LONG", "Вопрос слишком длинный", reason="assistantQuestionTooLong"
-                )
+                raise ApiError(413, "ASSISTANT_TOO_LONG", "Вопрос слишком длинный", reason="assistantQuestionTooLong")
             guard = service.guard
             assert guard is not None  # no check means no model (decision 188)
             on_failure = service.guard_on_failure

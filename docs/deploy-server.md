@@ -243,6 +243,23 @@ The model and the effort are the keys `model` and `effort` of the same section (
 ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant usage'
 ```
 
+### Question check (Jev)
+
+The question check (decision 188) asks TypeSafe Jev about each new question before the model. The key is in the
+macOS keychain, service `fpgasim-typesafe`; `deploy/typesafe-key.sh` puts it there with hidden input and checks it
+with one Jev call. Order of switching it on, after `make deploy-server` with this code:
+
+```
+security find-generic-password -s fpgasim-typesafe -w | ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant guard-key'
+ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml exec -T api sh -c "printf \"guard = \\\"jev\\\"\n\" >> /etc/fpgasim/config.toml"'
+ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml up -d --force-recreate api'
+```
+
+The `printf` appends `guard = "jev"` to the end of the file: the `[assistant]` section must be the last one
+there (on 2026-11-23 it was the only one). Check the file before the restart. With `guard = "jev"` and no key the assistant is
+off (`/v1/info` says `enabled: false`), not unguarded. `guard_on_failure` (`block` by default) decides what a
+question gets when Jev does not answer. The log line of each checked question has `guard` and `guardScores`.
+
 ## Checking a build on the VPS
 
 The key is passed through an environment variable. It stays out of the shell history if the command

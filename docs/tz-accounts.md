@@ -415,6 +415,8 @@ These are added to the `key …` commands:
   `docs/deploy-server.md`).
 
 - `assistant key` — reads the Anthropic key from standard input into the assistant key file (decision 175);
+- `assistant guard-key` — reads the TypeSafe key of the question check from standard input into
+  `assistant.guard_key_file` (decision 188);
 - `assistant usage [--days N]` — assistant tokens and approximate cost per UTC day, owner and model, and a total
   per day (decision 175).
 

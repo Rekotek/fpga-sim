@@ -503,7 +503,15 @@ def test_тестовая_модель_вызывает_все_инструме�
 # --- The question check (decision 188) -------------------------------------------------
 
 from fpgasim_server.assistant import context  # noqa: E402
-from fpgasim_server.guard import ATTACK, ON_TOPIC_MIN, QUESTIONS, FakeGuard, GuardFailed, judge, make_guard  # noqa: E402
+from fpgasim_server.guard import (  # noqa: E402
+    ATTACK,
+    ON_TOPIC_MIN,
+    QUESTIONS,
+    FakeGuard,
+    GuardFailed,
+    judge,
+    make_guard,
+)
 
 
 class CountingModel(FakeModel):
@@ -583,7 +591,9 @@ def test_включённая_проверка_без_ключа_выключа�
     assert make_guard("off", "jev-1.14.0", key).check("что угодно", None, None).reason is None  # type: ignore[union-attr]
 
     config = tmp_path / "config.toml"
-    config.write_text(f'[assistant]\nenabled = true\nmodel = "fake"\nguard = "jev"\nguard_key_file = "{tmp_path}/none"\n')
+    config.write_text(
+        f'[assistant]\nenabled = true\nmodel = "fake"\nguard = "jev"\nguard_key_file = "{tmp_path}/none"\n'
+    )
     env = {"FPGASIM_CONFIG": str(config), "FPGASIM_IMAGE": "fpgasim-build:x", "FPGASIM_DATA_DIR": str(tmp_path)}
     from fpgasim_server.api import Service
 
@@ -617,7 +627,10 @@ def test_пороги_проверки() -> None:
 
 def test_контекст_вопроса() -> None:
     first = {"role": "user", "content": "Почему горит LED0?"}
-    reply = {"role": "assistant", "content": [{"type": "tool_use", "id": "1"}, {"type": "text", "text": "Из-за уровня."}]}
+    reply = {
+        "role": "assistant",
+        "content": [{"type": "tool_use", "id": "1"}, {"type": "text", "text": "Из-за уровня."}],
+    }
     follow = {"role": "user", "content": "а почему?"}
     assert context([first, reply, follow]) == ("Почему горит LED0?", "Из-за уровня.")
     assert context([follow]) == (None, None)

@@ -549,7 +549,7 @@
   "files.mark.conflict.title": "File changed both here and on another device: choose a version (click \"Conflict\" in the status bar)",
   "testbench.title": "Testbench",
   "assistant.title": "Assistant",
-  "assistant.notice": "Your question and the project files go to Anthropic to get the answer.",
+  "assistant.notice": "Your question and the project files go to Anthropic to get the answer; the question also goes to TypeSafe for a check.",
   "assistant.empty": "Ask about your project: the assistant reads the code, the build messages and the board state. For example: why is LED0 on when it should be off?",
   "assistant.placeholder": "Your question about the project. Enter sends, Shift+Enter starts a new line",
   "assistant.ask": "Ask",
