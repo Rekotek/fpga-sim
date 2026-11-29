@@ -10,7 +10,7 @@ set -euo pipefail
 
 SERVICE=fpgasim-typesafe
 JEV_URL=https://api.typesafe.ai/v1/systemone
-JEV_MODEL=jev-1.13.0
+JEV_MODEL=jev-1.14.0
 
 echo "Вставьте ключ TypeSafe (ввод скрыт) и нажмите Enter; security попросит повторить его."
 # -w at the end makes security prompt for the value itself (man security: "Put at end of command to be prompted").

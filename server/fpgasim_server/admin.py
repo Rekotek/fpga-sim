@@ -13,6 +13,7 @@
     fpgasim-admin db restore <backup file>   replaces the database with the backup and writes a new generation
 
     fpgasim-admin assistant key                reads the Anthropic key from standard input into the key file
+    fpgasim-admin assistant guard-key          reads the TypeSafe key of the question check (decision 188) likewise
     fpgasim-admin assistant usage [--days N]  assistant tokens and approximate cost per UTC day and owner
                                               (decision 175); N days including today, 7 by default
 
@@ -105,13 +106,17 @@ def money(value: float | None) -> str:
     return "—" if value is None else f"${value:.4f}"
 
 
-def assistant_key() -> int:
-    """The key goes through standard input, never through the command line or the screen (decision 175)."""
+def assistant_key(name: str = "key_file") -> int:
+    """The key goes through standard input, never through the command line or the screen (decision 175).
+
+    name "key_file" is the Anthropic key; "guard_key_file" is the TypeSafe key of the question check (decision 188).
+    """
     key = sys.stdin.read().strip()
-    if not key.startswith("sk-ant-") or any(c.isspace() for c in key):
-        print("на входе не ключ Anthropic (ожидается одна строка, начинается с sk-ant-)", file=sys.stderr)
+    if (name == "key_file" and not key.startswith("sk-ant-")) or not key or any(c.isspace() for c in key):
+        expected = "Anthropic (ожидается одна строка, начинается с sk-ant-)" if name == "key_file" else "TypeSafe"
+        print(f"на входе не ключ {expected}", file=sys.stderr)
         return 1
-    path = assistant_key_path()
+    path = assistant_key_path(name=name)
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -127,6 +132,8 @@ def assistant_command(args: argparse.Namespace) -> int:
     """Spend report: one line per day, owner and model, then the day's total (decision 175)."""
     if args.cmd == "key":
         return assistant_key()
+    if args.cmd == "guard-key":
+        return assistant_key("guard_key_file")
     path = data_dir_path() / "assistant" / "usage.db"
     if not path.exists():
         print(f"учёта помощника нет: {path}", file=sys.stderr)
@@ -173,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     assistant = sub.add_parser("assistant").add_subparsers(dest="cmd", required=True)
     assistant.add_parser("usage").add_argument("--days", type=int, default=7)
     assistant.add_parser("key")
+    assistant.add_parser("guard-key")
     args = ap.parse_args(argv)
     if args.db is None:
         args.db = accounts_db_path()

@@ -87,8 +87,8 @@ case "${MODE}" in
         trap cleanup EXIT
         ensure_key "${DIR}"
         ensure_users "${DIR}"
-        # The assistant runs on the scripted test model (decision 177): no key and no paid calls.
-        printf '[assistant]\nenabled = true\nmodel = "fake"\n' > "${DIR}/config.toml"
+        # The assistant runs on the scripted test model and check (decisions 177, 188): no keys and no paid calls.
+        printf '[assistant]\nenabled = true\nmodel = "fake"\nguard = "fake"\n' > "${DIR}/config.toml"
         # End-to-end tests start the interface on a free port: the server must allow its address in CORS.
         if [ -n "${FPGASIM_CORS_ORIGIN:-}" ]; then
             printf '[server]\ncors_origins = ["%s"]\n' "${FPGASIM_CORS_ORIGIN}" >> "${DIR}/config.toml"

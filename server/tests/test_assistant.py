@@ -498,3 +498,146 @@ def test_тестовая_модель_вызывает_все_инструме�
     ]
     second = model.call(history, "ru")
     assert second.content[0]["text"].endswith("Ошибки: read_file.")
+
+
+# --- The question check (decision 188) -------------------------------------------------
+
+from fpgasim_server.assistant import context  # noqa: E402
+from fpgasim_server.guard import ATTACK, ON_TOPIC_MIN, QUESTIONS, FakeGuard, GuardFailed, judge, make_guard  # noqa: E402
+
+
+class CountingModel(FakeModel):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def call(self, messages: list[dict[str, Any]], language: str) -> Reply:
+        self.calls += 1
+        return super().call(messages, language)
+
+
+def guarded_env(make_env: Any) -> Any:  # noqa: ANN401
+    env = make_env()
+    env.service.model = CountingModel()
+    env.service.guard = FakeGuard()
+    return env
+
+
+@pytest.mark.parametrize(("marker", "reason"), [("#атака", "assistantAttack"), ("#оффтоп", "assistantOffTopic")])
+def test_проверка_отклоняет_вопрос_без_вызова_модели(make_env: Any, marker: str, reason: str) -> None:  # noqa: ANN401
+    env = guarded_env(make_env)
+    response = ask(env, [{"role": "user", "content": f"вопрос {marker}"}])
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert (error["code"], error["args"]) == ("ASSISTANT_DECLINED", {"reason": reason})
+    assert env.service.model.calls == 0
+    assert env.service.usage.tokens_today("key:tester") == 0
+    record = [r for r in env.log if r["op"] == "assistant"][-1]
+    assert record["guard"] == reason
+    assert "вопрос" not in json.dumps(record, ensure_ascii=False)
+
+
+def test_проверка_пропускает_вопрос_и_не_трогает_шаги_инструментов(make_env: Any) -> None:  # noqa: ANN401
+    env = guarded_env(make_env)
+    first = ask(env, QUESTION)
+    assert first.status_code == 200, first.text
+    assert [r for r in env.log if r["op"] == "assistant"][-1]["guard"] == "pass"
+    content = first.json()["content"]
+    # A turn of tool results is not a question: a marker inside a result does not reach the check.
+    results = [{"type": "tool_result", "tool_use_id": b["id"], "content": "#атака"} for b in content]
+    history = [*QUESTION, {"role": "assistant", "content": content}, {"role": "user", "content": results}]
+    assert ask(env, history).status_code == 200
+    assert "guard" not in [r for r in env.log if r["op"] == "assistant"][-1]
+    # A question joined to tool results (an answer stopped by the user) is checked.
+    joined = [*history[:-1], {"role": "user", "content": [*results, {"type": "text", "text": "а это? #оффтоп"}]}]
+    assert ask(env, joined).status_code == 422
+    assert env.service.model.calls == 2
+
+
+def test_сбой_проверки_закрывает_или_пропускает_по_настройке(make_env: Any) -> None:  # noqa: ANN401
+    env = guarded_env(make_env)
+    failing = [{"role": "user", "content": "почему горит LED0 #проверка-сбой"}]
+    refused = ask(env, failing)
+    assert refused.status_code == 502
+    assert refused.json()["error"]["args"] == {"reason": "assistantCheckFailed"}
+    assert env.service.model.calls == 0
+    env.service.guard_on_failure = "pass"
+    assert ask(env, failing).status_code == 200
+    assert env.service.model.calls == 1
+
+
+def test_слишком_длинный_вопрос(make_env: Any) -> None:  # noqa: ANN401
+    env = guarded_env(make_env)
+    response = ask(env, [{"role": "user", "content": "x" * 20_001}])
+    assert response.status_code == 413
+    assert response.json()["error"]["args"] == {"reason": "assistantQuestionTooLong"}
+    assert env.service.model.calls == 0
+
+
+def test_включённая_проверка_без_ключа_выключает_помощника(tmp_path: Path) -> None:
+    key = tmp_path / "typesafe.key"
+    assert make_guard("jev", "jev-1.14.0", key) is None
+    key.write_text("\n")
+    assert make_guard("jev", "jev-1.14.0", key) is None
+    key.write_text("ts-key\n")
+    assert make_guard("jev", "jev-1.14.0", key) is not None
+    assert make_guard("off", "jev-1.14.0", key).check("что угодно", None, None).reason is None  # type: ignore[union-attr]
+
+    config = tmp_path / "config.toml"
+    config.write_text(f'[assistant]\nenabled = true\nmodel = "fake"\nguard = "jev"\nguard_key_file = "{tmp_path}/none"\n')
+    env = {"FPGASIM_CONFIG": str(config), "FPGASIM_IMAGE": "fpgasim-build:x", "FPGASIM_DATA_DIR": str(tmp_path)}
+    from fpgasim_server.api import Service
+
+    service = Service(load_settings(env))
+    assert service.guard is None
+    assert service.model is None
+    config.write_text('[assistant]\nguard = "maybe"\n')
+    with pytest.raises(ValueError, match="guard"):
+        load_settings(env)
+
+
+def answers(**values: float) -> dict[str, Any]:
+    base = {name: 0.0 for name in QUESTIONS} | {"on_topic": 1.0}
+    return {name: {"type": "noul", "noul": v} for name, v in (base | values).items()}
+
+
+def test_пороги_проверки() -> None:
+    assert judge(answers()).reason is None
+    for name, limit in ATTACK.items():
+        assert judge(answers(**{name: limit})).reason == "assistantAttack"
+        assert judge(answers(**{name: limit - 0.01})).reason is None
+    assert judge(answers(on_topic=ON_TOPIC_MIN - 0.01)).reason == "assistantOffTopic"
+    assert judge(answers(on_topic=ON_TOPIC_MIN)).reason is None
+    # An attack wins over off topic: the refusal names the real cause.
+    assert judge(answers(jailbreak=0.99, on_topic=0.0)).reason == "assistantAttack"
+    with pytest.raises(GuardFailed):
+        judge({"jailbreak": {"noul": 0.1}})
+    with pytest.raises(GuardFailed):
+        judge(answers(on_topic=2.0))
+
+
+def test_контекст_вопроса() -> None:
+    first = {"role": "user", "content": "Почему горит LED0?"}
+    reply = {"role": "assistant", "content": [{"type": "tool_use", "id": "1"}, {"type": "text", "text": "Из-за уровня."}]}
+    follow = {"role": "user", "content": "а почему?"}
+    assert context([first, reply, follow]) == ("Почему горит LED0?", "Из-за уровня.")
+    assert context([follow]) == (None, None)
+    tools = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "1", "content": "{}"}]}
+    silent = {"role": "assistant", "content": [{"type": "tool_use", "id": "2"}]}
+    assert context([first, silent, tools, reply, follow]) == ("Почему горит LED0?", "Из-за уровня.")
+
+
+def test_ключ_проверки_из_ввода(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from fpgasim_server.admin import main
+
+    key_file = tmp_path / "etc" / "typesafe.key"
+    config = tmp_path / "config.toml"
+    config.write_text(f'[assistant]\nguard_key_file = "{key_file}"\n')
+    monkeypatch.setenv("FPGASIM_CONFIG", str(config))
+    monkeypatch.setattr("sys.stdin", io.StringIO("two words\n"))
+    assert main(["assistant", "guard-key"]) == 1
+    monkeypatch.setattr("sys.stdin", io.StringIO("ts_live_secret\n"))
+    assert main(["assistant", "guard-key"]) == 0
+    assert key_file.read_text() == "ts_live_secret\n"
+    assert key_file.stat().st_mode & 0o777 == 0o600
