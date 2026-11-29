@@ -40,10 +40,11 @@ from .accounts import (
     new_password,
     verify_login,
 )
-from .assistant import Model, ModelFailed, check_messages, make_model
+from .assistant import Model, ModelFailed, Reply, check_messages, context, last_text, make_model
 from .cache import ARTIFACTS, TB_DUMP, BuildCache, TestbenchStore
 from .config import Settings, load_settings
 from .diagnostics import Diagnostic, diag, has_errors, load_gowin_primitives, parse_iverilog, parse_verilator
+from .guard import MAX_QUESTION, Guard, GuardFailed, Verdict, make_guard
 from .jobs import Busy, JobOutcome, JobRunner
 from .keys import KeyStore
 from .projects import Change, ProjectStore
@@ -225,7 +226,11 @@ class Service:
         self._inflight: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._purged_day: str | None = None  # day (UTC) of the last trash cleanup
         # The assistant (decision 175): None when it is off or has no key; tests put a fake model here.
-        self.model: Model | None = make_model(settings.assistant)
+        # The question check (decision 188): None when it is on without a key, and then the assistant is off.
+        a = settings.assistant
+        self.guard: Guard | None = make_guard(a.guard, a.guard_model, a.guard_key_file)
+        self.model: Model | None = make_model(a) if self.guard is not None else None
+        self.guard_on_failure = a.guard_on_failure  # "block" or "pass"; tests change it here
         self.usage = UsageStore(settings.data_dir / "assistant" / "usage.db", lambda: self.accounts.clock())
         # Model calls wait on the network for up to 100 s: their own threads keep the shared pool free for
         # logins and builds. Owners with a call in flight: one call each, the daily check sees its result.
@@ -1130,14 +1135,45 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 raise ApiError(
                     503, "BUSY", "Помощник занят другими вопросами, повторите через минуту", reason="assistantBusy"
                 )
+            question = last_text(messages)
+            if question is not None and len(question) > MAX_QUESTION:
+                raise ApiError(413, "ASSISTANT_TOO_LONG", "Вопрос слишком длинный", reason="assistantQuestionTooLong")
+            guard = service.guard
+            assert guard is not None  # no check means no model (decision 188)
+            on_failure = service.guard_on_failure
+
+            def checked_call() -> Verdict | Reply:
+                # Only a new question is checked; the turns of tool results continue a question that passed.
+                if question is not None:
+                    try:
+                        verdict = guard.check(question, *context(messages))
+                    except GuardFailed as e:
+                        record["guard"] = f"failed: {e}"
+                        if on_failure == "block":
+                            raise
+                    else:
+                        record["guard"] = verdict.reason or "pass"
+                        record["guardScores"] = verdict.scores
+                        if verdict.reason:
+                            return verdict
+                return model.call(messages, language)
+
             service.assistant_owners.add(owner)
             try:
                 loop = asyncio.get_running_loop()
-                reply = await loop.run_in_executor(service.assistant_pool, model.call, messages, language)
+                result = await loop.run_in_executor(service.assistant_pool, checked_call)
+            except GuardFailed as e:
+                raise ApiError(
+                    502, "ASSISTANT_FAILED", f"Проверка вопроса не ответила: {e}", reason="assistantCheckFailed"
+                ) from None
             except ModelFailed as e:
                 raise ApiError(502, "ASSISTANT_FAILED", f"Помощник не ответил: {e}") from None
             finally:
                 service.assistant_owners.discard(owner)
+            if isinstance(result, Verdict):
+                text = "Вопрос не о проекте и не о ПЛИС" if result.reason == "assistantOffTopic" else "Вопрос отклонён"
+                raise ApiError(422, "ASSISTANT_DECLINED", text, reason=result.reason)
+            reply = result
             # A refusal fallback runs two models in one call: each model's tokens go to its own row.
             for model_name, spent in reply.spent or ((reply.model, reply.usage),):
                 service.usage.add(principal.limit_id, model_name, spent)

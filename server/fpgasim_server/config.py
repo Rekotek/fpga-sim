@@ -15,6 +15,8 @@ FPGASIM_CONFIG); what the file lacks comes from the defaults below. Example file
     model = "claude-sonnet-5-5"
     effort = "medium"
     key_file = "/etc/fpgasim/anthropic.key"
+    guard = "jev"
+    guard_key_file = "/etc/fpgasim/typesafe.key"
 
 The environment variables FPGASIM_IMAGE, FPGASIM_DATA_DIR, FPGASIM_KEYS, FPGASIM_SHARE, FPGASIM_ACCOUNTS
 override the file: Compose and the tests set them. FPGASIM_CORS_ORIGINS (a comma-separated list)
@@ -80,14 +82,25 @@ class Limits:
     assistant_calls_at_once: int = 4
 
 
+GUARDS = frozenset({"off", "jev", "fake"})
+
+
 @dataclass(frozen=True)
 class AssistantSettings:
-    """The assistant (decision 175). model "fake" is the scripted model of the tests (decision 177)."""
+    """The assistant (decision 175). model "fake" is the scripted model of the tests (decision 177).
+
+    guard is the question check before the model call (decision 188): "off", "jev" (TypeSafe Jev) or "fake"
+    (the scripted check of the tests). guard_on_failure says what a question gets when Jev does not answer.
+    """
 
     enabled: bool = False
     model: str = "claude-sonnet-5-5"
     effort: str = "medium"
     key_file: Path = Path("/etc/fpgasim/anthropic.key")
+    guard: str = "off"
+    guard_model: str = "jev-1.14.0"
+    guard_key_file: Path = Path("/etc/fpgasim/typesafe.key")
+    guard_on_failure: str = "block"
 
 
 @dataclass(frozen=True)
@@ -146,11 +159,14 @@ def accounts_db_path(env: dict[str, str] | None = None) -> Path:
     return Path(env.get("FPGASIM_ACCOUNTS") or server.get("accounts_db") or default_accounts_db(data_dir_path(env)))
 
 
-def assistant_key_path(env: dict[str, str] | None = None) -> Path:
-    """The assistant key file without the other settings: setting assistant.key_file or the default."""
+def assistant_key_path(env: dict[str, str] | None = None, name: str = "key_file") -> Path:
+    """An assistant key file without the other settings: setting assistant.<name> or the default.
+
+    name is "key_file" (Anthropic) or "guard_key_file" (TypeSafe, decision 188).
+    """
     env = dict(os.environ) if env is None else env
     _, doc = read_config(env)
-    return Path(doc.get("assistant", {}).get("key_file", AssistantSettings.key_file))
+    return Path(doc.get("assistant", {}).get(name, getattr(AssistantSettings, name)))
 
 
 def data_dir_path(env: dict[str, str] | None = None) -> Path:
@@ -178,8 +194,13 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     assistant = doc.get("assistant", {})
     if unknown := sorted(set(assistant) - {f.name for f in dataclasses.fields(AssistantSettings)}):
         raise ValueError(f"{path}: неизвестные настройки помощника: {unknown}")
-    if "key_file" in assistant:
-        assistant = {**assistant, "key_file": Path(assistant["key_file"])}
+    for name in ("key_file", "guard_key_file"):
+        if name in assistant:
+            assistant = {**assistant, name: Path(assistant[name])}
+    if assistant.get("guard", "off") not in GUARDS:
+        raise ValueError(f"{path}: assistant.guard — одно из {sorted(GUARDS)}")
+    if assistant.get("guard_on_failure", "block") not in ("block", "pass"):
+        raise ValueError(f"{path}: assistant.guard_on_failure — block или pass")
     image = env.get("FPGASIM_IMAGE") or server.get("image")
     if not image:
         raise ValueError("не задан образ сборки: переменная FPGASIM_IMAGE или server.image в файле настроек")
