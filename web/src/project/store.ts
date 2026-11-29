@@ -2,6 +2,7 @@
 // An unsaved editor edit sits next to the file content in the draft field (decision 46).
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { ProjectFile } from "../build/types";
+import { findSameFolder } from "./folder";
 
 export interface ProjectRecord {
   id: string;
@@ -228,10 +229,12 @@ export class ProjectStore {
 
   // A project in a folder with the same handle: a folder opened a second time is not created again.
   async findFolder(folder: FileSystemDirectoryHandle): Promise<ProjectRecord | undefined> {
-    for (const project of await this.db.getAll("projects")) {
-      if (project.folder && (await project.folder.isSameEntry(folder))) return project;
-    }
-    return undefined;
+    const projects = (await this.db.getAll("projects")).filter((p) => p.folder !== undefined);
+    const same = await findSameFolder(
+      projects.map((p) => p.folder as FileSystemDirectoryHandle),
+      folder,
+    );
+    return projects.find((p) => p.folder === same);
   }
 
   async setAutoBuild(id: string, autoBuild: boolean): Promise<void> {

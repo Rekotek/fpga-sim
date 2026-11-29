@@ -30,6 +30,38 @@ export async function pickFolder(): Promise<FileSystemDirectoryHandle | null> {
   }
 }
 
+// How long one folder comparison may take. Chrome never answers isSameEntry for a stored handle of a
+// folder moved or deleted on disk (decision 189): such a comparison counts as a different folder.
+export const SAME_FOLDER_MS = 2000;
+
+const sameFolder = (stored: FileSystemDirectoryHandle, dir: FileSystemDirectoryHandle, ms: number) =>
+  new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      resolve(false);
+    }, ms);
+    stored.isSameEntry(dir).then(
+      (same) => {
+        clearTimeout(timer);
+        resolve(same);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(false);
+      },
+    );
+  });
+
+// The stored folder that is the same folder as dir. The comparisons run in parallel: one hung handle
+// costs one timeout, not one per project.
+export async function findSameFolder(
+  stored: readonly FileSystemDirectoryHandle[],
+  dir: FileSystemDirectoryHandle,
+  ms = SAME_FOLDER_MS,
+): Promise<FileSystemDirectoryHandle | undefined> {
+  const same = await Promise.all(stored.map((handle) => sameFolder(handle, dir, ms)));
+  return stored[same.indexOf(true)];
+}
+
 // Permission to read and write. request means ask the user (needs a user click).
 export async function folderAccess(dir: FileSystemDirectoryHandle, request: boolean): Promise<Access> {
   const handle = dir as unknown as PermissionHandle;
