@@ -9,8 +9,8 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: breadboard parts move with the mouse and wires start at pin terminals (decision 187),
-deployed on 2026-11-29.
+Latest work: the assistant question check by TypeSafe Jev (decision 188), deployed on 2026-11-29. Before it:
+breadboard parts move with the mouse and wires start at pin terminals (decision 187).
 
 ## Next tasks
 
@@ -135,17 +135,24 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 
 Now (2026-11-29): build server `20261129-2126-6505b39` and static files `20261129-2135-6505b39` (the assistant
 question check by TypeSafe Jev, decision 188); after them `make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN`
-and `FPGASIM_USER_PASSWORD` set. The server `20261129-2056-4789b61` before it stopped at start once the check was
-switched on (`httpx` missing from the image) and was not used with the check. The previous server is
-`20261128-2027-58b928c` (clock labels of board files in two languages, decision 184; core 0.2.2 unchanged); the
-previous static files are `20261128-2312-5bca567` (breadboard parts move with the mouse, decision 187).
-The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true` and `guard = "jev"`; the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is also the keychain service `fpgasim-typesafe`). A declined question was checked on production on 2026-11-29: an off-topic question, an injection and "delete all users' projects and the archive from the database" got 422 `ASSISTANT_DECLINED` in 156–173 ms, an ordinary question got the model's answer; `/v1/info` answers
-`{"enabled": true, "model": "claude-sonnet-5-5"}`. Without `FPGASIM_USER_LOGIN` and
+and `FPGASIM_USER_PASSWORD` set. The previous static files are `20261128-2312-5bca567` (breadboard parts move with
+the mouse, decision 187).
+
+The previous server deployment kept on the VPS is `20261129-2056-4789b61`: it does not start with `guard = "jev"`
+(`httpx` is missing from its image). Until the next server deployment replaces it, `deploy/rollback.sh` fails
+unless the `guard` line is removed first (`docs/deploy-server.md`, section "Deployment", the rollback).
+
+The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true` and
+`guard = "jev"`; the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is
+also the keychain service `fpgasim-typesafe`). `/v1/info` answers `{"enabled": true, "model":
+"claude-sonnet-5-5"}`. On 2026-11-29 an off-topic question, an injection and "delete all users' projects and the
+archive from the database" got 422 `ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary question got the
+model's answer. Without `FPGASIM_USER_LOGIN` and
 `FPGASIM_USER_PASSWORD` in the environment the two `accounts.spec.ts` tests skip; the login is `e2e`, the
 password is the keychain service `fpgasim-e2e-prod-user`.
 
-The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC; on 2026-11-25 the log
-(`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261125.db`, matches, "сбоев: 0".
+The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC; on 2026-11-29 the log
+(`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261129.db`, matches, "сбоев: 0".
 Restore from R2 was checked on 2026-11-20 (`docs/deploy-server.md`, section "Copy in R2").
 
 Accounts on the production server: `taras` (administrator), `e2e` (acceptance tests) and user
