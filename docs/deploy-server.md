@@ -49,6 +49,11 @@ Roll back to the previous deployment:
 deploy/rollback.sh
 ```
 
+The rollback starts the previous image with the current `/etc/fpgasim/config.toml` (`deploy/remote.sh rollback`).
+If that image does not answer `/v1/health`, the script starts the current one again and fails. The deployment
+`20261129-2056-4789b61` does not start with `guard = "jev"` (decision 188): while it is the previous one, remove
+the `guard` line first (section "Question check"), or the rollback only fails.
+
 Status:
 
 ```
@@ -245,9 +250,10 @@ ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant usage'
 
 ### Question check (Jev)
 
-The question check (decision 188) asks TypeSafe Jev about each new question before the model. The key is in the
-macOS keychain, service `fpgasim-typesafe`; `deploy/typesafe-key.sh` puts it there with hidden input and checks it
-with one Jev call. Order of switching it on, after `make deploy-server` with this code:
+The question check (decision 188) asks TypeSafe Jev about each new question before the model. Switched on on
+production since 2026-11-29. The key is in the macOS keychain, service `fpgasim-typesafe`; `deploy/typesafe-key.sh`
+puts it there with hidden input and checks it with one Jev call. Switching it on (the key, the setting, the
+restart):
 
 ```
 security find-generic-password -s fpgasim-typesafe -w | ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant guard-key'
@@ -256,15 +262,16 @@ ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/de
 ```
 
 After the restart check `${FPGASIM_BUILD_URL}/v1/health` and the container status. If the service does not start,
-the running container cannot be entered; remove the line from a one-off container and restart (used on 2026-11-29):
+the running container cannot be entered; remove the line from a one-off container and restart (this is also the
+step before a rollback to a deployment without the check; used on 2026-11-29):
 
 ```
 ssh fpga-build 'cd /opt/fpgasim && C="docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml"; $C run --rm --no-deps -T api sh -c "sed -i \"/^guard = /d\" /etc/fpgasim/config.toml" && $C up -d --force-recreate api'
 ```
 
 The `printf` appends `guard = "jev"` to the end of the file: the `[assistant]` section must be the last one
-there (on 2026-11-23 it was the only one). Check the file before the restart. With `guard = "jev"` and no key the assistant is
-off (`/v1/info` says `enabled: false`), not unguarded. `guard_on_failure` (`block` by default) decides what a
+there (on 2026-11-29 it was the only one). Check the file before the restart. With `guard = "jev"` and no key the
+assistant is off (`/v1/info` says `enabled: false`), not unguarded. `guard_on_failure` (`block` by default) decides what a
 question gets when Jev does not answer. The log line of each checked question has `guard` and `guardScores`.
 
 ## Checking a build on the VPS

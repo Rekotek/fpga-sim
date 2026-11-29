@@ -1,7 +1,8 @@
 # Design: the assistant in FPGA SIM
 
-Date: 2026-11-22. Status: draft for the author's approval. Builder check done 2026-11-22.
-Evidence: the throwaway spike in branch `spike/assistant` (`tools/spike/REPORT.md` there).
+Date: 2026-11-22. Status: implemented and deployed (decisions 175–180; the question check in front of it is
+decision 188). The throwaway spike branch `spike/assistant` was deleted after the merge; its results are in
+decision 175.
 
 ## 1. Intent
 
