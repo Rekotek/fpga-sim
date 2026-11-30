@@ -154,12 +154,15 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   still names all devices. The buttons, LEDs, chip, UART and WS2812 moved after the Sipeed wiki photo (USB end: buttons; the far
   end: HDMI). Not checked against a real board. Deployed on 2026-11-30 (`20261130-1731-69a5950`).
 - **2026-12-01.** The "From example" button is now "Lessons and examples", the examples stand before the lessons (decision 196); the label, the order, the spec text
-  and the help changed. Not deployed.
+  and the help changed. Deployed on 2026-12-01 (static files `20261130-2303-5c8774b`).
 
 ## Deployments
 
-Now (2026-11-30, evening): build server `20261130-1731-69a5950` and static files `20261130-1720-69a5950`
-(board devices on the drawing, parts after the Sipeed photo, decision 195; both read the board files); after them
+Now (2026-12-01): static files `20261130-2303-5c8774b` (the "Lessons and examples" menu, the examples before the
+lessons, decision 196; the label is UTC time) and build server `20261130-1731-69a5950`; after them `make e2e-prod` with
+the account variables gave 38 passed. The production page shows the new label and the group "Examples" first.
+The previous static files are `20261130-1720-69a5950` (board devices on the drawing, parts after the Sipeed photo,
+decision 195; the server of the same deployment reads the board files); after that deployment
 `make e2e-prod` gave 36 passed and 2 skipped without the account variables, and the two `accounts.spec.ts` tests
 passed in a separate run with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set: 38 of 38. The previous ones are
 build server `20261130-1429-88adf89` (`.v` files are Verilog-2005, decision 192) and static files
