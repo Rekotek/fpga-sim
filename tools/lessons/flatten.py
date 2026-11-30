@@ -224,18 +224,30 @@ def braces(word: str) -> list[str]:
 
 
 def commands(text: str) -> list[str]:
-    """Shell lines of a README: the lines of code blocks and the cp commands in inline code."""
+    """Shell lines of a README: the lines of code blocks and the cp commands in inline code.
+
+    A code line that ends with ``\\`` goes on in the next line, as in the shell (``for d in a \\`` in lessons 31-35).
+    """
     out: list[str] = []
     fenced = False
+    pending = ""
     for line in text.splitlines():
         if line.strip().startswith("```"):
             fenced = not fenced
+            if pending:
+                out.append(pending)
+                pending = ""
             continue
         if fenced:
-            out.append(line.split(" #", 1)[0].strip() if not line.lstrip().startswith("#") else "")
+            code = line.split(" #", 1)[0].strip() if not line.lstrip().startswith("#") else ""
+            if code.endswith("\\"):
+                pending += code[:-1].rstrip() + " "
+                continue
+            out.append(pending + code)
+            pending = ""
         else:
             out.extend(code.strip() for code in re.findall(r"`(cp [^`]+)`", line))
-    return [line for line in out if line]
+    return [line.strip() for line in out if line.strip()]
 
 
 @dataclass
