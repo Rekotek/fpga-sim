@@ -3,14 +3,14 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-11-29)
+## Where we are now (2026-11-30)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: the assistant question check by TypeSafe Jev (decision 188), deployed on 2026-11-29. Before it:
-breadboard parts move with the mouse and wires start at pin terminals (decision 187).
+Latest work: "Open folder" no longer hangs on a stored folder moved on disk (decision 189), deployed on
+2026-11-30. Before it: the assistant question check by TypeSafe Jev (decision 188).
 
 ## Next tasks
 
@@ -216,6 +216,9 @@ English language (decision 168):
 The 9K board:
 
 - There are no lessons for 9K: `~/fpga` holds only lessons for 20K.
+- The lessons moved to `~/fpga/lessonNN/code/<practice>/`; `tools/lessons/import.sh` still looks for
+  `~/fpga/lessonNN_*` and finds nothing. Many practice folders are not self-contained: their modules are in
+  `code/common/` and other lessons.
 - The source does not name the purpose of pins 31, 32, 63, 79–85; the pins of flash memory, PSRAM
   and JTAG are not in the board file.
 

@@ -45,8 +45,8 @@ Version 1 is complete: the stages of spec section 12 are done. Work now follows 
   repository. Host names are in the site settings (`deploy/site.env.example`, decision 173).
 - Touch anything on the VPS except `/opt/fpgasim`, `/etc/fpgasim`, `/var/lib/fpgasim`, the project's own
   Compose project and its own images.
-- Ask the author for lesson texts. The lesson code is in `~/fpga/lessonNN_*`; the expected behavior is
-  described in the comment at the top of `top.v`.
+- Ask the author for lesson texts. The lesson code is in `~/fpga/lessonNN/code/<practice>/` (shared modules in
+  `code/common/` and other lessons); the expected behavior is described in the comment at the top of `top.v`.
 
 ## Items to verify
 

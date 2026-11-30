@@ -204,4 +204,4 @@ Done ahead of their version, on the author's command: Tang Nano 9K (2026-11-20),
 - Hosting: domain, static files, server.
 - Work order and acceptance criteria. First step: measure speed and build time on lesson 4.
 
-**Materials for verification.** Lesson texts need not be uploaded to the chat. The agents need only the code folders (`~/fpga/lessonNN_*`: `top.v`, `top.cst`, `tb_top.v`; copies of lessons 2–10 are in `examples/lessons/`) and the expected behavior from the comment at the start of `top.v`. Already analyzed: lessons 0 (buttons), 4 (blink), and 5 (flip-flop chain).
+**Materials for verification.** Lesson texts need not be uploaded to the chat. The agents need only the code folders (`~/fpga/lessonNN/code/<practice>/`: `top.v`, `top.cst`, `tb_top.v`; copies of lessons 2–10 are in `examples/lessons/`) and the expected behavior from the comment at the start of `top.v`. Already analyzed: lessons 0 (buttons), 4 (blink), and 5 (flip-flop chain).
