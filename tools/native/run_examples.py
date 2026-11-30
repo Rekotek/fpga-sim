@@ -127,6 +127,8 @@ def build(example: Path, mode: str, out: Path, libs: Path, jobs: int) -> tuple[P
         "verilator", "--cc", "--prefix", "Vtop", "--top-module", "top", "-Mdir", str(obj),
         "--x-assign", "0", "--x-initial", "0", "--no-timing",
         "-Wall", "-Wno-fatal", "--error-limit", "30", "-O3", "--compiler", "clang",
+        # .v is Verilog-2005, .sv is SystemVerilog: as the server reads them (vStandard in server/job/job.py).
+        "+1364-2005ext+v", "+1364-2005ext+V",
     ]  # fmt: skip
     if mode == "all":
         verilator.append("--public-flat-rw")
@@ -298,7 +300,7 @@ def main() -> int:
         p.parent
         for base in (ROOT / "examples", ROOT / "core" / "tests" / "designs")
         for p in base.glob("*/expect.json")
-        if (p.parent / "top.v").exists()
+        if (p.parent / "top.v").exists() or (p.parent / "top.sv").exists()
     )
     if args.names:
         examples = [e for e in examples if e.name in args.names]

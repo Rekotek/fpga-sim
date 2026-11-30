@@ -123,6 +123,8 @@ def verilator_cmd(src: Path, top: str, mode: str, objdir: Path) -> list[str]:
         "--x-assign", "0", "--x-initial", "0", "--no-timing",
         "-Wall", "-Wno-fatal", "--error-limit", "30",
         "-O3", "--compiler", "clang",
+        # .v is Verilog-2005, .sv is SystemVerilog: as the server reads them (vStandard in server/job/job.py).
+        "+1364-2005ext+v", "+1364-2005ext+V",
     ]  # fmt: skip
     if mode == "all":
         cmd.append("--public-flat-rw")

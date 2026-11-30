@@ -971,6 +971,7 @@ verilator --cc --prefix Vtop --top-module <top> -Mdir obj \
     -Wall -Wno-fatal --error-limit 30 \
     -O3 --compiler clang \
     [--public-flat-rw] \
+    +1364-2005ext+v +1364-2005ext+V \
     -G<parameter>=<value> … -D<macro>[=<value>] … -I<folder> … \
     <design files>
 ```
@@ -982,6 +983,7 @@ verilator --cc --prefix Vtop --top-module <top> -Mdir obj \
 | `-Wall -Wno-fatal` | All warnings are on and do not stop the build |
 | `--error-limit 30` | A beginner does not need a long stream of errors |
 | `--public-flat-rw` | Only in `all` mode |
+| `+1364-2005ext+v +1364-2005ext+V` | A `.v` file is Verilog-2005 (IEEE 1364-2005): `inside`, `cross`, `before`, `after` are names, as in the course lessons. A `.sv` file is SystemVerilog. An include file is read in the language of the file that includes it. SystemVerilog syntax and tasks (`logic`, `always_ff`, `$fatal`, `$bits`) need a `.sv` file (decision 192) |
 
 The Verilator version is pinned in the image: a stable release on which all examples pass. The author's machine has 5.055; judging by the numbering, this is a build from the development branch, so the image takes the nearest stable release, and stage 0 records behavior differences in its report.
 
@@ -1170,7 +1172,7 @@ Response (code 200 even for a failed build):
 
 **`POST /v1/testbench`**
 
-Request: `files`, `config`, `testbench` (the path of a `.v` or `.sv` file from `files`; otherwise 400 `BAD_REQUEST`). The server compiles all design files (`resolved.files`) and the chosen testbench (`iverilog -g2012 -s <module>`), runs `vvp -n` and returns:
+Request: `files`, `config`, `testbench` (the path of a `.v` or `.sv` file from `files`; otherwise 400 `BAD_REQUEST`). The server compiles all design files (`resolved.files`) and the chosen testbench (`iverilog -g2012 -s <module>`), runs `vvp -n` and returns. Each group of `.v` files is preceded by a service file with `` `begin_keywords "1364-2005" ``, each `.sv` file after them by one with `` `end_keywords ``: a `.v` file has the Verilog-2005 keywords and a `.sv` file the SystemVerilog ones, as in the build (section 7.4, decision 192). The service files hold no code; messages name the project files and lines.
 
 ```json
 {
@@ -1207,7 +1209,7 @@ Request errors: 400 `BAD_REQUEST`, 401 `UNAUTHORIZED`, 401 `BAD_CREDENTIALS`, 40
 4. The job in the container: Verilator → parse `Vtop.h` → create `shim.cpp` → compile → link.
 5. Collect the messages, write to the cache, respond.
 
-The cache key: SHA-256 of canonical JSON with the fields `toolchain`, `runtime`, `visibility`, `top`, `files`, `dataFiles`, `parameters`, `defines`, `includeDirs` and the list `sources` of pairs "path, SHA-256 of the content" for the design files, include files and data files. The binding, parts, watch and testbenches are not part of the key.
+The cache key: SHA-256 of canonical JSON with the fields `toolchain`, `runtime`, `visibility`, `top`, `files`, `dataFiles`, `parameters`, `defines`, `includeDirs`, `vStandard` (the language of `.v` files, `"1364-2005"`) and the list `sources` of pairs "path, SHA-256 of the content" for the design files, include files and data files. The binding, parts, watch and testbenches are not part of the key.
 
 Failed builds are cached too (messages without files), except for failures that depend on server load: `BUILD_TIMEOUT`, `BUILD_OOM`, `TOOLCHAIN_FAILED` (decision 36).
 

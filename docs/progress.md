@@ -137,6 +137,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-11-30.** `tools/lessons/flatten.py` makes self-contained simulator folders `~/fpga/sim/lessonNN_<practice>`
   from the course (decision 190): 124 folders, 113 build on the dev server. Its tests run in `make check`
   (`make test-tools`). Not done: lesson 20 lacks `picorv32.v`; `.hex` files made by `make` are not generated.
+- **2026-11-30.** A project whose folder was moved on disk no longer hangs on opening: the banner says the folder
+  is lost and offers another folder or removing the project from the list (decision 191). Production needs
+  `make deploy-web`.
+- **2026-11-30.** The server reads `.v` files as Verilog-2005 and `.sv` files as SystemVerilog, in the build and in
+  the testbench (decision 192): `inside`, `cross`, `before`, `after` are names. `~/fpga/sim` builds 118 of 124 (was
+  113). SystemVerilog in a `.v` file (`logic`, `$fatal`) now needs a `.sv` file. Production needs `make deploy-server`.
 
 ## Deployments
 
@@ -227,9 +233,6 @@ The 9K board:
 
 Interface:
 
-- A project in a folder whose folder was moved or deleted on disk: opening it waits forever on
-  `queryPermission` (Chrome does not answer for such a handle, decision 189). It needs a timeout in
-  `connectFolder` and a "folder lost" message.
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
 - `devices` on the drawing itself: in the board file they have no coordinates, and the format needs
@@ -247,9 +250,6 @@ Interface:
 
 Server and core:
 
-- Verilator rejects `inside` and `cross` as names in `.v` files (SystemVerilog keywords): lesson 16 (`line_scan.v`)
-  and `lesson27_skew` (`cross.v`) do not build (decision 190). Whether `.v` should be read as Verilog-2005 is to be
-  decided.
 - `fpgasim-admin db restore` is not checked on the VPS; the server tests check it on a local
   database.
 - `$finish` in a design without a clock is not noticed (decision 29).

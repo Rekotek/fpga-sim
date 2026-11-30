@@ -196,6 +196,23 @@ def test_syntax_error_location(env: Env) -> None:
     assert env.build("syntax_error")["cached"] is True  # a failed build is cached too
 
 
+def test_v_files_are_verilog_2005(env: Env) -> None:
+    """A .v file and its include file use SystemVerilog keywords as names (inside, cross, logic): the build runs."""
+    body = env.build("v2005_names")
+    assert body["status"] == "ok", body["diagnostics"]
+    assert "artifacts" in body
+
+
+def test_sv_files_stay_systemverilog(env: Env) -> None:
+    """A .sv file keeps SystemVerilog: logic, always_ff and '0 build, and inside is a keyword, not a name."""
+    assert env.build("sv_syntax")["status"] == "ok"
+    body = env.check("sv_inside")
+    errors = [d for d in body["diagnostics"] if d["severity"] == "error"]
+    assert body["status"] == "failed" and errors
+    assert (errors[0]["source"], errors[0]["file"], errors[0]["line"]) == ("verilator", "top.sv", 7)
+    assert "inside" in errors[0]["original"]
+
+
 def test_resolved(env: Env) -> None:
     body = env.check("with_testbench")
     assert body["status"] == "ok"
