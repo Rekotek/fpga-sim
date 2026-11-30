@@ -90,7 +90,7 @@ test("список примеров: сначала примеры репози�
   const firstLesson = examples.findIndex((e) => e.lesson);
   expect(firstLesson).toBe(examples.length - 32);
   expect(examples.slice(firstLesson).every((e) => e.lesson)).toBe(true);
-  // The "Lessons and examples" menu shows the same two groups, the examples first, and all list items.
+  // The "Examples and lessons" menu shows the same two groups, the examples first, and all list items.
   await page.getByTestId("example-menu").click();
   await expect(page.getByTestId("example-group")).toHaveCount(2);
   await expect(page.getByTestId("example-item")).toHaveCount(examples.length);
