@@ -33,6 +33,7 @@ export interface BoardDevice {
   label: LocalizedText;
   pins: number[];
   since: number | null; // version in which the model appears; null means there will be no model
+  geometry?: { x: number; y: number; w: number; h: number }; // center and size, mm; without it the device is listed
 }
 
 export interface BoardGeometry {

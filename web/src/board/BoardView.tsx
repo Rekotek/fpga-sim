@@ -134,7 +134,8 @@ export function BoardView() {
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   };
-  const devices = currentScene()?.board.devices ?? [];
+  // Devices with a place on the drawing are drawn there; the list holds the rest (decision 195).
+  const devices = (currentScene()?.board.devices ?? []).filter((device) => !device.geometry);
   const config = useApp((s) => s.config);
   const board = useApp((s) => boardById(s.project?.board ?? ""));
   const parts = board ? projectParts(board, config) : [];
@@ -220,24 +221,28 @@ export function BoardView() {
           </ul>
         </CollapsibleContent>
       </Collapsible>
-      <Collapsible className="shrink-0 border-t">
-        <CollapsibleTrigger className={SECTION} data-testid="devices-summary">
-          <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
-          <span className="truncate">{t("board.devices", { count: devices.length })}</span>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <ul className="max-h-32 overflow-y-auto px-2.5 pb-1.5 text-xs text-muted-foreground">
-            {devices.map((device) => (
-              <li key={device.id} className="flex gap-2 py-0.5">
-                <span className="text-foreground">{localized(device.label)}</span>
-                <span>
-                  {device.since === null ? t("board.device.never") : t("board.device.since", { version: device.since })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
+      {devices.length > 0 && (
+        <Collapsible className="shrink-0 border-t">
+          <CollapsibleTrigger className={SECTION} data-testid="devices-summary">
+            <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+            <span className="truncate">{t("board.devices", { count: devices.length })}</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <ul className="max-h-32 overflow-y-auto px-2.5 pb-1.5 text-xs text-muted-foreground">
+              {devices.map((device) => (
+                <li key={device.id} className="flex gap-2 py-0.5">
+                  <span className="text-foreground">{localized(device.label)}</span>
+                  <span>
+                    {device.since === null
+                      ? t("board.device.never")
+                      : t("board.device.since", { version: device.since })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
     </div>
   );
 }

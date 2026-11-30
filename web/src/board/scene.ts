@@ -4,7 +4,7 @@
 // drawn on the area background (pin labels, the breadboard field, wires) takes theme colors.
 import { themeColor } from "../app/theme";
 import { localized } from "../i18n";
-import { partDescription, type Board } from "../project/assets";
+import { partDescription, type Board, type BoardDevice } from "../project/assets";
 import { BREADBOARD_COLUMNS, withDefaults, type PartItem } from "../project/config";
 import { createWidget } from "../parts";
 import type { HintLine, PartConfig, PartView, PartWidget, SendCommand, StatusValue, WidgetBox } from "../parts/types";
@@ -253,6 +253,24 @@ export class BoardScene {
     ctx.fill();
     ctx.stroke();
     label(this.board.fpga?.ideName ?? "", g.chip.x, g.chip.y, "center", "#8a9099");
+    // Devices without a model (decision 195): a gray plate at its place; the label only if it fits the plate.
+    for (const device of this.board.devices) {
+      const r = device.geometry;
+      if (!r) continue;
+      ctx.fillStyle = "#3b4049";
+      ctx.strokeStyle = "#5c636e";
+      ctx.lineWidth = 0.2;
+      ctx.beginPath();
+      ctx.roundRect(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h, 0.4);
+      ctx.fill();
+      ctx.stroke();
+      const text = localized(device.label);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.font = `${String(size * 0.7)}px ${FONT}`;
+      const fits = ctx.measureText(text).width + 4 <= r.w * fit.scale && size * 0.7 + 2 <= r.h * fit.scale;
+      toBoard();
+      if (fits) label(text, r.x, r.y, "center", "#9aa1ab", 0.7);
+    }
 
     for (const contact of this.contacts) {
       const net = contact.pin === null ? undefined : live?.byPin.get(contact.pin);
@@ -450,6 +468,14 @@ export class BoardScene {
     });
   }
 
+  private deviceAt(px: number, py: number): BoardDevice | undefined {
+    const { x, y } = this.toMm(px, py);
+    return this.board.devices.find((d) => {
+      const r = d.geometry;
+      return r !== undefined && Math.abs(x - r.x) <= r.w / 2 && Math.abs(y - r.y) <= r.h / 2;
+    });
+  }
+
   private contactAt(px: number, py: number): Contact | undefined {
     const { x, y } = this.toMm(px, py);
     const reach = PAD / 2 + 0.3;
@@ -594,7 +620,17 @@ export class BoardScene {
       return { lines, cursor };
     }
     const contact = this.contactAt(px, py);
-    if (!contact) return null;
+    if (!contact) {
+      const device = this.deviceAt(px, py);
+      if (!device) return null;
+      const lines: HintLine[] = [{ key: "hint.partOnly", args: { label: localized(device.label) } }];
+      lines.push(
+        device.since === null
+          ? { key: "board.device.never" }
+          : { key: "board.device.since", args: { version: device.since } },
+      );
+      return { lines, cursor: "default" };
+    }
     if (contact.pin === null)
       return { lines: [{ key: "hint.power", args: { name: contact.power } }], cursor: "default" };
     this.hoverPin = contact.pin;
@@ -654,6 +690,15 @@ export class BoardScene {
     if (!this.field) return null;
     const c = cellCenter(this.field, cell);
     return { x: this.fit.dx + c.x * this.fit.scale, y: this.fit.dy + c.y * this.fit.scale };
+  }
+
+  // Devices without a model: drawn ones have a center in drawing area pixels, the others are listed.
+  devices(): { id: string; drawn: boolean; point: { x: number; y: number } | null }[] {
+    return this.board.devices.map((d) => {
+      const r = d.geometry;
+      const point = r ? { x: this.fit.dx + r.x * this.fit.scale, y: this.fit.dy + r.y * this.fit.scale } : null;
+      return { id: d.id, drawn: r !== undefined, point };
+    });
   }
 
   // Header pads; point is the pad center in drawing area pixels.
