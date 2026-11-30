@@ -50,9 +50,11 @@ deploy/rollback.sh
 ```
 
 The rollback starts the previous image with the current `/etc/fpgasim/config.toml` (`deploy/remote.sh rollback`).
-If that image does not answer `/v1/health`, the script starts the current one again and fails. The deployment
-`20261129-2056-4789b61` does not start with `guard = "jev"` (decision 188): while it is the previous one, remove
-the `guard` line first (section "Question check"), or the rollback only fails.
+If that image does not answer `/v1/health`, the script starts the current one again and fails. A deployment
+older than `20261129-2126-6505b39` does not start with `guard = "jev"` (decision 188): before rolling back to
+one, remove the `guard` line (section "Question check"). The build image tag stays the same when only
+`server/job/job.py` changes, so a rollback keeps the new `job.py`; without the `vStandard` field it builds
+as before (decision 192).
 
 Status:
 
