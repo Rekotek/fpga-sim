@@ -141,7 +141,7 @@ export interface Example {
   files: ProjectFile[];
 }
 
-// Lessons first by number order, then the repository examples.
+// The repository examples first, then the lessons, each group in name order.
 export function listExamples(): Example[] {
   const byName = new Map<string, Example>();
   for (const [key, content] of Object.entries(exampleSources)) {
@@ -153,5 +153,5 @@ export function listExamples(): Example[] {
   }
   return [...byName.values()]
     .map((e) => ({ ...e, files: e.files.sort((x, y) => x.path.localeCompare(y.path)) }))
-    .sort((x, y) => Number(y.lesson) - Number(x.lesson) || x.name.localeCompare(y.name));
+    .sort((x, y) => Number(x.lesson) - Number(y.lesson) || x.name.localeCompare(y.name));
 }

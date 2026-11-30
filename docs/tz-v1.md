@@ -1284,7 +1284,7 @@ Core frames do not pass through React state. The host puts the last frame into a
 
 ### 9.3. Screens
 
-**Screen 1. Projects.** A project list (name, board, modification time, kind), the buttons "New project" (a menu with a list of boards; choosing a board creates an empty project, and a non-default board is written to `fpgasim.json`), "Lessons and examples" (a menu with the groups "Lessons" and "Examples"; choosing an item creates a project), "Open folder", "Upload archive". Top right: the account menu and the server state, the theme switch, help. With no session and no key, a login-and-password form is shown instead of the list. The login form, the account menu and the synchronization marks are in sections 5.1, 5.3 and 5.4 of `docs/tz-accounts.md`.
+**Screen 1. Projects.** A project list (name, board, modification time, kind), the buttons "New project" (a menu with a list of boards; choosing a board creates an empty project, and a non-default board is written to `fpgasim.json`), "Lessons and examples" (a menu with the groups "Examples" and "Lessons", in this order; choosing an item creates a project), "Open folder", "Upload archive". Top right: the account menu and the server state, the theme switch, help. With no session and no key, a login-and-password form is shown instead of the list. The login form, the account menu and the synchronization marks are in sections 5.1, 5.3 and 5.4 of `docs/tz-accounts.md`.
 
 **Screen 2. Workspace.**
 

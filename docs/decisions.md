@@ -262,7 +262,7 @@ starts with a pointer to a later decision.
 - 193. `flatten.py` downloads files the course pins by URL and SHA-256 (`picorv32.v`)
 - 194. The lesson 20 CPU program comes ready-made from the course (`prog.hex`, `prog_sim.hex`)
 - 195. Board devices on the drawing; parts placed after the Sipeed photo
-- 196. The projects-screen menu of lessons and examples is named "Lessons and examples"
+- 196. The projects-screen menu is named "Lessons and examples"; the examples stand before the lessons
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -2040,7 +2040,7 @@ Not fixed, accepted as is:
   lessons are not added to the core tests (`tools/native/run_examples.py`): there the `.cst`
   parsing and the top module search are simplified and built for single-file examples.
 - In the "From example" list, the lessons stand as a separate group "Lessons" before the group
-  "Examples". By default the first example of the repository is chosen, as before.
+  "Examples". By default the first example of the repository is chosen, as before. *Changed on 2026-12-01: the examples stand first, decision 196.*
 - What the `expect.json` of the lessons does not cover:
   - `lesson02_vote`, `lesson03_two_of_four`: the inputs on pins 73 and 74 are wires on the header.
     Without `fpgasim.json`, there is no part on these pins, and the input reads as 0. The part of
@@ -3604,7 +3604,7 @@ the Sipeed photo ("move the parts after the Sipeed photo").
 - Tests: `e2e/tests/board-devices.spec.ts` (the drawn devices of both boards, the hint text, the list of all devices), two
   invalid samples in `spec/tests/board.json`.
 
-### 196. The projects-screen menu of lessons and examples is named "Lessons and examples"
+### 196. The projects-screen menu is named "Lessons and examples"; the examples stand before the lessons
 
 2026-12-01. The author: the name "From example" does not fit, the menu holds the groups "Lessons" and
 "Examples", and more lessons are coming.
@@ -3614,3 +3614,8 @@ the Sipeed photo ("move the parts after the Sipeed photo").
 - Only the label changed: the key `projects.fromExample`, `data-testid="example-menu"` and
   `window.__fpgasim.examples()` stay, so the tests do not change. Spec section of screen 1 and the help text
   use the new name.
+- 2026-12-01, the author: "first the examples, then the lessons". The group "Examples" now stands before the
+  group "Lessons", and `listExamples()` and `window.__fpgasim.examples()` give the same order. This replaces
+  the order of decision 103 ("the lessons stand as a separate group before the examples"). The reason: the lessons
+  list grows, and the short examples list stayed at the bottom of a long menu. The stage 11 test checks the new
+  order.
