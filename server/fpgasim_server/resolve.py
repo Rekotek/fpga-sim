@@ -26,10 +26,10 @@ DESIGN_EXT = {".v", ".sv"}
 HEADER_EXT = {".vh", ".svh"}
 DATA_EXT = {".hex", ".mem"}
 DEFAULT_BOARD = "tang-nano-20k"
-# The standard of .v files: Verilator reads them as Verilog-2005, so names that are SystemVerilog
-# keywords (inside, cross, logic) stay usable; .sv files stay SystemVerilog. An include file is read
-# in the standard of the file that includes it. The field goes to the build job and into the cache key:
-# builds made in another reading mode are not served from the cache.
+# The standard of .v files: Verilator and Icarus read them as Verilog-2005, so names that are SystemVerilog
+# keywords (inside, cross, before, logic) stay usable; .sv files stay SystemVerilog. An include file is read
+# in the standard of the file that includes it. The field goes to the build and testbench jobs and into
+# the build cache key: builds made in another reading mode are not served from the cache.
 V_STANDARD = "1364-2005"
 
 # Comments and strings are replaced with spaces of the same length: positions and line numbers stay.
@@ -629,5 +629,6 @@ def resolve_testbench(
         "roots": roots,
         "includeDirs": project.design.get("includeDirs", ["."]),
         "defines": project.design.get("defines", {}),
+        "vStandard": V_STANDARD,
     }
     return res

@@ -22,7 +22,7 @@ Result (field status): ok, verilator_failed, toolchain_failed, oom, too_large.
 
 Testbench request:
     { "files": ["top.v", "tb_top.v"], "roots": ["tb_top"], "includeDirs": ["."], "defines": {},
-      "tbSeconds": 20, "maxOutputBytes": 262144, "maxVcdBytes": 20971520 }
+      "vStandard": "1364-2005", "tbSeconds": 20, "maxOutputBytes": 262144, "maxVcdBytes": 20971520 }
 Testbench result (field status): ok, compile_failed, timeout, oom, toolchain_failed; fields compilerLog,
 exitCode, stdout, truncated, vcd (whether /work/out/dump.vcd exists), vcdTooLarge.
 The request field maxSeconds is the time limit of the job itself: when it expires, the job exits
@@ -241,6 +241,35 @@ DEFAULT_DUMP = "dump.vcd"  # the Icarus name when $dumpvars has no $dumpfile
 READ_CHUNK = 64 * 1024
 
 
+# Service files for iverilog: the keywords of a standard and the return to the -g2012 keywords.
+KEYWORDS_BEGIN = WORK / "keywords" / "begin.v"
+KEYWORDS_END = WORK / "keywords" / "end.v"
+
+
+def write_keyword_files(standard: str) -> None:
+    KEYWORDS_BEGIN.parent.mkdir(exist_ok=True)
+    KEYWORDS_BEGIN.write_text(f'`begin_keywords "{standard}"\n', encoding="utf-8")
+    KEYWORDS_END.write_text("`end_keywords\n", encoding="utf-8")
+
+
+def iverilog_sources(req: dict) -> list[str]:
+    """The project files in the order of the request. Icarus has no language per file, so with the field vStandard
+    a service file with `begin_keywords stands before each group of .v files and one with `end_keywords before
+    each .sv file after them: .v is read with the keywords of that standard (inside, cross, before are names),
+    .sv with those of -g2012. An include file follows the file that includes it. The service files contain no
+    code, so the messages keep the paths and lines of the project files."""
+    out: list[str] = []
+    standard = req.get("vStandard")
+    in_standard = False
+    for path in req["files"]:
+        is_v = path.lower().endswith(".v")
+        if standard and is_v != in_standard:
+            out.append(str(KEYWORDS_BEGIN if is_v else KEYWORDS_END))
+            in_standard = is_v
+        out.append(f"./{path}")
+    return out
+
+
 def iverilog_cmd(req: dict, target: Path) -> list[str]:
     """Spec section 8.3: iverilog -g2012 -s <module>. Paths start with ./ so they do not read as flags."""
     cmd = ["iverilog", "-g2012", "-o", str(target)]
@@ -250,7 +279,7 @@ def iverilog_cmd(req: dict, target: Path) -> list[str]:
         cmd.append(f"-D{name}" if value is True else f"-D{name}={value}")
     for folder in req.get("includeDirs", ["."]):
         cmd.append("-I." if folder in (".", "") else f"-I./{folder}")
-    return cmd + [f"./{path}" for path in req["files"]]
+    return cmd + iverilog_sources(req)
 
 
 def limit_file_size(max_bytes: int):  # noqa: ANN201
@@ -303,6 +332,8 @@ def op_testbench(req: dict, result: dict) -> None:
     run_dir = WORK / "run"
     shutil.copytree(WORK / "src", run_dir)
     program = WORK / "tb.vvp"
+    if standard := req.get("vStandard"):
+        write_keyword_files(standard)
 
     try:
         res = subprocess.run(

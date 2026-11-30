@@ -19,7 +19,7 @@ from fpgasim_server.cst import parse_cst
 from fpgasim_server.diagnostics import load_gowin_primitives, parse_verilator
 from fpgasim_server.jobs import FairSlots
 from fpgasim_server.keys import KeyStore, read_keys
-from fpgasim_server.resolve import _canonical, bind, find_modules, order_ports, resolve, strip_code
+from fpgasim_server.resolve import _canonical, bind, find_modules, order_ports, resolve, resolve_testbench, strip_code
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).resolve().parent / "data"
@@ -144,6 +144,20 @@ def test_build_id_depends_on_v_standard() -> None:
     old_key = {k: v for k, v in key.items() if k != "vStandard"}
     assert res.build_id == hashlib.sha256(_canonical(key)).hexdigest()
     assert res.build_id != hashlib.sha256(_canonical(old_key)).hexdigest()
+
+
+def test_iverilog_reads_v_files_in_their_standard() -> None:
+    """Icarus has no language per file: service files switch the keywords before each group of .v and .sv files."""
+    import job
+
+    begin, end = str(job.KEYWORDS_BEGIN), str(job.KEYWORDS_END)
+    req = {"files": ["a.sv", "b.v", "C.V", "d.sv", "tb_top.v"], "roots": ["tb_top"], "vStandard": "1364-2005"}
+    assert job.iverilog_sources(req) == ["./a.sv", begin, "./b.v", "./C.V", end, "./d.sv", begin, "./tb_top.v"]
+    # Without the field the files go as before.
+    assert job.iverilog_sources({**req, "vStandard": None}) == [f"./{p}" for p in req["files"]]
+    tb = resolve_testbench({"top.v": TOP, "tb_top.v": "module tb_top; top t(); endmodule\n"}, None, "tb_top.v",
+                           share_dir=REPO)  # fmt: skip
+    assert tb.job is not None and tb.job["vStandard"] == "1364-2005"
 
 
 # --- Binding -------------------------------------------------------------------------

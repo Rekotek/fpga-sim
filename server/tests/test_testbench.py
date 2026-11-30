@@ -82,6 +82,29 @@ def test_compile_error_has_file_and_line(env: Env) -> None:
     assert "syntax error" in found[0]["original"]
 
 
+def test_v_testbench_is_verilog_2005(env: Env) -> None:
+    """A .v testbench and design use inside, before, after and cross as names: they compile and run."""
+    body = run(env, "tb_v2005")
+    assert body["status"] == "ok" and body["exitCode"] == 0, body
+    assert errors(body) == [] and body["stdout"].startswith("after=4\n")
+
+
+def test_sv_testbench_stays_systemverilog(env: Env) -> None:
+    """A .sv testbench keeps SystemVerilog (logic, int, always_ff, '0) next to the .v design."""
+    body = run(env, "tb_v2005", testbench="tb_sv.sv")
+    assert body["status"] == "ok" and body["exitCode"] == 0, body
+    assert errors(body) == [] and body["stdout"].startswith("sv count=4\n")
+
+
+def test_v_testbench_error_keeps_path_and_line(env: Env) -> None:
+    """The service files of the reading mode do not shift the messages: path and line are the project's."""
+    body = run(env, "tb_v2005", testbench="tb_bad.v")
+    assert body["status"] == "failed" and body["exitCode"] is None
+    found = errors(body)
+    assert found and {(d["file"], d["line"]) for d in found} == {("tb_bad.v", 6)}
+    assert "syntax error" in found[0]["original"]
+
+
 def test_long_output_is_truncated(env: Env) -> None:
     body = run(env, "tb_output")
     assert body["status"] == "ok" and body["exitCode"] == 0
@@ -333,6 +356,7 @@ def test_resolve_testbench_request() -> None:
         "roots": ["tb_b"],
         "includeDirs": ["inc"],
         "defines": {"FAST": True, "N": "4"},
+        "vStandard": "1364-2005",
     }
     # Another testbench and the binding file are not visible to the job.
     assert sorted(res.sources) == ["inc/defs.vh", "rom.hex", "tb_b.v", "top.v"]
