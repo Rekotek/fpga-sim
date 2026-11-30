@@ -95,9 +95,9 @@ test("список примеров: сначала примеры репози�
   await expect(page.getByTestId("example-group")).toHaveCount(2);
   await expect(page.getByTestId("example-item")).toHaveCount(examples.length);
   await expect(page.getByTestId("example-group").first().getByTestId("example-item").first()).toHaveText(
-    examples[0]!.name,
+    examples[0]?.name ?? "",
   );
-  expect(examples[0]!.lesson).toBe(false);
+  expect(examples[0]?.lesson).toBe(false);
   await expect(page.getByTestId("example-group").last().getByTestId("example-item").first()).toHaveText(
     "lesson02_gates",
   );
