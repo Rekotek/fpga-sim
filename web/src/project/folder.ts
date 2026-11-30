@@ -30,44 +30,62 @@ export async function pickFolder(): Promise<FileSystemDirectoryHandle | null> {
   }
 }
 
-// How long one folder comparison may take. Chrome never answers isSameEntry for a stored handle of a
-// folder moved or deleted on disk (decision 189): such a comparison counts as a different folder.
-export const SAME_FOLDER_MS = 2000;
+// How long the browser may take to answer about a stored folder. Chrome never answers isSameEntry or
+// queryPermission for a stored handle of a folder moved or deleted on disk (decisions 189 and 191).
+export const FOLDER_ANSWER_MS = 2000;
 
-const sameFolder = (stored: FileSystemDirectoryHandle, dir: FileSystemDirectoryHandle, ms: number) =>
-  new Promise<boolean>((resolve) => {
+// The answer of p, or fallback when p fails or takes longer than ms.
+function answerWithin<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
     const timer = setTimeout(() => {
-      resolve(false);
+      resolve(fallback);
     }, ms);
-    stored.isSameEntry(dir).then(
-      (same) => {
+    p.then(
+      (value) => {
         clearTimeout(timer);
-        resolve(same);
+        resolve(value);
       },
       () => {
         clearTimeout(timer);
-        resolve(false);
+        resolve(fallback);
       },
     );
   });
+}
 
 // The stored folder that is the same folder as dir. The comparisons run in parallel: one hung handle
-// costs one timeout, not one per project.
+// costs one timeout, not one per project. A comparison that fails or hangs counts as a different folder.
 export async function findSameFolder(
   stored: readonly FileSystemDirectoryHandle[],
   dir: FileSystemDirectoryHandle,
-  ms = SAME_FOLDER_MS,
+  ms = FOLDER_ANSWER_MS,
 ): Promise<FileSystemDirectoryHandle | undefined> {
-  const same = await Promise.all(stored.map((handle) => sameFolder(handle, dir, ms)));
+  const same = await Promise.all(stored.map((handle) => answerWithin(handle.isSameEntry(dir), ms, false)));
   return stored[same.indexOf(true)];
 }
 
+// The browser did not answer about the folder: it was moved or deleted on disk.
+export class FolderUnreachable extends Error {
+  constructor() {
+    super("folder unreachable");
+    this.name = "FolderUnreachable";
+  }
+}
+
 // Permission to read and write. request means ask the user (needs a user click).
-export async function folderAccess(dir: FileSystemDirectoryHandle, request: boolean): Promise<Access> {
+export async function folderAccess(
+  dir: FileSystemDirectoryHandle,
+  request: boolean,
+  ms = FOLDER_ANSWER_MS,
+): Promise<Access> {
   const handle = dir as unknown as PermissionHandle;
   const options = { mode: "readwrite" } as const;
   // Without these methods (private browser storage in old versions) access is always granted.
-  const now = handle.queryPermission ? await handle.queryPermission(options) : "granted";
+  // The question has no dialog, so its answer is quick; no answer means the folder is gone. The request
+  // below waits for the user and has no limit.
+  const asked = handle.queryPermission ? handle.queryPermission(options) : Promise.resolve<Access>("granted");
+  const now = await answerWithin<Access | null>(asked, ms, null);
+  if (now === null) throw new FolderUnreachable();
   if (now === "granted" || !request || !handle.requestPermission) return now;
   return handle.requestPermission(options);
 }

@@ -220,6 +220,58 @@ test("после перезагрузки страницы доступ к па�
   await expect(page.getByTestId("project-row")).toHaveCount(1);
 });
 
+// The folder of the project was moved on disk (decision 191): Chrome never answers queryPermission for its
+// stored handle. After a reload the stub hangs for the folder "lesson", and the picker returns "lesson2".
+async function moveLesson(page: Page): Promise<void> {
+  await page.evaluate(async (files) => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("lesson2", { create: true });
+    for (const [name, text] of Object.entries(files)) {
+      const writable = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await writable.write(text);
+      await writable.close();
+    }
+  }, BLINK);
+  await page.addInitScript(() => {
+    const proto = FileSystemHandle.prototype as unknown as Record<string, unknown>;
+    const query = proto.queryPermission as (this: FileSystemHandle, options: unknown) => Promise<string>;
+    proto.queryPermission = function (this: FileSystemHandle, options: unknown) {
+      return this.name === "lesson" ? new Promise<string>(() => undefined) : query.call(this, options);
+    };
+    (window as unknown as Record<string, unknown>).showDirectoryPicker = async () =>
+      (await navigator.storage.getDirectory()).getDirectoryHandle("lesson2", {
+        create: true,
+      });
+  });
+  await page.reload();
+  await expect(page.getByTestId("folder-banner")).toBeVisible();
+  await expect.poll(() => sim(page, (api) => api.folder()?.access)).toBe("lost");
+  await expect(page.getByTestId("folder-banner-text")).toContainText("перенесли или удалили");
+  await expect(page.getByTestId("folder-reopen")).toHaveCount(0);
+}
+
+test("перенесённая папка: проект не зависает, а берёт новую папку", async ({ page }) => {
+  await openLesson(page);
+  await moveLesson(page);
+  await page.getByTestId("folder-relink").click();
+  await expect(page.getByTestId("project-name")).toHaveText("lesson2");
+  await expect.poll(() => sim(page, (api) => api.folder()?.access)).toBe("granted");
+  expect(await paths(page)).toEqual(["tb_top.v", "top.cst", "top.v"]);
+  // The project is the same one, under the name of the new folder.
+  await page.getByTestId("back").click();
+  await expect(page.getByTestId("project-row")).toHaveCount(1);
+  await expect(page.getByTestId("project-row")).toContainText("lesson2");
+});
+
+test("перенесённая папка: проект убирается из списка, диск не трогается", async ({ page }) => {
+  await openLesson(page);
+  await moveLesson(page);
+  await page.getByTestId("folder-remove").click();
+  await page.getByTestId("folder-remove-confirm").click();
+  await expect(page.getByTestId("project-row")).toHaveCount(0);
+  expect(await sim(page, (api) => api.project())).toBeNull();
+  expect(await readDisk(page, "top.v")).toBe(BLINK["top.v"]);
+});
+
 // A downloaded file under the suggested name: the archive upload takes the project name from the file name.
 async function saved(download: Download, info: TestInfo): Promise<string> {
   const path = info.outputPath(download.suggestedFilename());

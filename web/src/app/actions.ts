@@ -44,6 +44,7 @@ import {
 } from "../project/files";
 import {
   diskHas,
+  FolderUnreachable,
   folderAccess,
   pickFolder,
   readDiskFile,
@@ -2731,7 +2732,7 @@ async function connectFolder(project: ProjectRecord, ask: boolean, seq: number):
     const state = await folderAccess(dir, ask);
     access = state === "granted" ? "granted" : state === "denied" ? "denied" : "prompt";
   } catch (e) {
-    if (seq === openSeq) folderLost(e);
+    if (seq === openSeq) folderLost(e instanceof FolderUnreachable ? t("folder.unreachable") : e);
     return;
   }
   if (seq !== openSeq) return;
@@ -2753,6 +2754,35 @@ export async function reconnectFolder(): Promise<void> {
   if (!project?.folder) return;
   stopPolling();
   await connectFolder(project, true, openSeq);
+}
+
+// "Choose folder" on a lost folder (decision 191): the project takes another folder, and its first scan
+// replaces the files in the browser with the files from disk.
+export async function relinkFolder(): Promise<void> {
+  const project = get().project;
+  if (project?.kind !== "folder") return;
+  let dir: FileSystemDirectoryHandle | null;
+  try {
+    dir = await pickFolder();
+  } catch (e) {
+    report(null, e instanceof Error ? e.message : String(e));
+    return;
+  }
+  if (!dir || get().project?.id !== project.id) return;
+  const next = await (await db()).relinkFolder(project.id, dir);
+  if (!next || get().project?.id !== project.id) return;
+  stopPolling();
+  set({ project: next });
+  setFolder({ access: "checking", error: null });
+  await connectFolder(next, true, openSeq);
+}
+
+// "Remove from the list" on a lost folder: the project closes and leaves the list; the disk is not touched.
+export async function removeFolderProject(): Promise<void> {
+  const project = get().project;
+  if (project?.kind !== "folder") return;
+  await closeProject();
+  await deleteProject(project.id);
 }
 
 export async function setAutoBuild(on: boolean): Promise<void> {

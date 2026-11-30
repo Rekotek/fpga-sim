@@ -1,14 +1,17 @@
 // A project in a folder without access (spec section 9.2): after a page reload the browser asks
-// for permission again. Until it is granted, a "Reopen folder" button replaces the workspace.
+// for permission again. Until it is granted, a "Reopen folder" button replaces the workspace. A lost folder
+// (moved or deleted on disk) offers another folder or removing the project from the list (decision 191).
 import { FolderOpenIcon } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { t } from "../i18n";
 import type { ProjectRecord } from "../project/store";
-import { closeProject, reconnectFolder } from "./actions";
+import { closeProject, reconnectFolder, relinkFolder, removeFolderProject } from "./actions";
 import { useApp } from "./state";
 
 export function FolderBanner({ project }: { project: ProjectRecord }) {
   const folder = useApp((s) => s.folder);
+  const [removing, setRemoving] = useState(false);
   if (!folder || folder.access === "granted") return null;
   // The browser has not yet answered about access: a short moment, so the banner does not flicker.
   if (folder.access === "checking") return <main className="h-full bg-panel" data-testid="folder-checking" />;
@@ -25,10 +28,43 @@ export function FolderBanner({ project }: { project: ProjectRecord }) {
           {text}
         </p>
         <p className="text-muted-foreground">{t("folder.blockedHint")}</p>
-        <div className="mt-1 flex gap-2">
-          <Button type="button" onClick={() => void reconnectFolder()} data-testid="folder-reopen">
-            {t("folder.reopen")}
-          </Button>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {folder.access === "lost" ? (
+            <>
+              <Button type="button" onClick={() => void relinkFolder()} data-testid="folder-relink">
+                {t("folder.relink")}
+              </Button>
+              {removing ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  autoFocus
+                  onClick={() => void removeFolderProject()}
+                  onBlur={() => {
+                    setRemoving(false);
+                  }}
+                  data-testid="folder-remove-confirm"
+                >
+                  {t("projects.removeFolderConfirm")}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setRemoving(true);
+                  }}
+                  data-testid="folder-remove"
+                >
+                  {t("folder.remove")}
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button type="button" onClick={() => void reconnectFolder()} data-testid="folder-reopen">
+              {t("folder.reopen")}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={() => void closeProject()}>
             {t("workspace.back")}
           </Button>

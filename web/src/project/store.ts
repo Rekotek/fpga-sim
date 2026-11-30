@@ -257,6 +257,18 @@ export class ProjectStore {
     this.changed(record);
   }
 
+  // A project in a folder takes another folder (decision 191): the stored one was moved or deleted on disk.
+  // The name follows the folder. Returns the updated record.
+  async relinkFolder(id: string, folder: FileSystemDirectoryHandle): Promise<ProjectRecord | undefined> {
+    const tx = this.db.transaction("projects", "readwrite");
+    const record = await tx.store.get(id);
+    if (record?.kind !== "folder") return undefined;
+    const next: ProjectRecord = { ...record, folder, name: folder.name, modified: Date.now() };
+    await tx.store.put(next);
+    await tx.done;
+    return next;
+  }
+
   async renameProject(id: string, name: string): Promise<void> {
     const tx = this.db.transaction("projects", "readwrite");
     const record = await tx.store.get(id);
