@@ -144,6 +144,22 @@
       "set": {
         "/pins/10/standard": 18
       }
+    },
+    {
+      "name": "прямоугольник устройства без высоты",
+      "at": "/devices/0/geometry/h",
+      "from": "boards/tang-nano-20k.json",
+      "set": {
+        "/devices/0/geometry": { "x": 11.3, "y": 50.0, "w": 15.0 }
+      }
+    },
+    {
+      "name": "прямоугольник устройства нулевой ширины",
+      "at": "/devices/0/geometry/w",
+      "from": "boards/tang-nano-20k.json",
+      "set": {
+        "/devices/0/geometry": { "x": 11.3, "y": 50.0, "w": 0, "h": 6.0 }
+      }
     }
   ]
 }

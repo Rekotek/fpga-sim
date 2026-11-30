@@ -16,9 +16,8 @@ shows a lost banner (decisions 189, 191); `tools/lessons/flatten.py` makes simul
 ## Next tasks
 
 The author's task of 2026-11-28: the interface items of "Open: deferred → Interface", in order ("design,
-fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187). Next: `devices`
-on the drawing, which needs a board file format change and the author's consent; then the terminal,
-the waveform and VCD items. The design work (a part dialog on a click, WS2812 size) is the designer's,
+fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187), `devices` on the drawing
+(decision 195). Next: the terminal, the waveform and VCD items. The design work (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. Whether the server and core items belong to "further" is to be asked when
 the interface items are done. Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
@@ -150,6 +149,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `make simfiles` makes `prog.hex` and `prog_sim.hex`, and `flatten.py` copies them without a change (two tests
   pin it). Not done: the files appear after the course session adds the target and the author installs
   `riscv64-elf-gcc`; compiling C on the server is a separate task.
+- **2026-11-30.** Board devices on the drawing (decision 195): the board file format got an optional rectangle for
+  `devices`; HDMI, the I2S amplifier and the flash are drawn on the 20K, HDMI and the flash on the 9K; the list under the drawing
+  still names all devices. The buttons, LEDs, chip, UART and WS2812 moved after the Sipeed wiki photo (USB end: buttons; the far
+  end: HDMI). Not checked against a real board.
 
 ## Deployments
 
@@ -206,6 +209,8 @@ Checks that an agent cannot do. None of them blocks work.
   in turn; cause a conflict by editing one file without a network.
 - Compare the drawing with the real board: LED color, sizes, positions of parts (assumption 10 of
   spec section 15.1, decision 53). It is fixed in `boards/tang-nano-20k.json`.
+- Since decision 195 the parts and devices stand after the Sipeed wiki photos. Check on the real boards: the
+  LED order (20K: LED0 at the top of the column; 9K: LED0 at the left of the row) and the place of the TF slot on the 9K.
 - The 9K board: open the example `buttons_9k` on the production URL; on a real board check the
   clock, buttons, LEDs and the positions of parts on the drawing (the data came from the course site
   and the Sipeed schematic, not checked on a board). It is fixed in `boards/tang-nano-9k.json`.
@@ -246,8 +251,6 @@ Interface:
 
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
-- `devices` on the drawing itself: in the board file they have no coordinates, and the format needs
-  a change (decision 53).
 - Entering hexadecimal codes in the terminal line; keeping the terminal log between runs (decision
   80).
 - The number base of a waveform row and the expansion of tree groups are not remembered between

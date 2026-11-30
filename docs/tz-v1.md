@@ -253,7 +253,7 @@ The file `boards/<id>.json`, schema `spec/board.schema.json`. The interface rece
 | `pins` | All known pins: number → name (`name`), status (`status`), explanation (`note`, text per language), standard (`standard`) |
 | `headers` | Headers: contact order for drawing and for the breadboard |
 | `parts` | Built-in parts: the same objects as in section 2.3, plus `label` and `geometry` |
-| `devices` | Board devices with no model in this version (shown gray); the `label` caption is text per language |
+| `devices` | Board devices with no model in this version (shown gray); the `label` caption is text per language; the optional `geometry` is a rectangle on the drawing: center `x`, `y` and size `w`, `h` in millimeters |
 | `shared` | Groups of pins shared by several devices |
 | `geometry` | Board dimensions and element positions in millimeters |
 
@@ -267,7 +267,7 @@ The pin standard (`standard`, optional): a string for `IO_TYPE` when the pin sit
 
 ### 3.2. Full file for the Tang Nano 20K
 
-Data source: the course reference site (the pinout page). The geometry is schematic: it is a drawing for recognizability, not a copy of the board. Dimensions and element positions are refined at stage 6 from the Sipeed drawing.
+Data source: the course reference site (the pinout page). The geometry is schematic: it is a drawing for recognizability, not a copy of the board. Element positions follow the Sipeed wiki photo of the top side (decision 195); they are not checked against a real board.
 
 ```json
 {
@@ -366,24 +366,24 @@ Data source: the course reference site (the pinout page). The geometry is schema
     }
   ],
   "parts": [
-    { "id": "led0", "type": "led", "label": "LED0", "pins": { "in": 15 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 6.0,  "y": 47.0 } },
-    { "id": "led1", "type": "led", "label": "LED1", "pins": { "in": 16 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 8.2,  "y": 47.0 } },
-    { "id": "led2", "type": "led", "label": "LED2", "pins": { "in": 17 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 10.4, "y": 47.0 } },
-    { "id": "led3", "type": "led", "label": "LED3", "pins": { "in": 18 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 12.6, "y": 47.0 } },
-    { "id": "led4", "type": "led", "label": "LED4", "pins": { "in": 19 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 14.8, "y": 47.0 } },
-    { "id": "led5", "type": "led", "label": "LED5", "pins": { "in": 20 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 17.0, "y": 47.0 } },
-    { "id": "s1", "type": "button", "label": "S1", "pins": { "out": 88 }, "settings": { "activeLevel": 1, "key": "1" }, "geometry": { "x": 5.0,  "y": 51.0 } },
-    { "id": "s2", "type": "button", "label": "S2", "pins": { "out": 87 }, "settings": { "activeLevel": 1, "key": "2" }, "geometry": { "x": 17.5, "y": 51.0 } },
-    { "id": "uart", "type": "uart", "label": "UART (BL616)", "pins": { "fromFpga": 69, "toFpga": 70 }, "settings": { "baud": 115200 }, "geometry": { "x": 11.3, "y": 6.0 } },
-    { "id": "ws2812", "type": "ws2812", "label": "WS2812", "pins": { "din": 79 }, "settings": { "count": 1 }, "geometry": { "x": 11.3, "y": 42.0 } }
+    { "id": "led0", "type": "led", "label": "LED0", "pins": { "in": 15 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 3.6, "y": 9.9 } },
+    { "id": "led1", "type": "led", "label": "LED1", "pins": { "in": 16 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 3.6, "y": 11.45 } },
+    { "id": "led2", "type": "led", "label": "LED2", "pins": { "in": 17 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 3.6, "y": 13.0 } },
+    { "id": "led3", "type": "led", "label": "LED3", "pins": { "in": 18 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 3.6, "y": 14.55 } },
+    { "id": "led4", "type": "led", "label": "LED4", "pins": { "in": 19 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 3.6, "y": 16.1 } },
+    { "id": "led5", "type": "led", "label": "LED5", "pins": { "in": 20 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 3.6, "y": 17.65 } },
+    { "id": "s1", "type": "button", "label": "S1", "pins": { "out": 88 }, "settings": { "activeLevel": 1, "key": "1" }, "geometry": { "x": 4.1, "y": 3.9 } },
+    { "id": "s2", "type": "button", "label": "S2", "pins": { "out": 87 }, "settings": { "activeLevel": 1, "key": "2" }, "geometry": { "x": 18.2, "y": 3.9 } },
+    { "id": "uart", "type": "uart", "label": "UART (BL616)", "pins": { "fromFpga": 69, "toFpga": 70 }, "settings": { "baud": 115200 }, "geometry": { "x": 11.4, "y": 24.0 } },
+    { "id": "ws2812", "type": "ws2812", "label": "WS2812", "pins": { "din": 79 }, "settings": { "count": 1 }, "geometry": { "x": 16.2, "y": 38.1 } }
   ],
   "devices": [
-    { "id": "hdmi", "label": { "ru": "HDMI", "en": "HDMI" }, "pins": [33, 34, 35, 36, 37, 38, 39, 40], "since": 2 },
-    { "id": "i2s", "label": { "ru": "Звук I2S (MAX98357A)", "en": "I2S audio (MAX98357A)" }, "pins": [56, 55, 54, 51], "since": 2 },
+    { "id": "hdmi", "label": { "ru": "HDMI", "en": "HDMI" }, "pins": [33, 34, 35, 36, 37, 38, 39, 40], "since": 2, "geometry": { "x": 11.3, "y": 50.3, "w": 14.8, "h": 10.4 } },
+    { "id": "i2s", "label": { "ru": "Звук I2S (MAX98357A)", "en": "I2S audio (MAX98357A)" }, "pins": [56, 55, 54, 51], "since": 2, "geometry": { "x": 17.2, "y": 20.4, "w": 4.6, "h": 3.2 } },
     { "id": "ms5351", "label": { "ru": "Генератор MS5351", "en": "MS5351 clock generator" }, "pins": [10, 11, 13], "since": 2 },
     { "id": "tf", "label": { "ru": "TF-карта", "en": "TF card" }, "pins": [83, 82, 84, 81], "since": 3 },
     { "id": "sdram", "label": { "ru": "SDRAM 64 Мбит (внутри корпуса)", "en": "SDRAM 64 Mbit (inside the package)" }, "pins": [], "since": 3 },
-    { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [59, 60, 61, 62], "since": null }
+    { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [59, 60, 61, 62], "since": null, "geometry": { "x": 11.4, "y": 32.9, "w": 4.4, "h": 5.2 } }
   ],
   "shared": [
     { "pins": [17, 18, 19, 20], "users": [{ "ru": "LED2–LED5", "en": "LED2–LED5" }, { "ru": "джойстик 2", "en": "joystick 2" }] },
@@ -396,7 +396,7 @@ Data source: the course reference site (the pinout page). The geometry is schema
     "width": 22.55,
     "height": 54.04,
     "usb": { "x": 11.3, "y": 0.0, "side": "top" },
-    "chip": { "x": 11.3, "y": 24.0, "size": 10.0 },
+    "chip": { "x": 12.2, "y": 13.5, "size": 10.4 },
     "headerPitch": 2.54,
     "headerLeftX": 1.3,
     "headerRightX": 21.25,
@@ -428,7 +428,7 @@ The file `boards/tang-nano-9k.json` (version 2, decisions 161–163). The format
 | Devices without a model | HDMI (68–75, version 2), TF card (36–39, version 3), PSRAM (version 3), flash memory with the bitstream |
 | Built-in WS2812 | None. The `ws2812` part is placed on the breadboard and bound to a free pin |
 
-Pins whose purpose the source does not name (31, 32, 63, 79–85) have the status `header` and a note saying so. The pins of the flash memory, PSRAM and JTAG are not named by the source: they are not in the file and cannot be bound (`CST_NO_PIN`). The geometry is schematic, as for the 20K: the board size is 70 × 26 mm, the positions of the buttons, LEDs and chip are nominal.
+Pins whose purpose the source does not name (31, 32, 63, 79–85) have the status `header` and a note saying so. The pins of the flash memory, PSRAM and JTAG are not named by the source: they are not in the file and cannot be bound (`CST_NO_PIN`). The geometry is schematic, as for the 20K: the board size is 70 × 26 mm; the positions of the buttons, LEDs, chip and devices follow the Sipeed wiki photo of the top side (decision 195).
 
 ## 4. Core ↔ interface protocol
 
@@ -1339,7 +1339,7 @@ A session that ended while a project is open shows a strip above the workspace (
 
 ### 9.4. Board and widgets
 
-- The board is drawn from the `geometry` of the board file: outline, USB connector, chip, headers, built-in parts at their coordinates, and the `devices` devices in gray with a version label (as a list under the drawing: the devices have no coordinates in the board file, decision 53).
+- The board is drawn from the `geometry` of the board file: outline, USB connector, chip, headers, built-in parts at their coordinates, and the `devices` devices with `geometry` as gray plates at their place; the caption is drawn when it fits the plate, and hovering shows the caption and the version label. The list under the drawing names every device with its version label, drawn or not (decisions 53, 195).
 - A part widget is a TypeScript class in `web/src/parts/<type>.ts`:
 
 ```ts

@@ -88,6 +88,7 @@ export const api: DebugApi = {
   bottomTab: () => useApp.getState().bottomTab,
   pins: () => currentScene()?.pins(currentSimulation()?.live ?? null) ?? [],
   parts: () => currentScene()?.partList() ?? [],
+  devices: () => currentScene()?.devices() ?? [],
   binding() {
     const source = currentSource();
     const binding = currentBinding();

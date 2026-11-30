@@ -261,6 +261,7 @@ starts with a pointer to a later decision.
 - 192. `.v` files are Verilog-2005, `.sv` files SystemVerilog
 - 193. `flatten.py` downloads files the course pins by URL and SHA-256 (`picorv32.v`)
 - 194. The lesson 20 CPU program comes ready-made from the course (`prog.hex`, `prog_sim.hex`)
+- 195. Board devices on the drawing; parts placed after the Sipeed photo
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3566,3 +3567,38 @@ files from the course".
   look slow on the site; the speed multiplier compensates.
 - Tests: two cases in `tools/lessons/test_flatten.py` (the files are copied from the practice folder and not
   borrowed by another practice; without them the report names them as made by `make`).
+
+### 195. Board devices on the drawing; parts placed after the Sipeed photo
+
+2026-11-30. The author's task: the next interface item, `devices` on the drawing itself (decision 53). The author
+agreed to the board file format change ("agree: change the board file format") and chose to move the parts after
+the Sipeed photo ("move the parts after the Sipeed photo").
+
+- Format: a device in `devices[]` may have `geometry`, a rectangle `x`, `y` (center), `w`, `h` in millimeters
+  (`$defs/rect` in `spec/board.schema.json`, spec section 3.1). The field is optional: a board file without it
+  stays valid, and a device without it is not drawn.
+- Drawing: a device with `geometry` is a gray plate at its place; its caption is drawn only when it fits the plate
+  at the current scale (decision 53 met the same limit with LED labels). Hovering shows the caption and the version
+  label ("coming in version N", "no model planned"). The list under the drawing names every device, drawn or not:
+  the captions of the small plates (I2S, flash) do not fit, and the author chose the list over a short caption field
+  ("all devices in the list"). `window.__fpgasim.devices()` gives each device, whether it is drawn
+  and its center.
+- The mismatch found on the way: the Sipeed wiki photos of the top side (USB at the top) put the buttons next to
+  the USB connector and HDMI at the opposite end; the board files had the buttons and LEDs at that end, where HDMI
+  would lie on them. Assumption 10 of spec section 15.1 names the board file edit as the fallback, so the
+  coordinates moved, the drawing code did not (except the labels below):
+  - 20K: S1, S2 at the USB corners; LED0–LED5 a column at the left edge (pitch 1.55 mm); the chip at 13.5 mm from
+    the top; UART at the BL616; WS2812 near the bottom right; HDMI, the I2S amplifier and the flash on the drawing.
+    MS5351 ("EX_PLL") and the microSD slot are on the underside photo and SDRAM is inside the package: they stay
+    in the list. S1 left, S2 right and LED5 at the bottom of the column are read from the pin diagram photo.
+  - 9K: the buttons beside USB (S2 left, S1 right, as on the Pinmap photo); the LED row under the BL702; the chip
+    at 27.8 mm; HDMI and the flash on the drawing; the TF slot (not on the top-side photo) and PSRAM (inside the
+    package) in the list. The order of the LEDs in the row is not labeled on the photos: LED0 stays at the left. The UART plate sits at x = 11 mm,
+    not over the BL702 (x = 7.8 mm): the plate has a width in pixels and covered the left header on a small screen.
+- LED labels in a column: parts of one type at one `x` with different `y` get their labels to the right; when
+  a label is taller than the pitch, the common start ("LED") is written once above the column and the digits
+  stay at the LEDs. A row keeps the old rule.
+- The coordinates come from the photos of the Sipeed wiki pages, measured on screen, not from the dimensional
+  drawing (not opened). They are not checked against a real board: the item stays with the author.
+- Tests: `e2e/tests/board-devices.spec.ts` (the drawn devices of both boards, the hint text, the list of all devices), two
+  invalid samples in `spec/tests/board.json`.

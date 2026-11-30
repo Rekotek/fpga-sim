@@ -4,7 +4,7 @@
 // drawn on the area background (pin labels, the breadboard field, wires) takes theme colors.
 import { themeColor } from "../app/theme";
 import { localized } from "../i18n";
-import { partDescription, type Board } from "../project/assets";
+import { partDescription, type Board, type BoardDevice } from "../project/assets";
 import { BREADBOARD_COLUMNS, withDefaults, type PartItem } from "../project/config";
 import { createWidget } from "../parts";
 import type { HintLine, PartConfig, PartView, PartWidget, SendCommand, StatusValue, WidgetBox } from "../parts/types";
@@ -253,6 +253,24 @@ export class BoardScene {
     ctx.fill();
     ctx.stroke();
     label(this.board.fpga?.ideName ?? "", g.chip.x, g.chip.y, "center", "#8a9099");
+    // Devices without a model (decision 195): a gray plate at its place; the label only if it fits the plate.
+    for (const device of this.board.devices) {
+      const r = device.geometry;
+      if (!r) continue;
+      ctx.fillStyle = "#3b4049";
+      ctx.strokeStyle = "#5c636e";
+      ctx.lineWidth = 0.2;
+      ctx.beginPath();
+      ctx.roundRect(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h, 0.4);
+      ctx.fill();
+      ctx.stroke();
+      const text = localized(device.label);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.font = `${String(size * 0.7)}px ${FONT}`;
+      const fits = ctx.measureText(text).width + 4 <= r.w * fit.scale && size * 0.7 + 2 <= r.h * fit.scale;
+      toBoard();
+      if (fits) label(text, r.x, r.y, "center", "#9aa1ab", 0.7);
+    }
 
     for (const contact of this.contacts) {
       const net = contact.pin === null ? undefined : live?.byPin.get(contact.pin);
@@ -397,6 +415,31 @@ export class BoardScene {
       label(part.config.label, px, py, "center", "#f2f3f5", 0.8);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
+    // Parts of one type in a column (the LEDs of the 20K, decision 195): labels go to the right of the parts. If a
+    // label is taller than the pitch, the common start is written once above the column, the endings stay at the parts.
+    const columns = new Map<string, ScenePart[]>();
+    for (const row of rows.values()) {
+      const only = row.length === 1 ? row[0] : undefined;
+      if (!only) continue;
+      const column = `${only.config.type}:${String(only.x)}`;
+      columns.set(column, [...(columns.get(column) ?? []), only]);
+    }
+    for (const column of columns.values()) {
+      if (column.length < 2) continue;
+      for (const part of column) rows.delete(`${part.config.type}:${String(part.y)}`);
+      column.sort((a, b) => a.y - b.y);
+      const top = column[0];
+      const pitch = Math.min(...column.slice(1).map((part, i) => part.y - (column[i]?.y ?? 0))) * fit.scale;
+      const prefix = size * 0.8 + 2 > pitch ? commonPrefix(column.map((part) => part.config.label)) : 0;
+      for (const part of column) {
+        const right = part.x + part.box.x + part.box.w + 0.4;
+        label(part.config.label.slice(prefix), right, part.y, "left", "#c9ccd1", 0.8);
+      }
+      if (prefix > 0 && top) {
+        const above = top.y + top.box.y - 0.9;
+        label(top.config.label.slice(0, prefix), top.x, above, "center", "#c9ccd1", 0.8);
+      }
+    }
     // Parts of one type in a row (LEDs): if labels do not fit the pitch, the common start
     // of the label is written once to the left of the row, and the differing endings stay under the parts.
     for (const row of rows.values()) {
@@ -447,6 +490,14 @@ export class BoardScene {
       const ly = y - part.y;
       if (part.widget.hitTest) return part.widget.hitTest(lx, ly);
       return lx >= part.box.x && lx <= part.box.x + part.box.w && ly >= part.box.y && ly <= part.box.y + part.box.h;
+    });
+  }
+
+  private deviceAt(px: number, py: number): BoardDevice | undefined {
+    const { x, y } = this.toMm(px, py);
+    return this.board.devices.find((d) => {
+      const r = d.geometry;
+      return r !== undefined && Math.abs(x - r.x) <= r.w / 2 && Math.abs(y - r.y) <= r.h / 2;
     });
   }
 
@@ -594,7 +645,17 @@ export class BoardScene {
       return { lines, cursor };
     }
     const contact = this.contactAt(px, py);
-    if (!contact) return null;
+    if (!contact) {
+      const device = this.deviceAt(px, py);
+      if (!device) return null;
+      const lines: HintLine[] = [{ key: "hint.partOnly", args: { label: localized(device.label) } }];
+      lines.push(
+        device.since === null
+          ? { key: "board.device.never" }
+          : { key: "board.device.since", args: { version: device.since } },
+      );
+      return { lines, cursor: "default" };
+    }
     if (contact.pin === null)
       return { lines: [{ key: "hint.power", args: { name: contact.power } }], cursor: "default" };
     this.hoverPin = contact.pin;
@@ -654,6 +715,15 @@ export class BoardScene {
     if (!this.field) return null;
     const c = cellCenter(this.field, cell);
     return { x: this.fit.dx + c.x * this.fit.scale, y: this.fit.dy + c.y * this.fit.scale };
+  }
+
+  // Devices without a model: whether a device is drawn, and its center in drawing area pixels.
+  devices(): { id: string; drawn: boolean; point: { x: number; y: number } | null }[] {
+    return this.board.devices.map((d) => {
+      const r = d.geometry;
+      const point = r ? { x: this.fit.dx + r.x * this.fit.scale, y: this.fit.dy + r.y * this.fit.scale } : null;
+      return { id: d.id, drawn: r !== undefined, point };
+    });
   }
 
   // Header pads; point is the pad center in drawing area pixels.
