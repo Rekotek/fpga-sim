@@ -46,7 +46,7 @@ Not included: Gowin primitives (`rPLL` and others), several clocks, display, sou
 | Interface language | Russian and English (decision 168); strings live in dictionaries, Latvian is added third |
 | Students' browser | Chrome on laptops. Safari and Firefox must work, except for opening a folder |
 | Development machine | Mac on Apple Silicon, Docker Desktop, the agent has SSH access to the VPS |
-| Lesson code | Will appear in `~/fpga/lessonNN_*`; it can be copied into the repository |
+| Lesson code | In `~/fpga/lessonNN/code/<practice>/`; it can be copied into the repository |
 | Speed threshold | Lesson 4 on the author's Mac: the goal is at least 1×; below 0.3× the work stops |
 
 ## 1. System composition
@@ -1831,7 +1831,7 @@ Version 1 is complete: the stages of section 12 of the spec are done. Further wo
 - Keep keys, addresses with keys and the contents of `/etc/fpgasim` in the repository.
 - Touch anything on the VPS except `/opt/fpgasim`, `/etc/fpgasim`,
   `/var/lib/fpgasim`, your own Compose project and your own images.
-- Ask the author for lesson texts. The lesson code is in `~/fpga/lessonNN_*`,
+- Ask the author for lesson texts. The lesson code is in `~/fpga/lessonNN/code/<practice>/`,
   and the expected behavior is described in the comment at the start of `top.v`.
 
 ## The "verify" items
