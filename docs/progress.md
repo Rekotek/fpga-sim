@@ -146,6 +146,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-11-30.** `flatten.py` downloads `picorv32.v` by the URL and SHA-256 that the lesson 20 README pins
   (decision 193): all 124 folders of `~/fpga/sim` build on the production server. Lesson 20 still lacks `prog.hex`
   (made by `make` with `riscv64-elf-gcc`).
+- **2026-11-30.** The lesson 20 CPU program comes ready-made from the course (decision 194): the course target
+  `make simfiles` makes `prog.hex` and `prog_sim.hex`, and `flatten.py` copies them without a change (two tests
+  pin it). Not done: the files appear after the course session adds the target and the author installs
+  `riscv64-elf-gcc`; compiling C on the server is a separate task.
 
 ## Deployments
 
@@ -232,9 +236,9 @@ The 9K board:
 - The lessons moved to `~/fpga/lessonNN/code/<practice>/`; `tools/lessons/import.sh` still looks for
   `~/fpga/lessonNN_*` and finds nothing. Self-contained copies of the practices are made by
   `tools/lessons/flatten.py` into `~/fpga/sim/` (decision 190).
-- Lesson 20 has no `prog.hex`/`prog_sim.hex` in `~/fpga/sim/lesson20_*`: `make` compiles the student's `main.c`
-  with `riscv64-elf-gcc`; the CPU starts with empty memory. The author decides: the course makes the files once,
-  or the server compiles C at build time (a format and protocol change).
+- Lesson 20 has no `prog.hex`/`prog_sim.hex` in `~/fpga/sim/lesson20_*` until the course adds `make simfiles`
+  (decision 194); the CPU starts with empty memory. Compiling `.c`/`.S` on the server is a separate task that
+  changes the format and the protocol.
 - The source does not name the purpose of pins 31, 32, 63, 79–85; the pins of flash memory, PSRAM
   and JTAG are not in the board file.
 

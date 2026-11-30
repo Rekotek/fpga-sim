@@ -260,6 +260,7 @@ starts with a pointer to a later decision.
 - 191. A project whose folder was moved: a "lost" banner with another folder or removal
 - 192. `.v` files are Verilog-2005, `.sv` files SystemVerilog
 - 193. `flatten.py` downloads files the course pins by URL and SHA-256 (`picorv32.v`)
+- 194. The lesson 20 CPU program comes ready-made from the course (`prog.hex`, `prog_sim.hex`)
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3544,3 +3545,24 @@ download picorv32 by the link".
 - Tests: `tools/lessons/test_flatten.py` with a fake fetch (a match, a different hash, a network failure, no
   pin means no fetch).
 
+### 194. The lesson 20 CPU program comes ready-made from the course (`prog.hex`, `prog_sim.hex`)
+
+2026-11-30. The author's choice between ready-made files from the course and compiling C on the server: "ready-made
+files from the course".
+
+- In lesson 20 the design loads the CPU program with `$readmemh`: the site build reads `prog.hex` (the `PROG`
+  default in `top.v`, board delays), the testbench reads `prog_sim.hex` (the `tb_top.v` override, short delays).
+  The practice `make` makes both from `main.c` (`cpu`: `prog.S`) with `riscv64-elf-gcc`, `objcopy` and
+  `makehex.py`; `make clean` deletes them.
+- The course makes both files with a `make simfiles` target in the six lesson 20 practices, and `flatten.py`
+  copies them as it copies any data file: a file the Makefile makes is looked up only in the practice folder
+  (decision 190), so a practice never borrows another practice's program. No change in `flatten.py`.
+- Consequence: the student cannot change the program on the site; `main.c` does not go into the simulator
+  folder. Compiling `.c`/`.S` on the server at build time is a separate task: it changes the project format and
+  the protocol (spec and `spec/` first, with the author's consent). Running the course `make` on the server is
+  rejected: the server would run arbitrary commands.
+- The cross-compiler is not on the author's Mac: `brew install riscv64-elf-gcc` before the course target runs.
+- Not measured: the speed of the PicoRV32 design in the browser. Below real time, the board delays of `prog.hex`
+  look slow on the site; the speed multiplier compensates.
+- Tests: two cases in `tools/lessons/test_flatten.py` (the files are copied from the practice folder and not
+  borrowed by another practice; without them the report names them as made by `make`).
