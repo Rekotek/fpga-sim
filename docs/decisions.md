@@ -262,7 +262,7 @@ starts with a pointer to a later decision.
 - 193. `flatten.py` downloads files the course pins by URL and SHA-256 (`picorv32.v`)
 - 194. The lesson 20 CPU program comes ready-made from the course (`prog.hex`, `prog_sim.hex`)
 - 195. Board devices on the drawing; parts placed after the Sipeed photo
-- 196. The projects-screen menu is named "Lessons and examples"; the examples stand before the lessons
+- 196. The projects-screen menu is named "Examples and lessons"; the examples stand before the lessons
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3604,7 +3604,7 @@ the Sipeed photo ("move the parts after the Sipeed photo").
 - Tests: `e2e/tests/board-devices.spec.ts` (the drawn devices of both boards, the hint text, the list of all devices), two
   invalid samples in `spec/tests/board.json`.
 
-### 196. The projects-screen menu is named "Lessons and examples"; the examples stand before the lessons
+### 196. The projects-screen menu is named "Examples and lessons"; the examples stand before the lessons
 
 2026-12-01. The author: the name "From example" does not fit, the menu holds the groups "Lessons" and
 "Examples", and more lessons are coming.
@@ -3619,3 +3619,5 @@ the Sipeed photo ("move the parts after the Sipeed photo").
   the order of decision 103 ("the lessons stand as a separate group before the examples"). The reason: the lessons
   list grows, and the short examples list stayed at the bottom of a long menu. The stage 11 test checks the new
   order.
+- 2026-12-01, the author: "Примеры и уроки, конечно же". The button is "Примеры и уроки" / "Examples and lessons":
+  the label names the groups in the order of the menu. The first label "Уроки и примеры" lived one deployment.

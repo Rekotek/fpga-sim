@@ -155,6 +155,7 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   end: HDMI). Not checked against a real board. Deployed on 2026-11-30 (`20261130-1731-69a5950`).
 - **2026-12-01.** The "From example" button is now "Lessons and examples", the examples stand before the lessons (decision 196); the label, the order, the spec text
   and the help changed. Deployed on 2026-12-01 (static files `20261130-2303-5c8774b`).
+- **2026-12-01.** The button is renamed "Examples and lessons", in the order of the menu groups (decision 196). Not deployed.
 
 ## Deployments
 
