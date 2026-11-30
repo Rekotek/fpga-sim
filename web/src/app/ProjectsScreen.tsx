@@ -156,7 +156,7 @@ function NewProjectMenu() {
   );
 }
 
-// "From example": the list of the author's lessons and the repository examples; a choice creates a project at once.
+// "Lessons and examples": the repository examples, then the author's lessons; a choice creates a project at once.
 function ExampleMenu() {
   return (
     <DropdownMenu>
@@ -167,7 +167,7 @@ function ExampleMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-96 min-w-56 overflow-y-auto">
-        {([true, false] as const).map((lesson, index) => (
+        {([false, true] as const).map((lesson, index) => (
           <DropdownMenuGroup key={String(lesson)} data-testid="example-group">
             {index > 0 && <DropdownMenuSeparator />}
             <DropdownMenuLabel className="text-xs text-muted-foreground">

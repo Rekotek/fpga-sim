@@ -153,6 +153,8 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `devices`; HDMI, the I2S amplifier and the flash are drawn on the 20K, HDMI and the flash on the 9K; the list under the drawing
   still names all devices. The buttons, LEDs, chip, UART and WS2812 moved after the Sipeed wiki photo (USB end: buttons; the far
   end: HDMI). Not checked against a real board. Deployed on 2026-11-30 (`20261130-1731-69a5950`).
+- **2026-12-01.** The "From example" button is now "Lessons and examples", the examples stand before the lessons (decision 196); the label, the order, the spec text
+  and the help changed. Not deployed.
 
 ## Deployments
 

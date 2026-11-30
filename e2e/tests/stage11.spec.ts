@@ -74,7 +74,7 @@ test("краткая справка открывается с экрана пр�
   expect(await sim(page, (api) => api.help().open)).toBe(false);
 });
 
-test("список примеров: уроки 2–10 стоят отдельной группой перед примерами репозитория", async ({ page }) => {
+test("список примеров: сначала примеры репозитория, затем уроки 2–10 отдельной группой", async ({ page }) => {
   await openWithKey(page);
   const examples = await sim(page, (api) => api.examples());
   const lessons = examples.filter((e) => e.lesson).map((e) => e.name);
@@ -87,12 +87,18 @@ test("список примеров: уроки 2–10 стоят отдельн
       `урок ${n}`,
     ).toBe(true);
   expect(examples.filter((e) => !e.lesson).map((e) => e.name)).toContain("blink3");
-  expect(examples.findIndex((e) => !e.lesson)).toBe(32);
-  // The "From example" menu shows the same two groups and all list items.
+  const firstLesson = examples.findIndex((e) => e.lesson);
+  expect(firstLesson).toBe(examples.length - 32);
+  expect(examples.slice(firstLesson).every((e) => e.lesson)).toBe(true);
+  // The "Lessons and examples" menu shows the same two groups, the examples first, and all list items.
   await page.getByTestId("example-menu").click();
   await expect(page.getByTestId("example-group")).toHaveCount(2);
   await expect(page.getByTestId("example-item")).toHaveCount(examples.length);
   await expect(page.getByTestId("example-group").first().getByTestId("example-item").first()).toHaveText(
+    examples[0]?.name ?? "",
+  );
+  expect(examples[0]?.lesson).toBe(false);
+  await expect(page.getByTestId("example-group").last().getByTestId("example-item").first()).toHaveText(
     "lesson02_gates",
   );
   await page.keyboard.press("Escape");

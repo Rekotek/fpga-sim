@@ -1284,7 +1284,7 @@ Core frames do not pass through React state. The host puts the last frame into a
 
 ### 9.3. Screens
 
-**Screen 1. Projects.** A project list (name, board, modification time, kind), the buttons "New project" (a menu with a list of boards; choosing a board creates an empty project, and a non-default board is written to `fpgasim.json`), "From example" (a menu with the groups "Lessons" and "Examples"; choosing an item creates a project), "Open folder", "Upload archive". Top right: the account menu and the server state, the theme switch, help. With no session and no key, a login-and-password form is shown instead of the list. The login form, the account menu and the synchronization marks are in sections 5.1, 5.3 and 5.4 of `docs/tz-accounts.md`.
+**Screen 1. Projects.** A project list (name, board, modification time, kind), the buttons "New project" (a menu with a list of boards; choosing a board creates an empty project, and a non-default board is written to `fpgasim.json`), "Lessons and examples" (a menu with the groups "Examples" and "Lessons", in this order; choosing an item creates a project), "Open folder", "Upload archive". Top right: the account menu and the server state, the theme switch, help. With no session and no key, a login-and-password form is shown instead of the list. The login form, the account menu and the synchronization marks are in sections 5.1, 5.3 and 5.4 of `docs/tz-accounts.md`.
 
 **Screen 2. Workspace.**
 
@@ -1398,7 +1398,7 @@ In the development build and with the parameter `?debug=1`, the object `window._
 | `changedFiles()` | Paths of changed files (decision 98) |
 | `project()` | Name and kind of the open project: `browser` or `folder`; for a view-only copy, the `view` field with the owner's login |
 | `board()` | The identifier of the open project's board |
-| `examples()` | The "From example" list in order: name and the author's lesson flag |
+| `examples()` | The "Lessons and examples" list in order: name and the author's lesson flag |
 | `help()` | A brief help summary: whether it is open, the number of sections and the number of screenshots |
 | `folder()` | A project in a folder: access, the rebuild switch, the number of scans and scans with changes |
 | `transfer()` | The report of the last file transfer: what was not taken and why, a refusal as a whole |

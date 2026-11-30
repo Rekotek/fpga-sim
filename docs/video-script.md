@@ -35,12 +35,12 @@ rehearsal.
 | # | Time | On screen | Narrator |
 |---|---|---|---|
 | 1 | 0:00–0:12 | Projects screen | FPGA SIM runs Verilog designs for the Tang Nano FPGA boards in the browser. No board, no vendor tools, nothing to install. |
-| 2 | 0:12–0:32 | "From example" → `blink3`. "Run". LED0–LED2 blink at different rates | A project is plain Verilog and the Gowin pin file. The design is built on the server with Verilator into WebAssembly, and the simulation runs here, in the browser, at 27 megahertz. |
+| 2 | 0:12–0:32 | "Lessons and examples" → `blink3`. "Run". LED0–LED2 blink at different rates | A project is plain Verilog and the Gowin pin file. The design is built on the server with Verilator into WebAssembly, and the simulation runs here, in the browser, at 27 megahertz. |
 | 3 | 0:32–0:47 | "+ Part" → LED on the breadboard, pin 15. It blinks together with LED0 | Add parts on the breadboard: LEDs, buttons with contact bounce, switches, a UART, an LED strip. |
 | 4 | 0:47–1:05 | "Waveforms" tab: "+ Signal", "Record", "Stop", "Fit all", cursor | Record any signal as a waveform, set a trigger, measure with cursors, export to VCD. |
 | 5 | 1:05–1:17 | "Testbench" tab: "Run", the line `PASS: 8 checks` | Testbenches run on the server in Icarus Verilog. |
 | 6 | 1:17–1:32 | In `top.v` line 13: `CLK_HZ / 2` → `CLK_HZ`. "Run": the project rebuilds, LED0 blinks twice as slowly | Change the code and run again. The board shows the result in seconds. |
-| 7 | 1:32–1:42 | "From example" → `uart_hello`, "Run", the terminal shows `Hello, FPGA SIM!` | The UART terminal talks to the design, like the USB serial port on the real board. |
+| 7 | 1:32–1:42 | "Lessons and examples" → `uart_hello`, "Run", the terminal shows `Hello, FPGA SIM!` | The UART terminal talks to the design, like the USB serial port on the real board. |
 | 8 | 1:42–1:50 | Limits icon on the right of the status bar, the list of limits | It computes logic, not timing, and says so. Thirty-two lessons of an FPGA course are its acceptance tests. |
 
 Shot 5 comes before the code edit: the testbench `blink3/tb_top.v` checks the `CLK_HZ / 2` divider
