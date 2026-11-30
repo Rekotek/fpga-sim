@@ -59,7 +59,7 @@ export interface DebugApi {
   pins(): { pin: number; state: string; level: number | null; point: { x: number; y: number } }[];
   // Drawing parts: built-in (origin "board") and on the breadboard ("breadboard").
   parts(): { id: string; type: string; pins: Record<string, number>; origin: string; enabled: boolean }[];
-  // Devices without a model: drawn on the board (with a center in drawing area pixels) or listed under it.
+  // Devices without a model: whether a device is drawn on the board, and its center in drawing area pixels.
   devices(): { id: string; drawn: boolean; point: { x: number; y: number } | null }[];
   // The binding in effect: the source ("pins", "cst", "ambiguous"), the .cst file, the dialog table rows
   // and warnings (PIN_FORBIDDEN, CLOCK_EXTRA …). Before the first build rows is empty.

@@ -717,7 +717,7 @@ export class BoardScene {
     return { x: this.fit.dx + c.x * this.fit.scale, y: this.fit.dy + c.y * this.fit.scale };
   }
 
-  // Devices without a model: drawn ones have a center in drawing area pixels, the others are listed.
+  // Devices without a model: whether a device is drawn, and its center in drawing area pixels.
   devices(): { id: string; drawn: boolean; point: { x: number; y: number } | null }[] {
     return this.board.devices.map((d) => {
       const r = d.geometry;

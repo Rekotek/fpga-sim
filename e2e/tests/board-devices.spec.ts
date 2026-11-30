@@ -1,5 +1,5 @@
 // Devices without a model on the board drawing (decision 195): drawn at their place from the board file,
-// a hover names the device and its version; devices without a place stay in the list under the drawing.
+// a hover names the device and its version; the list under the drawing names every device.
 import { expect, test, type Page } from "@playwright/test";
 import { build, createFromExample, openWithKey, sim } from "./stand";
 
@@ -25,13 +25,13 @@ async function hover(page: Page, point: { x: number; y: number }): Promise<strin
   return (await hint.textContent()) ?? "";
 }
 
-test("20K: HDMI, звук и флеш на рисунке, остальное списком под ним", async ({ page }) => {
+test("20K: HDMI, звук и флеш на рисунке; список под ним называет все устройства", async ({ page }) => {
   await openWithKey(page);
   await createFromExample(page, "blink3");
   const devices = await sim(page, (api) => api.devices());
   expect(devices.filter((d) => d.drawn).map((d) => d.id)).toEqual(["hdmi", "i2s", "flash"]);
   expect(devices.filter((d) => !d.drawn).map((d) => d.id)).toEqual(["ms5351", "tf", "sdram"]);
-  await expect(page.getByTestId("devices-summary")).toContainText("(3)");
+  await expect(page.getByTestId("devices-summary")).toContainText("(6)");
 
   const hdmi = devices.find((d) => d.id === "hdmi")?.point;
   if (!hdmi) throw new Error("нет точки HDMI");
@@ -44,11 +44,11 @@ test("20K: HDMI, звук и флеш на рисунке, остальное с
   await shoot(page, "board-20k");
 });
 
-test("9K: HDMI и флеш на рисунке, список под ним — карта и PSRAM", async ({ page }) => {
+test("9K: HDMI и флеш на рисунке; список под ним называет все устройства", async ({ page }) => {
   await openWithKey(page);
   await createFromExample(page, "buttons_9k");
   const devices = await sim(page, (api) => api.devices());
   expect(devices.filter((d) => d.drawn).map((d) => d.id)).toEqual(["hdmi", "flash"]);
-  await expect(page.getByTestId("devices-summary")).toContainText("(2)");
+  await expect(page.getByTestId("devices-summary")).toContainText("(4)");
   await shoot(page, "board-9k");
 });

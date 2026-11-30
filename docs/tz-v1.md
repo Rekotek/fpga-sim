@@ -1339,7 +1339,7 @@ A session that ended while a project is open shows a strip above the workspace (
 
 ### 9.4. Board and widgets
 
-- The board is drawn from the `geometry` of the board file: outline, USB connector, chip, headers, built-in parts at their coordinates, and the `devices` devices with `geometry` as gray plates at their place; the caption is drawn when it fits the plate, and hovering shows the caption and the version label. Devices without `geometry` are a list under the drawing with a version label; with none, the list is not shown (decisions 53, 195).
+- The board is drawn from the `geometry` of the board file: outline, USB connector, chip, headers, built-in parts at their coordinates, and the `devices` devices with `geometry` as gray plates at their place; the caption is drawn when it fits the plate, and hovering shows the caption and the version label. The list under the drawing names every device with its version label, drawn or not (decisions 53, 195).
 - A part widget is a TypeScript class in `web/src/parts/<type>.ts`:
 
 ```ts

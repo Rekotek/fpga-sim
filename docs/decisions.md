@@ -3576,11 +3576,12 @@ the Sipeed photo ("move the parts after the Sipeed photo").
 
 - Format: a device in `devices[]` may have `geometry`, a rectangle `x`, `y` (center), `w`, `h` in millimeters
   (`$defs/rect` in `spec/board.schema.json`, spec section 3.1). The field is optional: a board file without it
-  stays valid, and a device without it stays in the list under the drawing.
+  stays valid, and a device without it is not drawn.
 - Drawing: a device with `geometry` is a gray plate at its place; its caption is drawn only when it fits the plate
   at the current scale (decision 53 met the same limit with LED labels). Hovering shows the caption and the version
-  label ("coming in version N", "no model planned"). The list under the drawing holds only the devices without
-  `geometry` and is hidden when there are none. `window.__fpgasim.devices()` gives each device, whether it is drawn
+  label ("coming in version N", "no model planned"). The list under the drawing names every device, drawn or not:
+  the captions of the small plates (I2S, flash) do not fit, and the author chose the list over a short caption field
+  ("all devices in the list"). `window.__fpgasim.devices()` gives each device, whether it is drawn
   and its center.
 - The mismatch found on the way: the Sipeed wiki photos of the top side (USB at the top) put the buttons next to
   the USB connector and HDMI at the opposite end; the board files had the buttons and LEDs at that end, where HDMI
@@ -3599,5 +3600,5 @@ the Sipeed photo ("move the parts after the Sipeed photo").
   stay at the LEDs. A row keeps the old rule.
 - The coordinates come from the photos of the Sipeed wiki pages, measured on screen, not from the dimensional
   drawing (not opened). They are not checked against a real board: the item stays with the author.
-- Tests: `e2e/tests/board-devices.spec.ts` (the drawn devices of both boards, the hint text, the list count), two
+- Tests: `e2e/tests/board-devices.spec.ts` (the drawn devices of both boards, the hint text, the list of all devices), two
   invalid samples in `spec/tests/board.json`.

@@ -150,8 +150,8 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   pin it). Not done: the files appear after the course session adds the target and the author installs
   `riscv64-elf-gcc`; compiling C on the server is a separate task.
 - **2026-11-30.** Board devices on the drawing (decision 195): the board file format got an optional rectangle for
-  `devices`; HDMI, the I2S amplifier and the flash are drawn on the 20K, HDMI and the flash on the 9K, the others stay
-  in the list. The buttons, LEDs, chip, UART and WS2812 moved after the Sipeed wiki photo (USB end: buttons; the far
+  `devices`; HDMI, the I2S amplifier and the flash are drawn on the 20K, HDMI and the flash on the 9K; the list under the drawing
+  still names all devices. The buttons, LEDs, chip, UART and WS2812 moved after the Sipeed wiki photo (USB end: buttons; the far
   end: HDMI). Not checked against a real board.
 
 ## Deployments
