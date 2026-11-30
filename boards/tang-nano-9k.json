@@ -92,21 +92,21 @@
     }
   ],
   "parts": [
-    { "id": "led0", "type": "led", "label": "LED0", "pins": { "in": 10 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 6.5,  "y": 62.0 } },
-    { "id": "led1", "type": "led", "label": "LED1", "pins": { "in": 11 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 9.1,  "y": 62.0 } },
-    { "id": "led2", "type": "led", "label": "LED2", "pins": { "in": 13 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 11.7, "y": 62.0 } },
-    { "id": "led3", "type": "led", "label": "LED3", "pins": { "in": 14 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 14.3, "y": 62.0 } },
-    { "id": "led4", "type": "led", "label": "LED4", "pins": { "in": 15 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 16.9, "y": 62.0 } },
-    { "id": "led5", "type": "led", "label": "LED5", "pins": { "in": 16 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 19.5, "y": 62.0 } },
-    { "id": "s1", "type": "button", "label": "S1", "pins": { "out": 3 }, "settings": { "activeLevel": 0, "idle": "drive", "key": "1" }, "geometry": { "x": 20.0, "y": 66.0 } },
-    { "id": "s2", "type": "button", "label": "S2", "pins": { "out": 4 }, "settings": { "activeLevel": 0, "idle": "drive", "key": "2" }, "geometry": { "x": 6.0,  "y": 66.0 } },
-    { "id": "uart", "type": "uart", "label": "UART (BL702)", "pins": { "fromFpga": 17, "toFpga": 18 }, "settings": { "baud": 115200 }, "geometry": { "x": 13.0, "y": 8.0 } }
+    { "id": "led0", "type": "led", "label": "LED0", "pins": { "in": 10 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 8.5, "y": 19.4 } },
+    { "id": "led1", "type": "led", "label": "LED1", "pins": { "in": 11 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 10.2, "y": 19.4 } },
+    { "id": "led2", "type": "led", "label": "LED2", "pins": { "in": 13 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 11.9, "y": 19.4 } },
+    { "id": "led3", "type": "led", "label": "LED3", "pins": { "in": 14 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 13.6, "y": 19.4 } },
+    { "id": "led4", "type": "led", "label": "LED4", "pins": { "in": 15 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 15.3, "y": 19.4 } },
+    { "id": "led5", "type": "led", "label": "LED5", "pins": { "in": 16 }, "settings": { "activeLevel": 0, "color": "orange" }, "geometry": { "x": 17.0, "y": 19.4 } },
+    { "id": "s1", "type": "button", "label": "S1", "pins": { "out": 3 }, "settings": { "activeLevel": 0, "idle": "drive", "key": "1" }, "geometry": { "x": 21.3, "y": 3.5 } },
+    { "id": "s2", "type": "button", "label": "S2", "pins": { "out": 4 }, "settings": { "activeLevel": 0, "idle": "drive", "key": "2" }, "geometry": { "x": 4.9, "y": 3.5 } },
+    { "id": "uart", "type": "uart", "label": "UART (BL702)", "pins": { "fromFpga": 17, "toFpga": 18 }, "settings": { "baud": 115200 }, "geometry": { "x": 11.0, "y": 12.2 } }
   ],
   "devices": [
-    { "id": "hdmi", "label": { "ru": "HDMI", "en": "HDMI" }, "pins": [68, 69, 70, 71, 72, 73, 74, 75], "since": 2 },
+    { "id": "hdmi", "label": { "ru": "HDMI", "en": "HDMI" }, "pins": [68, 69, 70, 71, 72, 73, 74, 75], "since": 2, "geometry": { "x": 13.0, "y": 66.2, "w": 15.0, "h": 10.4 } },
     { "id": "tf", "label": { "ru": "TF-карта", "en": "TF card" }, "pins": [36, 37, 39, 38], "since": 3 },
     { "id": "psram", "label": { "ru": "PSRAM 64 Мбит (внутри корпуса)", "en": "PSRAM 64 Mbit (inside the package)" }, "pins": [], "since": 3 },
-    { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [], "since": null }
+    { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [], "since": null, "geometry": { "x": 20.9, "y": 41.8, "w": 5.5, "h": 7.5 } }
   ],
   "shared": [
     { "pins": [68, 69, 70, 71, 72, 73, 74, 75], "users": [{ "ru": "HDMI", "en": "HDMI" }, { "ru": "гребёнка", "en": "pin header" }] },
@@ -117,7 +117,7 @@
     "width": 26.0,
     "height": 70.0,
     "usb": { "x": 13.0, "y": 0.0, "side": "top" },
-    "chip": { "x": 13.0, "y": 34.0, "size": 10.0 },
+    "chip": { "x": 13.0, "y": 27.8, "size": 10.0 },
     "headerPitch": 2.54,
     "headerLeftX": 1.6,
     "headerRightX": 24.4,

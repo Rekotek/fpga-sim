@@ -415,6 +415,31 @@ export class BoardScene {
       label(part.config.label, px, py, "center", "#f2f3f5", 0.8);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
+    // Parts of one type in a column (the LEDs of the 20K, decision 195): labels go to the right of the parts. If a
+    // label is taller than the pitch, the common start is written once above the column, the endings stay at the parts.
+    const columns = new Map<string, ScenePart[]>();
+    for (const row of rows.values()) {
+      const only = row.length === 1 ? row[0] : undefined;
+      if (!only) continue;
+      const column = `${only.config.type}:${String(only.x)}`;
+      columns.set(column, [...(columns.get(column) ?? []), only]);
+    }
+    for (const column of columns.values()) {
+      if (column.length < 2) continue;
+      for (const part of column) rows.delete(`${part.config.type}:${String(part.y)}`);
+      column.sort((a, b) => a.y - b.y);
+      const top = column[0];
+      const pitch = Math.min(...column.slice(1).map((part, i) => part.y - (column[i]?.y ?? 0))) * fit.scale;
+      const prefix = size * 0.8 + 2 > pitch ? commonPrefix(column.map((part) => part.config.label)) : 0;
+      for (const part of column) {
+        const right = part.x + part.box.x + part.box.w + 0.4;
+        label(part.config.label.slice(prefix), right, part.y, "left", "#c9ccd1", 0.8);
+      }
+      if (prefix > 0 && top) {
+        const above = top.y + top.box.y - 0.9;
+        label(top.config.label.slice(0, prefix), top.x, above, "center", "#c9ccd1", 0.8);
+      }
+    }
     // Parts of one type in a row (LEDs): if labels do not fit the pitch, the common start
     // of the label is written once to the left of the row, and the differing endings stay under the parts.
     for (const row of rows.values()) {
