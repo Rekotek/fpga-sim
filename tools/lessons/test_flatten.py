@@ -1,0 +1,206 @@
+"""Tests of tools/lessons/flatten.py on a small fake course tree.
+
+uvx --with pytest pytest -q tools/lessons
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flatten  # noqa: E402
+
+MAKEFILE = """\
+# Lesson Makefile: the comment names files that are not sources: uart_tx.v other.v
+CORE    = core.v   # shared core
+SRC     = top.v $(CORE) pll.v
+SIM_SRC = top.v $(CORE) pll_sim.v \\
+          extra.v
+HEX     = font.hex
+
+top.json: $(SRC) gen.hex
+\tyosys -q -p "read_verilog $(SRC); synth_gowin -top top"
+
+top_pnr.json: top.json top.cst
+\tnextpnr-himbaechel --vopt cst=top.cst
+
+gen.hex: ref.py
+\tpython3 ref.py
+
+sim: tb_top.v $(SIM_SRC)
+\tiverilog -g2005 -o tb.vvp tb_top.v $(SIM_SRC)
+
+clean:
+\trm -f top.json step*.hex
+"""
+
+COMMON_README = """\
+# Lesson 05: shared files
+
+```sh
+cd lesson05_alpha
+cp ../lesson05_common/{core.v,pll_sim.v} ../twoboard_common/extra.v .
+cd ..
+for d in lesson05_beta lesson05_gamma; do
+  cp lesson05_common/{core.v,pll_sim.v,extra.v} $d/
+done
+cp lesson05_common/top.cst lesson05_beta/
+cp <папка с ip.v>/ip.v lesson05_gamma/
+```
+"""
+
+
+def put(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def course(tmp_path: Path) -> Path:
+    root = tmp_path / "fpga"
+    code = root / "lesson05" / "code"
+    # Shared folder: its README copies out of it.
+    put(code / "common" / "README.md", COMMON_README)
+    put(code / "common" / "core.v", "module core; endmodule\n")
+    put(code / "common" / "pll_sim.v", "module pll; // sim\nendmodule\n")
+    put(code / "common" / "extra.v", "module extra; endmodule\n")
+    put(code / "common" / "top.cst", "IO_LOC clk 4;\n")
+    put(root / "extras" / "twoboard" / "common" / "extra.v", "module extra; endmodule\n")
+    # Practice alpha: own top.v, top.cst, pll.v (not taken: SIM_SRC has pll_sim.v) and a data file.
+    for name in ("alpha", "beta", "gamma"):
+        put(code / name / "Makefile", MAKEFILE)
+        put(code / name / "top.v", f'module top; // {name}\ninitial $readmemh("text.hex", m);\nendmodule\n')
+        put(code / name / "tb_top.v", "module tb_top; top t(); endmodule\n")
+    put(code / "gamma" / "Makefile", MAKEFILE.replace("extra.v\n", "extra.v ip.v\n"))
+    put(code / "alpha" / "top.cst", "IO_LOC clk 4;\n")
+    put(code / "alpha" / "pll.v", "module pll; rPLL p(); endmodule\n")
+    put(code / "alpha" / "font.hex", "00\n")
+    put(code / "alpha" / "text.hex", "01\n")
+    put(code / "alpha" / "notes.py", "print()\n")
+    put(code / "alpha" / "fpgasim.json", '{"format": 1}\n')
+    # Two different text.hex in other folders of the lesson: ambiguous for beta and gamma.
+    put(code / "beta" / "font.hex", "00\n")
+    put(code / "other" / "text.hex", "02\n")
+    put(code / "other2" / "text.hex", "03\n")
+    put(code / "other" / "top.v", "module top; endmodule\n")
+    # Folders without a design.
+    put(code / "var" / "variant.py", "print()\n")
+    put(code / "py" / "Makefile", "run:\n\tpython3 x.py\n")
+    return root
+
+
+def tree_digest(root: Path) -> str:
+    h = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        h.update(str(path.relative_to(root)).encode())
+        if path.is_file():
+            h.update(path.read_bytes())
+    return h.hexdigest()
+
+
+def by_name(practices: list[flatten.Practice]) -> dict[str, flatten.Practice]:
+    return {p.name: p for p in practices}
+
+
+def test_разбор_makefile_переменные_комментарии_продолжения() -> None:
+    make = flatten.parse_makefile(MAKEFILE)
+    design, benches = flatten.design_list(make)
+    assert design == ["top.v", "core.v", "pll_sim.v", "extra.v"]
+    assert benches == ["tb_top.v"]
+    assert make.makes("gen.hex") and make.makes("step1.hex") and not make.makes("font.hex")
+
+
+def test_список_из_iverilog_без_переменных() -> None:
+    make = flatten.parse_makefile("sim:\n\tiverilog -g2005 -o tb.vvp tb_top.v top.v\n\tvvp -n tb.vvp\n")
+    assert flatten.design_list(make) == (["top.v"], ["tb_top.v"])
+
+
+def test_cp_шаги_cd_цикл_явная_папка_и_заглушка(course: Path) -> None:
+    readme = course / "lesson05" / "code" / "common" / "README.md"
+    steps = flatten.readme_copies(course, readme)
+    code = course / "lesson05" / "code"
+    alpha = [(c.name, c.source) for c in steps[code / "alpha"]]
+    assert ("extra.v", course / "extras" / "twoboard" / "common") in alpha
+    assert ("core.v", code / "common") in alpha
+    beta = [c.name for c in steps[code / "beta"]]
+    assert beta == ["core.v", "pll_sim.v", "extra.v", "top.cst"]
+    gamma = [(c.name, c.source) for c in steps[code / "gamma"]]
+    assert ("ip.v", None) in gamma
+
+
+def test_папки_практик_общие_и_без_схемы_пропускаются(course: Path, tmp_path: Path) -> None:
+    practices = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path))
+    assert set(practices) == {"lesson05_alpha", "lesson05_beta", "lesson05_gamma", "lesson05_other"}
+
+
+def test_копирует_только_нужные_файлы(course: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    flatten.flatten(course, out, repo=tmp_path)
+    alpha = sorted(p.name for p in (out / "lesson05_alpha").iterdir())
+    assert alpha == [
+        "core.v",
+        "extra.v",
+        "font.hex",
+        "fpgasim.json",
+        "pll_sim.v",
+        "tb_top.v",
+        "text.hex",
+        "top.cst",
+        "top.v",
+    ]
+    assert (out / "lesson05_alpha" / "pll_sim.v").read_text() == "module pll; // sim\nendmodule\n"
+    assert not (out / "lesson05_alpha" / "pll_sim.v").is_symlink()
+
+
+def test_нехватка_неоднозначность_и_файлы_make(course: Path, tmp_path: Path) -> None:
+    practices = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path))
+    beta, gamma = practices["lesson05_beta"], practices["lesson05_gamma"]
+    assert set(beta.ambiguous) == {"text.hex"}
+    assert beta.files["top.cst"] == course / "lesson05" / "code" / "common" / "top.cst"
+    # gamma has no top.cst by a cp step: the shared folder of the lesson is the next tier.
+    assert gamma.files["top.cst"] == course / "lesson05" / "code" / "common" / "top.cst"
+    # font.hex: beta has its own copy; gamma takes it from the lesson (alpha and beta agree).
+    assert gamma.files["font.hex"].read_text() == "00\n"
+    assert beta.missing == [] and beta.generated == []
+
+
+def test_пример_fpgasim_json_из_репозитория(course: Path, tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    put(repo / "examples" / "lessons" / "lesson05_beta" / "fpgasim.json", '{"format": 1, "board": "x"}\n')
+    out = tmp_path / "out"
+    flatten.flatten(course, out, repo=repo)
+    assert (out / "lesson05_beta" / "fpgasim.json").read_text() == '{"format": 1, "board": "x"}\n'
+    assert not (out / "lesson05_gamma" / "fpgasim.json").exists()
+
+
+def test_повторный_запуск_удаляет_старое_только_в_своей_папке(course: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    put(out / "lesson05_alpha" / "stale.v", "old\n")
+    put(out / "keep" / "mine.txt", "mine\n")
+    put(out / "note.txt", "note\n")
+    before = tree_digest(course)
+    flatten.flatten(course, out, repo=tmp_path)
+    flatten.flatten(course, out, repo=tmp_path)
+    assert not (out / "lesson05_alpha" / "stale.v").exists()
+    assert (out / "keep" / "mine.txt").read_text() == "mine\n"
+    assert (out / "note.txt").read_text() == "note\n"
+    assert tree_digest(course) == before
+
+
+def test_отказ_писать_в_папку_курса(course: Path) -> None:
+    with pytest.raises(SystemExit):
+        flatten.flatten(course, course, repo=course)
+    with pytest.raises(SystemExit):
+        flatten.flatten(course, course / "lesson05" / "out", repo=course)
+
+
+def test_сводка_по_русски(course: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    text = flatten.report(flatten.flatten(course, out, repo=tmp_path), course, out)
+    assert text.startswith("папок сделано: 4")
+    assert "неоднозначно text.hex" in text
+    assert "ip.v (README: взять вне курса)" in text
