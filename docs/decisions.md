@@ -257,6 +257,7 @@ starts with a pointer to a later decision.
 
 - 189. A folder comparison that hangs counts as a different folder
 - 190. Self-contained simulator folders for the course practices (`tools/lessons/flatten.py`)
+- 191. A project whose folder was moved: a "lost" banner with another folder or removal
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3482,4 +3483,22 @@ project list and showed no error.
   in the course) and 5 folders where Verilator rejects `inside` and `cross` as SystemVerilog keywords (progress.md,
   "Open"). Files that `make` generates (`*.hex` from Python) are not made: those projects build with empty memory.
 - Tests: `tools/lessons/test_flatten.py`, run by `make test-tools` inside `make check`.
+
+### 191. A project whose folder was moved: a "lost" banner with another folder or removal
+
+2026-11-30. The author's task: the project must not hang, it must say so and offer to choose a new folder or
+delete the project.
+
+- Opening a project in a folder asks `queryPermission`. For a stored handle of a folder moved or deleted on disk,
+  Chrome never answers (decision 189), and the workspace stayed empty. Now the question waits at most 2 s
+  (`FOLDER_ANSWER_MS`, `web/src/project/folder.ts`); no answer is `FolderUnreachable`, and the folder state is
+  `lost` with the text "the folder was probably moved or deleted on disk". `requestPermission` has no limit: it
+  waits for the user's answer in a browser dialog.
+- The banner of a `lost` folder offers "Choose folder" and "Remove from the list" instead of "Reopen folder"
+  (which would ask the same dead handle again). "Choose folder" keeps the project and its id, stores the new
+  handle, renames the project after the new folder and runs the first scan: files from disk replace the copy in
+  the browser, as on a first opening. "Remove from the list" asks for confirmation, as in the project list, and
+  does not touch the disk.
+- Tests: `web/src/project/folder.test.ts` (a hung `queryPermission`), two cases in `e2e/tests/stage10.spec.ts`
+  (both failed before the change: the banner never appeared).
 

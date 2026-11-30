@@ -1,6 +1,6 @@
 // Folder comparison of a project in a folder (decision 189).
 import { expect, test } from "vitest";
-import { findSameFolder } from "./folder";
+import { FolderUnreachable, findSameFolder, folderAccess } from "./folder";
 
 type Handle = FileSystemDirectoryHandle;
 
@@ -33,4 +33,44 @@ test("зависшая папка не мешает найти известну�
 test("ошибка сравнения считается другой папкой", async () => {
   const broken = handle("gone", () => Promise.reject(new DOMException("gone", "NotFoundError")));
   expect(await findSameFolder([broken], picked, 50)).toBeUndefined();
+});
+
+// A handle whose queryPermission answers with the given promise; requestPermission grants.
+const permission = (answer: () => Promise<string>): Handle =>
+  ({
+    name: "lesson",
+    kind: "directory",
+    queryPermission: answer,
+    requestPermission: () => Promise.resolve("granted"),
+  }) as unknown as Handle;
+
+test("доступ к папке: быстрый ответ браузера возвращается как есть", async () => {
+  expect(
+    await folderAccess(
+      permission(() => Promise.resolve("granted")),
+      false,
+      50,
+    ),
+  ).toBe("granted");
+  expect(
+    await folderAccess(
+      permission(() => Promise.resolve("prompt")),
+      false,
+      50,
+    ),
+  ).toBe("prompt");
+  expect(
+    await folderAccess(
+      permission(() => Promise.resolve("prompt")),
+      true,
+      50,
+    ),
+  ).toBe("granted");
+});
+
+test("доступ к перенесённой папке: браузер молчит — папка недоступна, а не вечное ожидание", async () => {
+  const stale = permission(() => new Promise<string>(() => undefined));
+  const started = Date.now();
+  await expect(folderAccess(stale, true, 50)).rejects.toBeInstanceOf(FolderUnreachable);
+  expect(Date.now() - started).toBeLessThan(1000);
 });
