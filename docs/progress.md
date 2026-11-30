@@ -133,14 +133,14 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-11-30.** "Open folder" no longer hangs on a stored project whose folder was moved on disk: folder
   comparisons run in parallel with a 2 s limit (decision 189, test `web/src/project/folder.test.ts`). Checked in
   the author's Chrome on the production URL with the same limit patched into the page. Not done: opening such a
-  stale project still hangs (section "Open: deferred → Interface"). Production needs `make deploy-web`.
+  stale project still hangs (section "Open: deferred → Interface"). Deployed on 2026-11-30 (`20261130-1022-712e3d2`).
 
 ## Deployments
 
-Now (2026-11-29): build server `20261129-2126-6505b39` and static files `20261129-2135-6505b39` (the assistant
-question check by TypeSafe Jev, decision 188); after them `make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN`
-and `FPGASIM_USER_PASSWORD` set. The previous static files are `20261128-2312-5bca567` (breadboard parts move with
-the mouse, decision 187).
+Now (2026-11-30): build server `20261129-2126-6505b39` (the assistant question check by TypeSafe Jev, decision
+188) and static files `20261130-1022-712e3d2` ("Open folder" does not hang on a stale stored folder, decision 189);
+after them `make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set. The previous
+static files are `20261129-2135-6505b39` (decision 188).
 
 The previous server deployment kept on the VPS is `20261129-2056-4789b61`: it does not start with `guard = "jev"`
 (`httpx` is missing from its image). Until the next server deployment replaces it, `deploy/rollback.sh` fails
