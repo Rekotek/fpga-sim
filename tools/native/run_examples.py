@@ -300,7 +300,7 @@ def main() -> int:
         p.parent
         for base in (ROOT / "examples", ROOT / "core" / "tests" / "designs")
         for p in base.glob("*/expect.json")
-        if (p.parent / "top.v").exists()
+        if (p.parent / "top.v").exists() or (p.parent / "top.sv").exists()
     )
     if args.names:
         examples = [e for e in examples if e.name in args.names]
