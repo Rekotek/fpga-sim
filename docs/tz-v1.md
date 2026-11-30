@@ -428,7 +428,7 @@ The file `boards/tang-nano-9k.json` (version 2, decisions 161–163). The format
 | Devices without a model | HDMI (68–75, version 2), TF card (36–39, version 3), PSRAM (version 3), flash memory with the bitstream |
 | Built-in WS2812 | None. The `ws2812` part is placed on the breadboard and bound to a free pin |
 
-Pins whose purpose the source does not name (31, 32, 63, 79–85) have the status `header` and a note saying so. The pins of the flash memory, PSRAM and JTAG are not named by the source: they are not in the file and cannot be bound (`CST_NO_PIN`). The geometry is schematic, as for the 20K: the board size is 70 × 26 mm, the positions of the buttons, LEDs and chip are nominal.
+Pins whose purpose the source does not name (31, 32, 63, 79–85) have the status `header` and a note saying so. The pins of the flash memory, PSRAM and JTAG are not named by the source: they are not in the file and cannot be bound (`CST_NO_PIN`). The geometry is schematic, as for the 20K: the board size is 70 × 26 mm; the positions of the buttons, LEDs, chip and devices follow the Sipeed wiki photo of the top side (decision 195).
 
 ## 4. Core ↔ interface protocol
 

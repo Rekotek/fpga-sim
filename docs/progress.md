@@ -209,6 +209,8 @@ Checks that an agent cannot do. None of them blocks work.
   in turn; cause a conflict by editing one file without a network.
 - Compare the drawing with the real board: LED color, sizes, positions of parts (assumption 10 of
   spec section 15.1, decision 53). It is fixed in `boards/tang-nano-20k.json`.
+- Since decision 195 the parts and devices stand after the Sipeed wiki photos. Check on the real boards: the
+  LED order (20K: LED0 at the top of the column; 9K: LED0 at the left of the row) and the place of the TF slot on the 9K.
 - The 9K board: open the example `buttons_9k` on the production URL; on a real board check the
   clock, buttons, LEDs and the positions of parts on the drawing (the data came from the course site
   and the Sipeed schematic, not checked on a board). It is fixed in `boards/tang-nano-9k.json`.

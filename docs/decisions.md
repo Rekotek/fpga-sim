@@ -3588,9 +3588,11 @@ the Sipeed photo ("move the parts after the Sipeed photo").
   coordinates moved, the drawing code did not (except the labels below):
   - 20K: S1, S2 at the USB corners; LED0–LED5 a column at the left edge (pitch 1.55 mm); the chip at 13.5 mm from
     the top; UART at the BL616; WS2812 near the bottom right; HDMI, the I2S amplifier and the flash on the drawing.
-    MS5351 and the TF slot are on the underside and SDRAM is inside the package: they stay in the list.
-  - 9K: the buttons beside USB; the LED row under the BL702; the chip at 27.8 mm; HDMI and the flash on the
-    drawing; the TF slot (underside) and PSRAM (inside the package) in the list. The UART plate sits at x = 11 mm,
+    MS5351 ("EX_PLL") and the microSD slot are on the underside photo and SDRAM is inside the package: they stay
+    in the list. S1 left, S2 right and LED5 at the bottom of the column are read from the pin diagram photo.
+  - 9K: the buttons beside USB (S2 left, S1 right, as on the Pinmap photo); the LED row under the BL702; the chip
+    at 27.8 mm; HDMI and the flash on the drawing; the TF slot (not on the top-side photo) and PSRAM (inside the
+    package) in the list. The order of the LEDs in the row is not labeled on the photos: LED0 stays at the left. The UART plate sits at x = 11 mm,
     not over the BL702 (x = 7.8 mm): the plate has a width in pixels and covered the left header on a small screen.
 - LED labels in a column: parts of one type at one `x` with different `y` get their labels to the right; when
   a label is taller than the pitch, the common start ("LED") is written once above the column and the digits

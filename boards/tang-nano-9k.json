@@ -106,7 +106,7 @@
     { "id": "hdmi", "label": { "ru": "HDMI", "en": "HDMI" }, "pins": [68, 69, 70, 71, 72, 73, 74, 75], "since": 2, "geometry": { "x": 13.0, "y": 66.2, "w": 15.0, "h": 10.4 } },
     { "id": "tf", "label": { "ru": "TF-карта", "en": "TF card" }, "pins": [36, 37, 39, 38], "since": 3 },
     { "id": "psram", "label": { "ru": "PSRAM 64 Мбит (внутри корпуса)", "en": "PSRAM 64 Mbit (inside the package)" }, "pins": [], "since": 3 },
-    { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [], "since": null, "geometry": { "x": 20.9, "y": 41.8, "w": 5.5, "h": 7.5 } }
+    { "id": "flash", "label": { "ru": "Флеш-память с прошивкой", "en": "Flash memory with the bitstream" }, "pins": [], "since": null, "geometry": { "x": 20.8, "y": 41.8, "w": 4.6, "h": 7.5 } }
   ],
   "shared": [
     { "pins": [68, 69, 70, 71, 72, 73, 74, 75], "users": [{ "ru": "HDMI", "en": "HDMI" }, { "ru": "гребёнка", "en": "pin header" }] },
