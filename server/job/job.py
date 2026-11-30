@@ -14,7 +14,9 @@ Verilator messages: the text goes to the service as is.
 Request:
     { "top": "top", "visibility": "all", "files": ["top.v"], "includeDirs": ["."],
       "parameters": {"N": 8}, "defines": {"FAST": true}, "dataFiles": ["rom.hex"],
-      "maxWasmBytes": 16777216, "jobs": 2 }
+      "vStandard": "1364-2005", "maxWasmBytes": 16777216, "jobs": 2 }
+The field vStandard is the standard of .v files (+<standard>ext+v, also for .V); without it Verilator
+reads them as SystemVerilog, as before the field existed.
 
 Result (field status): ok, verilator_failed, toolchain_failed, oom, too_large.
 
@@ -131,6 +133,9 @@ def verilator_cmd(req: dict, objdir: Path) -> list[str]:
         "-Wall", "-Wno-fatal", "--error-limit", "30",
         "-O3", "--compiler", "clang",
     ]  # fmt: skip
+    if standard := req.get("vStandard"):
+        # The service takes the extension in any case (top.V is a design file too).
+        cmd += [f"+{standard}ext+v", f"+{standard}ext+V"]
     if req.get("visibility", "ports") == "all":
         cmd.append("--public-flat-rw")
     for name, value in req.get("parameters", {}).items():

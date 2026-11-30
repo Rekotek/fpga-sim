@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -18,7 +19,7 @@ from fpgasim_server.cst import parse_cst
 from fpgasim_server.diagnostics import load_gowin_primitives, parse_verilator
 from fpgasim_server.jobs import FairSlots
 from fpgasim_server.keys import KeyStore, read_keys
-from fpgasim_server.resolve import bind, find_modules, order_ports, resolve, strip_code
+from fpgasim_server.resolve import _canonical, bind, find_modules, order_ports, resolve, strip_code
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).resolve().parent / "data"
@@ -125,6 +126,24 @@ def test_build_id_depends_on_design() -> None:
     ]
     ids = {r.build_id for r in changed}
     assert None not in ids and base.build_id not in ids and len(ids) == len(changed)
+
+
+def test_build_id_depends_on_v_standard() -> None:
+    """The standard of .v files goes to the job and into the key: a build made with another reading mode
+    is not served from the cache."""
+    import job
+
+    res = run_resolve({"top.v": TOP})
+    assert res.job is not None and res.job["vStandard"] == "1364-2005"
+    cmd = job.verilator_cmd(res.job, Path("obj"))
+    assert "+1364-2005ext+v" in cmd and "+1364-2005ext+V" in cmd
+    # Without the field the job reads .v as before: an older service with a newer image builds the same way.
+    assert not any(a.startswith("+") for a in job.verilator_cmd({**res.job, "vStandard": None}, Path("obj")))
+    sources = [["top.v", hashlib.sha256(TOP.encode()).hexdigest()]]
+    key = {"toolchain": "t", "runtime": "0.1.0", **res.job, "sources": sources}
+    old_key = {k: v for k, v in key.items() if k != "vStandard"}
+    assert res.build_id == hashlib.sha256(_canonical(key)).hexdigest()
+    assert res.build_id != hashlib.sha256(_canonical(old_key)).hexdigest()
 
 
 # --- Binding -------------------------------------------------------------------------
