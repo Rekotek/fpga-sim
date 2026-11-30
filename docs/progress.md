@@ -152,19 +152,17 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-11-30.** Board devices on the drawing (decision 195): the board file format got an optional rectangle for
   `devices`; HDMI, the I2S amplifier and the flash are drawn on the 20K, HDMI and the flash on the 9K; the list under the drawing
   still names all devices. The buttons, LEDs, chip, UART and WS2812 moved after the Sipeed wiki photo (USB end: buttons; the far
-  end: HDMI). Not checked against a real board.
+  end: HDMI). Not checked against a real board. Deployed on 2026-11-30 (`20261130-1731-69a5950`).
 
 ## Deployments
 
-Now (2026-11-30): build server `20261130-1429-88adf89` (`.v` files are Verilog-2005, decision 192) and static
-files `20261130-1430-88adf89` (a project whose folder was moved shows a lost banner, decision 191); after them
-`make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set, and `lesson16_ai`,
-`lesson16_text`, `lesson27_skew` built on the production server. The previous ones are build server
-`20261129-2126-6505b39` and static files `20261130-1022-712e3d2`.
-
-The previous server deployment kept on the VPS is `20261129-2056-4789b61`: it does not start with `guard = "jev"`
-(`httpx` is missing from its image). Until the next server deployment replaces it, `deploy/rollback.sh` fails
-unless the `guard` line is removed first (`docs/deploy-server.md`, section "Deployment", the rollback).
+Now (2026-11-30, evening): build server `20261130-1731-69a5950` and static files `20261130-1720-69a5950`
+(board devices on the drawing, parts after the Sipeed photo, decision 195; both read the board files); after them
+`make e2e-prod` gave 36 passed and 2 skipped without the account variables, and the two `accounts.spec.ts` tests
+passed in a separate run with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set: 38 of 38. The previous ones are
+build server `20261130-1429-88adf89` (`.v` files are Verilog-2005, decision 192) and static files
+`20261130-1430-88adf89` (the lost-folder banner, decision 191). The previous server deployment, the rollback
+target, is now `20261130-1429-88adf89`, which starts with `guard = "jev"`.
 
 The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true` and
 `guard = "jev"`; the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is
