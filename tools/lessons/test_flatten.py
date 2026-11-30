@@ -292,3 +292,51 @@ def test_без_закрепления_в_readme_сеть_не_трогаетс�
 
     gamma = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path, fetch=no_network))["lesson05_gamma"]
     assert "ip.v (README: взять вне курса)" in gamma.missing
+
+
+CPU_MAKEFILE = """\
+SRC = top.v
+prog.elf: main.c
+\triscv64-elf-gcc -o $@ main.c
+prog_sim.elf: main.c
+\triscv64-elf-gcc -DDELAY=100 -o $@ main.c
+%.hex: %.elf
+\tpython3 makehex.py $*.bin 2048 > $@
+sim: tb_top.v $(SRC) prog_sim.hex
+\tiverilog -g2005 -s tb_top -o tb.vvp tb_top.v $(SRC)
+"""
+
+
+def cpu_course(tmp_path: Path, with_hex: bool) -> Path:
+    """Lesson 20 shape: top.v names prog.hex, tb_top.v overrides it with prog_sim.hex, make builds both."""
+    root = tmp_path / "fpga"
+    code = root / "lesson20" / "code"
+    for name in ("blink", "hello"):
+        put(code / name / "Makefile", CPU_MAKEFILE)
+        put(code / name / "top.v", 'module top #(parameter PROG = "prog.hex"); endmodule\n')
+        put(code / name / "tb_top.v", 'module tb_top; top #(.PROG("prog_sim.hex")) dut(); endmodule\n')
+        put(code / name / "main.c", "int main(void) { return 0; }\n")
+    if with_hex:
+        put(code / "blink" / "prog.hex", "00000013\n")
+        put(code / "blink" / "prog_sim.hex", "00000093\n")
+    return root
+
+
+def test_программа_процессора_копируется_из_папки_практики(tmp_path: Path) -> None:
+    course = cpu_course(tmp_path, with_hex=True)
+    out = tmp_path / "out"
+    practices = by_name(flatten.flatten(course, out, repo=tmp_path))
+    blink, hello = practices["lesson20_blink"], practices["lesson20_hello"]
+    assert (out / "lesson20_blink" / "prog.hex").read_text() == "00000013\n"
+    assert (out / "lesson20_blink" / "prog_sim.hex").read_text() == "00000093\n"
+    assert blink.generated == [] and blink.missing == []
+    # Another practice of the lesson does not borrow blink's program: make builds its own from its main.c.
+    assert sorted(hello.generated) == ["prog.hex", "prog_sim.hex"]
+    assert not (out / "lesson20_hello" / "prog.hex").exists()
+    assert not (out / "lesson20_blink" / "main.c").exists()
+
+
+def test_без_программы_процессора_сводка_называет_файлы_make(tmp_path: Path) -> None:
+    course = cpu_course(tmp_path, with_hex=False)
+    blink = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path))["lesson20_blink"]
+    assert sorted(blink.generated) == ["prog.hex", "prog_sim.hex"]
