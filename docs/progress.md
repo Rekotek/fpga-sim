@@ -134,6 +134,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   comparisons run in parallel with a 2 s limit (decision 189, test `web/src/project/folder.test.ts`). Checked in
   the author's Chrome on the production URL with the same limit patched into the page. Not done: opening such a
   stale project still hangs (section "Open: deferred → Interface"). Deployed on 2026-11-30 (`20261130-1022-712e3d2`).
+- **2026-11-30.** `tools/lessons/flatten.py` makes self-contained simulator folders `~/fpga/sim/lessonNN_<practice>`
+  from the course (decision 190): 124 folders, 113 build on the dev server. Its tests run in `make check`
+  (`make test-tools`). Not done: lesson 20 lacks `picorv32.v`; `.hex` files made by `make` are not generated.
 
 ## Deployments
 
@@ -244,6 +247,9 @@ Interface:
 
 Server and core:
 
+- Verilator rejects `inside` and `cross` as names in `.v` files (SystemVerilog keywords): lesson 16 (`line_scan.v`)
+  and `lesson27_skew` (`cross.v`) do not build (decision 190). Whether `.v` should be read as Verilog-2005 is to be
+  decided.
 - `fpgasim-admin db restore` is not checked on the VPS; the server tests check it on a local
   database.
 - `$finish` in a design without a clock is not noticed (decision 29).

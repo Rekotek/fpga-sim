@@ -23,7 +23,7 @@ export IMAGE VPS VPS_DIR VPS_WORK VERILATOR_VERSION EMSCRIPTEN_VERSION UBUNTU_VE
 
 .PHONY: image image-api dev test-examples deploy-server image-name bench bench-mac bench-chrome bench-vps bench-merge bench-serve
 .PHONY: deploy-web e2e-prod backup-accounts
-.PHONY: check check-spec check-bench lint lint-cpp lint-py lint-web lint-scripts test-core test-server test-web e2e
+.PHONY: check check-spec check-bench lint lint-cpp lint-py lint-web lint-scripts test-core test-server test-tools test-web e2e
 
 # Versions of the style-check tools. They are not installed on the Mac: uvx takes them from its cache.
 RUFF         := uvx ruff@0.14.5
@@ -65,7 +65,7 @@ bench-serve:
 	node tools/bench/serve.mjs
 
 # Full check before finishing a task: style, schemas, tests of core, server, interface and examples, end-to-end tests, benchmark completeness.
-check: lint check-spec test-core test-server test-examples test-web e2e check-bench
+check: lint check-spec test-core test-server test-tools test-examples test-web e2e check-bench
 
 check-bench:
 	node tools/bench/merge.mjs --verify
@@ -117,6 +117,11 @@ test-server: image image-api
 		-e PYTHONPATH="$(CURDIR)/server" -e PYTHONDONTWRITEBYTECODE=1 \
 		-e FPGASIM_IMAGE=$(IMAGE_FULL) -e FPGASIM_TEST_DIR="$(CURDIR)/.fpgasim/tests" \
 		$(API_IMAGE) pytest -q -p no:cacheprovider
+
+# Tests of the Python scripts in tools/ (tools/lessons): in the service container, with its Python and pytest.
+test-tools: image-api
+	docker run --rm -v "$(CURDIR)":"$(CURDIR)" -w "$(CURDIR)" -e PYTHONDONTWRITEBYTECODE=1 \
+		$(API_IMAGE) pytest -q -p no:cacheprovider tools/lessons
 
 # Examples without a browser: a build through the local server and running expect.json in Node.
 test-examples: image image-api

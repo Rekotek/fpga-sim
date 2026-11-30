@@ -256,6 +256,7 @@ starts with a pointer to a later decision.
 **2026-11-30. Author's tasks**
 
 - 189. A folder comparison that hangs counts as a different folder
+- 190. Self-contained simulator folders for the course practices (`tools/lessons/flatten.py`)
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3459,3 +3460,26 @@ project list and showed no error.
 - Checked in the author's Chrome with the same timeout patched into the page: the project was created
   and opened.
 - Not changed: opening the stale project itself still waits on `queryPermission` (progress.md, "Open").
+
+### 190. Self-contained simulator folders for the course practices
+
+2026-11-30. The author's task: "make it for all folders".
+
+- The course moved to `~/fpga/lessonNN/code/<practice>/`. Many practice folders hold only `top.v`, `tb_top.v`
+  and the `Makefile`; the other modules are copied by `cp` steps in the lesson README from `code/common/` and other
+  lessons. A project in a folder takes only the files inside the folder, so such a folder does not build.
+- `tools/lessons/flatten.py [course] [output]` (default `~/fpga` → `~/fpga/sim`) makes one folder per practice,
+  `lessonNN_<practice>`, with the files the Makefile names. It takes `SIM_SRC` before `SRC`: the simulator has no
+  Gowin primitives, and `SIM_SRC` uses the stubs (`pll_sim.v`, `dvi_stub.v`). It copies only that list, not the
+  whole folder: `pll.v` and `pll_sim.v` define the same module. A file is looked up in the practice folder, then by
+  the README `cp` steps (old names `lessonNN_X` → `lessonNN/code/X`), then wider; differing copies on one level
+  are reported as ambiguous and not copied. The rules are in the script docstring.
+- Without its own `fpgasim.json` (or one in `examples/lessons/`) a folder gets `{"format": 1, "design": {"top":
+  "top"}}` when a design file declares `module top`: the testbench models in `SIM_SRC` (`ssd1306_model`,
+  `gowin_sim.v` and others) otherwise make the top ambiguous (spec section 2.5).
+- The script writes only into `<output>/<name>/`; it never writes into the course.
+- Result on 2026-11-30: 124 folders; the dev server built 113. Not built: lesson 20 (6 folders, `picorv32.v` is not
+  in the course) and 5 folders where Verilator rejects `inside` and `cross` as SystemVerilog keywords (progress.md,
+  "Open"). Files that `make` generates (`*.hex` from Python) are not made: those projects build with empty memory.
+- Tests: `tools/lessons/test_flatten.py`, run by `make test-tools` inside `make check`.
+
