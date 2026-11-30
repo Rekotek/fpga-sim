@@ -143,6 +143,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-11-30.** The server reads `.v` files as Verilog-2005 and `.sv` files as SystemVerilog, in the build and in
   the testbench (decision 192): `inside`, `cross`, `before`, `after` are names. `~/fpga/sim` builds 118 of 124 (was
   113). SystemVerilog in a `.v` file (`logic`, `$fatal`) now needs a `.sv` file. Deployed on 2026-11-30.
+- **2026-11-30.** `flatten.py` downloads `picorv32.v` by the URL and SHA-256 that the lesson 20 README pins
+  (decision 193): all 124 folders of `~/fpga/sim` build on the production server. Lesson 20 still lacks `prog.hex`
+  (made by `make` with `riscv64-elf-gcc`).
 
 ## Deployments
 

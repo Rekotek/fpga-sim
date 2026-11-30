@@ -259,6 +259,7 @@ starts with a pointer to a later decision.
 - 190. Self-contained simulator folders for the course practices (`tools/lessons/flatten.py`)
 - 191. A project whose folder was moved: a "lost" banner with another folder or removal
 - 192. `.v` files are Verilog-2005, `.sv` files SystemVerilog
+- 193. `flatten.py` downloads files the course pins by URL and SHA-256 (`picorv32.v`)
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3526,4 +3527,20 @@ delete the project.
 - Checked through the dev server before and after: `~/fpga/sim` builds 113 → 118 of 124 (the five folders
   above; lesson 20 still lacks `picorv32.v`), examples 43 of 43 both times; testbenches 125 → 135 ok with the
   same output for the 125, the 11 compile now. `tools/native` and `tools/bench` pass the same flags to Verilator.
+
+### 193. `flatten.py` downloads files the course pins by URL and SHA-256 (`picorv32.v`)
+
+2026-11-30. The author's choice between keeping `picorv32.v` in the course and downloading it: "let flatten
+download picorv32 by the link".
+
+- The course does not keep `picorv32.v` (95 KB, ISC license): `lesson20/code/common/README.md` gives a
+  `curl -O` line with a pinned commit and a `shasum -a 256 picorv32.v  # <hash>` line. `flatten.py` reads such
+  pairs from the course README files, so the pin stays in one place, the course.
+- A pinned file that is missing in a practice is fetched once per run and copied only when its SHA-256 matches;
+  a failed fetch or a different hash leaves it missing with the reason in the report. No cache: the next run
+  fetches again.
+- Result: the 6 folders of lesson 20 build on the production server. Their `prog.hex` (the CPU program) is made
+  by `make` with `riscv64-elf-gcc`, which the script does not run: the CPU starts with empty memory.
+- Tests: `tools/lessons/test_flatten.py` with a fake fetch (a match, a different hash, a network failure, no
+  pin means no fetch).
 

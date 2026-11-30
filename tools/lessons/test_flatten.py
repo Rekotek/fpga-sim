@@ -237,3 +237,58 @@ def test_сводка_по_русски(course: Path, tmp_path: Path) -> None:
     assert text.startswith("папок сделано: 4")
     assert "неоднозначно text.hex" in text
     assert "ip.v (README: взять вне курса)" in text
+
+
+IP = b"module ip; endmodule\n"
+IP_PIN = f"""
+```sh
+curl -O https://example.org/cores/abc123/ip.v
+shasum -a 256 ip.v                # {hashlib.sha256(IP).hexdigest()}
+```
+"""
+
+
+def test_файл_вне_курса_скачивается_по_закреплённой_ссылке(course: Path, tmp_path: Path) -> None:
+    readme = course / "lesson05" / "code" / "common" / "README.md"
+    put(readme, readme.read_text(encoding="utf-8") + IP_PIN)
+    asked: list[str] = []
+
+    def fetch(url: str) -> bytes:
+        asked.append(url)
+        return IP
+
+    out = tmp_path / "out"
+    gamma = by_name(flatten.flatten(course, out, repo=tmp_path, fetch=fetch))["lesson05_gamma"]
+    assert "ip.v" not in " ".join(gamma.missing)
+    assert (out / "lesson05_gamma" / "ip.v").read_bytes() == IP
+    assert asked == ["https://example.org/cores/abc123/ip.v"]
+
+
+def test_скачанный_файл_с_другой_суммой_не_кладётся(course: Path, tmp_path: Path) -> None:
+    readme = course / "lesson05" / "code" / "common" / "README.md"
+    put(readme, readme.read_text(encoding="utf-8") + IP_PIN)
+    out = tmp_path / "out"
+    gamma = by_name(flatten.flatten(course, out, repo=tmp_path, fetch=lambda _: b"module evil; endmodule\n"))[
+        "lesson05_gamma"
+    ]
+    assert not (out / "lesson05_gamma" / "ip.v").exists()
+    assert any(m.startswith("ip.v (SHA-256 не совпал") for m in gamma.missing)
+
+
+def test_сбой_сети_оставляет_файл_в_недостающих(course: Path, tmp_path: Path) -> None:
+    readme = course / "lesson05" / "code" / "common" / "README.md"
+    put(readme, readme.read_text(encoding="utf-8") + IP_PIN)
+
+    def offline(url: str) -> bytes:
+        raise OSError("нет сети")
+
+    gamma = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path, fetch=offline))["lesson05_gamma"]
+    assert any(m.startswith("ip.v (не скачан: нет сети") for m in gamma.missing)
+
+
+def test_без_закрепления_в_readme_сеть_не_трогается(course: Path, tmp_path: Path) -> None:
+    def no_network(url: str) -> bytes:
+        raise AssertionError(f"неожиданное скачивание {url}")
+
+    gamma = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path, fetch=no_network))["lesson05_gamma"]
+    assert "ip.v (README: взять вне курса)" in gamma.missing
