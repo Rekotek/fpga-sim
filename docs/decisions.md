@@ -262,6 +262,7 @@ starts with a pointer to a later decision.
 - 193. `flatten.py` downloads files the course pins by URL and SHA-256 (`picorv32.v`)
 - 194. The lesson 20 CPU program comes ready-made from the course (`prog.hex`, `prog_sim.hex`)
 - 195. Board devices on the drawing; parts placed after the Sipeed photo
+- 196. The projects-screen menu of lessons and examples is named "Lessons and examples"
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3602,3 +3603,14 @@ the Sipeed photo ("move the parts after the Sipeed photo").
   drawing (not opened). They are not checked against a real board: the item stays with the author.
 - Tests: `e2e/tests/board-devices.spec.ts` (the drawn devices of both boards, the hint text, the list of all devices), two
   invalid samples in `spec/tests/board.json`.
+
+### 196. The projects-screen menu of lessons and examples is named "Lessons and examples"
+
+2026-12-01. The author: the name "From example" does not fit, the menu holds the groups "Lessons" and
+"Examples", and more lessons are coming.
+
+- The button is "Уроки и примеры" / "Lessons and examples": it names both groups of the menu. "From template"
+  and "Ready projects" were weighed: they hide the lessons, which are the main content for a student.
+- Only the label changed: the key `projects.fromExample`, `data-testid="example-menu"` and
+  `window.__fpgasim.examples()` stay, so the tests do not change. Spec section of screen 1 and the help text
+  use the new name.

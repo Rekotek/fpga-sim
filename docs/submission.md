@@ -16,7 +16,7 @@ https://fpga-sim.scriptorium.cc/?lang=en#key=<KEY>
 
 No sign-in is necessary. The link is for judges only; please do not publish it.
 
-1. On the projects screen, click "From example" and open `blink3`.
+1. On the projects screen, click "Lessons and examples" and open `blink3`.
 2. Click "Run". The project builds on the server in a few seconds, then three LEDs on the board blink
    at 1, 2 and 4 Hz.
 3. Click "+ Part" and add an LED on the breadboard on pin 15. It blinks together with LED0.

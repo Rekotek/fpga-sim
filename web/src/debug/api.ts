@@ -144,7 +144,7 @@ export interface DebugApi {
   theme(): { choice: string; dark: boolean };
   // Quick help: whether it is open and the number of its sections.
   help(): { open: boolean; sections: number; shots: number };
-  // The "From example" list in order: the author's lessons (lesson: true), then the repository examples.
+  // The "Lessons and examples" list in order: the author's lessons (lesson: true), then the repository examples.
   examples(): { name: string; lesson: boolean }[];
   // Saved files of the open project in path order and the paths of changed files (decision 98).
   files(): { path: string; content: string }[];

@@ -156,7 +156,7 @@ function NewProjectMenu() {
   );
 }
 
-// "From example": the list of the author's lessons and the repository examples; a choice creates a project at once.
+// "Lessons and examples": the list of the author's lessons and the repository examples; a choice creates a project at once.
 function ExampleMenu() {
   return (
     <DropdownMenu>
