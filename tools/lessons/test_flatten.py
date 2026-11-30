@@ -6,9 +6,11 @@ uvx --with pytest pytest -q tools/lessons
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 from pathlib import Path
 
+import jsonschema
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -174,6 +176,29 @@ def test_пример_fpgasim_json_из_репозитория(course: Path, tmp
     out = tmp_path / "out"
     flatten.flatten(course, out, repo=repo)
     assert (out / "lesson05_beta" / "fpgasim.json").read_text() == '{"format": 1, "board": "x"}\n'
+    assert (out / "lesson05_gamma" / "fpgasim.json").read_text() == flatten.TOP_CONFIG
+
+
+def test_fpgasim_json_с_верхним_модулем_по_схеме(course: Path, tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    put(repo / "examples" / "lessons" / "lesson05_beta" / "fpgasim.json", '{"format": 1, "board": "x"}\n')
+    out = tmp_path / "out"
+    flatten.flatten(course, out, repo=repo)
+    written = json.loads((out / "lesson05_gamma" / "fpgasim.json").read_text())
+    assert written == {"format": 1, "design": {"top": "top"}}
+    schema = json.loads((flatten.REPO / "spec" / "fpgasim.schema.json").read_text())
+    jsonschema.Draft202012Validator(schema).validate(written)
+    # The own and the example fpgasim.json stay as they are.
+    assert (out / "lesson05_alpha" / "fpgasim.json").read_text() == '{"format": 1}\n'
+    assert (out / "lesson05_beta" / "fpgasim.json").read_text() == '{"format": 1, "board": "x"}\n'
+
+
+def test_без_module_top_fpgasim_json_не_пишется(course: Path, tmp_path: Path) -> None:
+    code = course / "lesson05" / "code"
+    put(code / "gamma" / "top.v", "module main; endmodule\n")
+    put(code / "gamma" / "tb_top.v", "module top; endmodule\n")
+    out = tmp_path / "out"
+    flatten.flatten(course, out, repo=tmp_path)
     assert not (out / "lesson05_gamma" / "fpgasim.json").exists()
 
 
@@ -189,6 +214,14 @@ def test_повторный_запуск_удаляет_старое_тольк�
     assert (out / "keep" / "mine.txt").read_text() == "mine\n"
     assert (out / "note.txt").read_text() == "note\n"
     assert tree_digest(course) == before
+
+
+def test_повторный_запуск_в_папку_sim_внутри_курса(course: Path, tmp_path: Path) -> None:
+    flatten.flatten(course, course / "sim", repo=tmp_path)
+    put(course / "sim" / "lesson05_alpha" / "stale.v", "old\n")
+    flatten.flatten(course, course / "sim", repo=tmp_path)
+    assert (course / "sim" / "lesson05_alpha" / "top.v").is_file()
+    assert not (course / "sim" / "lesson05_alpha" / "stale.v").exists()
 
 
 def test_отказ_писать_в_папку_курса(course: Path) -> None:
