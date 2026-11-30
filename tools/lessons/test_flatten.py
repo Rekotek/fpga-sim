@@ -134,6 +134,26 @@ def test_cp_шаги_cd_цикл_явная_папка_и_заглушка(cours
     assert ("ip.v", None) in gamma
 
 
+def test_цикл_с_переносом_строки_обратной_косой(tmp_path: Path) -> None:
+    """Список папок цикла перенесён на вторую строку через ``\\`` (README уроков 31-35)."""
+    code = tmp_path / "lesson31" / "code"
+    for name in ("common", "adc", "sum"):
+        (code / name).mkdir(parents=True)
+    readme = code / "common" / "README.md"
+    readme.write_text(
+        "```sh\n"
+        "for d in lesson31_adc \\\n"
+        "         lesson31_sum; do\n"
+        "  cp lesson31_common/{cpu.v,top.v} $d/\n"
+        "done\n"
+        "```\n",
+        encoding="utf-8",
+    )
+    steps = flatten.readme_copies(tmp_path, readme)
+    assert [c.name for c in steps[code / "adc"]] == ["cpu.v", "top.v"]
+    assert [c.name for c in steps[code / "sum"]] == ["cpu.v", "top.v"]
+
+
 def test_папки_практик_общие_и_без_схемы_пропускаются(course: Path, tmp_path: Path) -> None:
     practices = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path))
     assert set(practices) == {"lesson05_alpha", "lesson05_beta", "lesson05_gamma", "lesson05_other"}
