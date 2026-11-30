@@ -258,6 +258,7 @@ starts with a pointer to a later decision.
 - 189. A folder comparison that hangs counts as a different folder
 - 190. Self-contained simulator folders for the course practices (`tools/lessons/flatten.py`)
 - 191. A project whose folder was moved: a "lost" banner with another folder or removal
+- 192. `.v` files are Verilog-2005, `.sv` files SystemVerilog
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3501,4 +3502,28 @@ delete the project.
   does not touch the disk.
 - Tests: `web/src/project/folder.test.ts` (a hung `queryPermission`), two cases in `e2e/tests/stage10.spec.ts`
   (both failed before the change: the banner never appeared).
+
+### 192. `.v` files are Verilog-2005, `.sv` files SystemVerilog
+
+2026-11-30. The author's command: "teach the server to read .v as Verilog-2005".
+
+- Verilator and Icarus read every file as SystemVerilog, so names that are SystemVerilog keywords failed:
+  `wire inside` (lesson 16, `line_scan.v`), module `cross` (`lesson27_skew`), `before` and `after` in
+  testbenches. Five course folders did not build and eleven testbenches did not compile (decision 190).
+- Build: Verilator gets `+1364-2005ext+v +1364-2005ext+V` (spec section 7.4); `.V` because the server
+  lowercases the extension. `--default-language 1364-2005` is not used: it breaks `.sv` files.
+- Testbench: Icarus 12 has no language per file, and `-g2005-sv` also reserves `inside`. The command stays
+  `iverilog -g2012`; service files with `` `begin_keywords "1364-2005" `` and `` `end_keywords `` around the
+  groups of `.v` and `.sv` files set the keywords (spec section 8.3).
+- Cache: the job has the field `vStandard`; the key is built from the job, so builds cached with the old reading
+  are not served (spec section 8.4). `core/VERSION` is not changed: the core did not change. Without the field
+  the build job behaves as before, so a rollback of the server is safe.
+- Consequence: SystemVerilog in a `.v` file fails now: `logic`, `always_ff`, `'0`, and the tasks `$fatal`,
+  `$error`, `$warning`, `$info`, `$bits`, `$countones`, `$onehot` (Verilator rejects them in 1364-2005 mode,
+  even with `` `begin_keywords ``). The user renames the file to `.sv`. No course lesson and no example uses
+  them; the engine check design `core/tests/designs/fatalcheck` became `top.sv`, and
+  `tools/native/run_examples.py` takes `top.sv`. `$clog2`, `$urandom`, `$sformatf` work in `.v`.
+- Checked through the dev server before and after: `~/fpga/sim` builds 113 → 118 of 124 (the five folders
+  above; lesson 20 still lacks `picorv32.v`), examples 43 of 43 both times; testbenches 125 → 135 ok with the
+  same output for the 125, the 11 compile now. `tools/native` and `tools/bench` pass the same flags to Verilator.
 

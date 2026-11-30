@@ -140,6 +140,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-11-30.** A project whose folder was moved on disk no longer hangs on opening: the banner says the folder
   is lost and offers another folder or removing the project from the list (decision 191). Production needs
   `make deploy-web`.
+- **2026-11-30.** The server reads `.v` files as Verilog-2005 and `.sv` files as SystemVerilog, in the build and in
+  the testbench (decision 192): `inside`, `cross`, `before`, `after` are names. `~/fpga/sim` builds 118 of 124 (was
+  113). SystemVerilog in a `.v` file (`logic`, `$fatal`) now needs a `.sv` file. Production needs `make deploy-server`.
 
 ## Deployments
 
@@ -247,9 +250,6 @@ Interface:
 
 Server and core:
 
-- Verilator rejects `inside` and `cross` as names in `.v` files (SystemVerilog keywords): lesson 16 (`line_scan.v`)
-  and `lesson27_skew` (`cross.v`) do not build (decision 190). Whether `.v` should be read as Verilog-2005 is to be
-  decided.
 - `fpgasim-admin db restore` is not checked on the VPS; the server tests check it on a local
   database.
 - `$finish` in a design without a clock is not noticed (decision 29).
