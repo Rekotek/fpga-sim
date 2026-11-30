@@ -3462,7 +3462,7 @@ project list and showed no error.
   the same folder, which the user can delete; a hang gives nothing.
 - Checked in the author's Chrome with the same timeout patched into the page: the project was created
   and opened.
-- Not changed: opening the stale project itself still waits on `queryPermission` (progress.md, "Open").
+- Not changed: opening the stale project itself still waited on `queryPermission`; fixed by decision 191.
 
 ### 190. Self-contained simulator folders for the course practices
 
@@ -3482,8 +3482,8 @@ project list and showed no error.
   `gowin_sim.v` and others) otherwise make the top ambiguous (spec section 2.5).
 - The script writes only into `<output>/<name>/`; it never writes into the course.
 - Result on 2026-11-30: 124 folders; the dev server built 113. Not built: lesson 20 (6 folders, `picorv32.v` is not
-  in the course) and 5 folders where Verilator rejects `inside` and `cross` as SystemVerilog keywords (progress.md,
-  "Open"). Files that `make` generates (`*.hex` from Python) are not made: those projects build with empty memory.
+  in the course; downloaded since decision 193) and 5 folders where Verilator rejects `inside` and `cross` as
+  SystemVerilog keywords (`.v` is Verilog-2005 since decision 192). Files that `make` generates (`*.hex` from Python) are not made: those projects build with empty memory.
 - Tests: `tools/lessons/test_flatten.py`, run by `make test-tools` inside `make check`.
 
 ### 191. A project whose folder was moved: a "lost" banner with another folder or removal

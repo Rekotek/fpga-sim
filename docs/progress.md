@@ -230,8 +230,11 @@ The 9K board:
 
 - There are no lessons for 9K: `~/fpga` holds only lessons for 20K.
 - The lessons moved to `~/fpga/lessonNN/code/<practice>/`; `tools/lessons/import.sh` still looks for
-  `~/fpga/lessonNN_*` and finds nothing. Many practice folders are not self-contained: their modules are in
-  `code/common/` and other lessons.
+  `~/fpga/lessonNN_*` and finds nothing. Self-contained copies of the practices are made by
+  `tools/lessons/flatten.py` into `~/fpga/sim/` (decision 190).
+- Lesson 20 has no `prog.hex`/`prog_sim.hex` in `~/fpga/sim/lesson20_*`: `make` compiles the student's `main.c`
+  with `riscv64-elf-gcc`; the CPU starts with empty memory. The author decides: the course makes the files once,
+  or the server compiles C at build time (a format and protocol change).
 - The source does not name the purpose of pins 31, 32, 63, 79–85; the pins of flash memory, PSRAM
   and JTAG are not in the board file.
 

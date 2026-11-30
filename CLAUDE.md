@@ -46,7 +46,8 @@ Version 1 is complete: the stages of spec section 12 are done. Work now follows 
 - Touch anything on the VPS except `/opt/fpgasim`, `/etc/fpgasim`, `/var/lib/fpgasim`, the project's own
   Compose project and its own images.
 - Ask the author for lesson texts. The lesson code is in `~/fpga/lessonNN/code/<practice>/` (shared modules in
-  `code/common/` and other lessons); the expected behavior is described in the comment at the top of `top.v`.
+  `code/common/` and other lessons; self-contained copies for the simulator: `~/fpga/sim/`, made by
+  `tools/lessons/flatten.py`, decision 190); the expected behavior is described in the comment at the top of `top.v`.
 
 ## Items to verify
 
