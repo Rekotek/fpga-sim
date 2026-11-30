@@ -9,8 +9,9 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work: "Open folder" no longer hangs on a stored folder moved on disk (decision 189), deployed on
-2026-11-30. Before it: the assistant question check by TypeSafe Jev (decision 188).
+Latest work (2026-11-30, deployed): `.v` files are Verilog-2005 (decision 192); a project whose folder was moved
+shows a lost banner (decisions 189, 191); `tools/lessons/flatten.py` makes simulator folders from the course
+(decision 190).
 
 ## Next tasks
 
@@ -138,18 +139,18 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   from the course (decision 190): 124 folders, 113 build on the dev server. Its tests run in `make check`
   (`make test-tools`). Not done: lesson 20 lacks `picorv32.v`; `.hex` files made by `make` are not generated.
 - **2026-11-30.** A project whose folder was moved on disk no longer hangs on opening: the banner says the folder
-  is lost and offers another folder or removing the project from the list (decision 191). Production needs
-  `make deploy-web`.
+  is lost and offers another folder or removing the project from the list (decision 191). Deployed on 2026-11-30.
 - **2026-11-30.** The server reads `.v` files as Verilog-2005 and `.sv` files as SystemVerilog, in the build and in
   the testbench (decision 192): `inside`, `cross`, `before`, `after` are names. `~/fpga/sim` builds 118 of 124 (was
-  113). SystemVerilog in a `.v` file (`logic`, `$fatal`) now needs a `.sv` file. Production needs `make deploy-server`.
+  113). SystemVerilog in a `.v` file (`logic`, `$fatal`) now needs a `.sv` file. Deployed on 2026-11-30.
 
 ## Deployments
 
-Now (2026-11-30): build server `20261129-2126-6505b39` (the assistant question check by TypeSafe Jev, decision
-188) and static files `20261130-1022-712e3d2` ("Open folder" does not hang on a stale stored folder, decision 189);
-after them `make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set. The previous
-static files are `20261129-2135-6505b39` (decision 188).
+Now (2026-11-30): build server `20261130-1429-88adf89` (`.v` files are Verilog-2005, decision 192) and static
+files `20261130-1430-88adf89` (a project whose folder was moved shows a lost banner, decision 191); after them
+`make e2e-prod` gave 38 of 38 with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set, and `lesson16_ai`,
+`lesson16_text`, `lesson27_skew` built on the production server. The previous ones are build server
+`20261129-2126-6505b39` and static files `20261130-1022-712e3d2`.
 
 The previous server deployment kept on the VPS is `20261129-2056-4789b61`: it does not start with `guard = "jev"`
 (`httpx` is missing from its image). Until the next server deployment replaces it, `deploy/rollback.sh` fails
