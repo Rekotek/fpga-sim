@@ -253,6 +253,10 @@ starts with a pointer to a later decision.
 - 187. Breadboard parts move with the mouse; wires start at pin terminals
 - 188. The assistant question check: TypeSafe Jev before the model
 
+**2026-11-30. Author's tasks**
+
+- 189. A folder comparison that hangs counts as a different folder
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -3437,3 +3441,21 @@ projects.
   "#проверка-сбой" fails. `tools/dev/server.sh` turns it on, so `make check` makes no paid calls.
 - The key is written by `fpgasim-admin assistant guard-key` from standard input into `/etc/fpgasim/typesafe.key`;
   on the author's Mac it is in the keychain, service `fpgasim-typesafe` (`deploy/typesafe-key.sh`).
+
+## 2026-11-30. Author's tasks
+
+### 189. A folder comparison that hangs counts as a different folder
+
+2026-11-30. The author reported that "Open folder" (`~/fpga/lesson26/code/color`) added nothing to the
+project list and showed no error.
+
+- Cause, seen in the author's Chrome: the browser store kept a project in a folder whose folder had been
+  moved on disk (`lesson10_rainbow`). `isSameEntry` and `queryPermission` on its stored handle never
+  answer. `findFolder` compared the picked folder with every stored one before it created the project
+  and waited forever.
+- Now `findSameFolder` (`web/src/project/folder.ts`) compares in parallel; a comparison that takes more
+  than 2 s or fails counts as a different folder. A wrong "different" gives at worst a second project for
+  the same folder, which the user can delete; a hang gives nothing.
+- Checked in the author's Chrome with the same timeout patched into the page: the project was created
+  and opened.
+- Not changed: opening the stale project itself still waits on `queryPermission` (progress.md, "Open").

@@ -130,6 +130,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   Deployed on 2026-11-29 (`20261129-2056-4789b61`); switching the check on stopped the service at start for about
   two minutes: `guard.py` imported `httpx`, a test-only dependency. Fixed with `urllib` and a test of the server
   imports against the runtime dependencies (decision 188).
+- **2026-11-30.** "Open folder" no longer hangs on a stored project whose folder was moved on disk: folder
+  comparisons run in parallel with a 2 s limit (decision 189, test `web/src/project/folder.test.ts`). Checked in
+  the author's Chrome on the production URL with the same limit patched into the page. Not done: opening such a
+  stale project still hangs (section "Open: deferred → Interface"). Production needs `make deploy-web`.
 
 ## Deployments
 
@@ -217,6 +221,9 @@ The 9K board:
 
 Interface:
 
+- A project in a folder whose folder was moved or deleted on disk: opening it waits forever on
+  `queryPermission` (Chrome does not answer for such a handle, decision 189). It needs a timeout in
+  `connectFolder` and a "folder lost" message.
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
 - `devices` on the drawing itself: in the board file they have no coordinates, and the format needs
