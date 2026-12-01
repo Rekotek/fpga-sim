@@ -155,13 +155,17 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   end: HDMI). Not checked against a real board. Deployed on 2026-11-30 (`20261130-1731-69a5950`).
 - **2026-12-01.** The "From example" button is now "Lessons and examples", the examples stand before the lessons (decision 196); the label, the order, the spec text
   and the help changed. Deployed on 2026-12-01 (static files `20261130-2303-5c8774b`).
-- **2026-12-01.** The button is renamed "Examples and lessons", in the order of the menu groups (decision 196). Not deployed.
+- **2026-12-01.** The button is renamed "Examples and lessons", in the order of the menu groups (decision 196). Deployed
+  on 2026-12-01 (static files `20261130-2357-f048ea6`).
 
 ## Deployments
 
-Now (2026-12-01): static files `20261130-2303-5c8774b` (the "Lessons and examples" menu, the examples before the
-lessons, decision 196; the label is UTC time) and build server `20261130-1731-69a5950`; after them `make e2e-prod` with
-the account variables gave 38 passed. The production page shows the new label and the group "Examples" first.
+Now (2026-12-01): static files `20261130-2357-f048ea6` (the button "Examples and lessons", decision 196; the label is
+UTC time) and build server `20261130-1731-69a5950`; after them `make e2e-prod` with the account variables gave 37
+passed and 1 failed: `prod/accounts.spec.ts:44` hit its 2-minute timeout; a rerun of `prod/accounts.spec.ts` passed
+(2 of 2, 2.6 s). The cause of the timeout is not found. The production page shows the new label.
+The previous static files are `20261130-2303-5c8774b` (the "Lessons and examples" menu, the examples before the
+lessons); after them `make e2e-prod` gave 38 passed.
 The previous static files are `20261130-1720-69a5950` (board devices on the drawing, parts after the Sipeed photo,
 decision 195; the server of the same deployment reads the board files); after that deployment
 `make e2e-prod` gave 36 passed and 2 skipped without the account variables, and the two `accounts.spec.ts` tests
