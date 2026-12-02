@@ -54,6 +54,9 @@ export interface DebugApi {
   partEvents(id: string): { event: string; data: Record<string, unknown>; time: string }[];
   // Bottom panel tab: "messages", "nets", "signals", "waves", "testbench" or "terminal:<part name>".
   bottomTab(): string;
+  // The input line of a terminal tab: hex is the "Hex" box (output and input in codes), error is the first
+  // invalid fragment of the codes (the "Send" button is then disabled), null without an error.
+  terminalInput(part: string): { hex: boolean; error: string | null };
   // Header pins on the board drawing: state (free, used, forbidden…) and level.
   // point is the pad center in the drawing area, in pixels.
   pins(): { pin: number; state: string; level: number | null; point: { x: number; y: number } }[];

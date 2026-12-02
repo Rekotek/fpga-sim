@@ -71,3 +71,15 @@ export function inputBytes(text: string, ending: LineEnding): number[] {
   if (ending === "crlf") bytes.push(13, 10);
   return bytes;
 }
+
+// Input line in the hex mode (decision 197): bytes as one or two hexadecimal digits separated by
+// spaces, no line ending. The first invalid fragment is returned for the message under the line.
+export function hexInputBytes(text: string): { bytes: number[] } | { bad: string } {
+  const bytes: number[] = [];
+  for (const token of text.split(/\s+/)) {
+    if (token === "") continue;
+    if (!/^[0-9a-fA-F]{1,2}$/.test(token)) return { bad: token };
+    bytes.push(parseInt(token, 16));
+  }
+  return { bytes };
+}

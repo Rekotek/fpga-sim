@@ -1,8 +1,8 @@
 // The "UART terminal" tab (spec section 6.3): output, input line, view as text or
-// as hexadecimal codes, clear, save the log to a file. The log is read on every screen
-// frame, bypassing React state.
+// as hexadecimal codes (the input line then takes codes too), clear, save the log to a file.
+// The log is read on every screen frame, bypassing React state.
 import { DownloadIcon, EraserIcon, SendHorizontalIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import { uartCounters } from "../parts/uart";
 import { boardById, partDescription } from "../project/assets";
 import { projectParts, withDefaults } from "../project/config";
-import { inputBytes, terminalHex, terminalText, type LineEnding, type Terminal } from "../sim/terminal";
+import { hexInputBytes, inputBytes, terminalHex, terminalText, type LineEnding, type Terminal } from "../sim/terminal";
 import { currentSimulation, partCommand } from "./actions";
 import { formatInteger } from "./format";
 import { useApp } from "./state";
@@ -18,6 +18,11 @@ import { useFrame } from "./useFrame";
 
 const INFO = "text-xs whitespace-nowrap text-muted-foreground tabular-nums";
 const SHOWN_BYTES = 64 * 1024; // the screen shows the log tail; the whole log goes to the file
+
+// The input line state of each terminal tab, for window.__fpgasim.
+const inputs = new Map<string, { hex: boolean; error: string | null }>();
+export const terminalInput = (part: string): { hex: boolean; error: string | null } =>
+  inputs.get(part) ?? { hex: false, error: null };
 
 function saveLog(part: string, bytes: Uint8Array): void {
   const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/octet-stream" }));
@@ -72,9 +77,16 @@ export function TerminalPanel({ part }: { part: string }) {
     }
   });
 
+  const parsed = hex ? hexInputBytes(text) : { bytes: inputBytes(text, ending) };
+  const bad = "bad" in parsed ? parsed.bad : null;
+  useEffect(() => {
+    inputs.set(part, { hex, error: bad });
+    return () => void inputs.delete(part);
+  }, [part, hex, bad]);
+
   const send = (): void => {
-    const bytes = inputBytes(text, ending);
-    if (bytes.length === 0) return;
+    if (!("bytes" in parsed) || parsed.bytes.length === 0) return;
+    const { bytes } = parsed;
     partCommand(part, "send", { bytes });
     setText("");
   };
@@ -97,14 +109,15 @@ export function TerminalPanel({ part }: { part: string }) {
           className="min-w-40 flex-1 font-mono text-xs"
           value={text}
           disabled={!loaded}
-          placeholder={t(loaded ? "terminal.placeholder" : "terminal.noCore")}
-          aria-label={t("terminal.placeholder")}
+          placeholder={t(loaded ? (hex ? "terminal.placeholderHex" : "terminal.placeholder") : "terminal.noCore")}
+          aria-label={t(hex ? "terminal.placeholderHex" : "terminal.placeholder")}
+          aria-invalid={bad !== null}
           onChange={(event) => {
             setText(event.target.value);
           }}
           data-testid="terminal-text"
         />
-        <Button type="submit" size="sm" disabled={!loaded} data-testid="terminal-send">
+        <Button type="submit" size="sm" disabled={!loaded || bad !== null} data-testid="terminal-send">
           <SendHorizontalIcon />
           {t("terminal.send")}
         </Button>
@@ -146,6 +159,11 @@ export function TerminalPanel({ part }: { part: string }) {
           <DownloadIcon />
           {t("terminal.save")}
         </Button>
+        {bad !== null && (
+          <p className="basis-full text-xs text-destructive" role="alert" data-testid="terminal-input-error">
+            {t("terminal.hexBad", { fragment: bad })}
+          </p>
+        )}
       </form>
     </section>
   );
