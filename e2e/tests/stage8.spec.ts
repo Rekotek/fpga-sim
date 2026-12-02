@@ -6,23 +6,12 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { modelChanges } from "../../web/src/wave/model";
 import { parseVcd } from "../../web/src/wave/vcd";
-import {
-  build,
-  choose,
-  createFromExample,
-  openSettings,
-  openWithKey,
-  sim,
-  simWith,
-} from "./stand";
+import { build, choose, createFromExample, openSettings, openWithKey, sim, simWith } from "./stand";
 
 // The service image of this directory (decision 181); e2e/run.sh passes it through tools/dev/server.sh.
 const API_IMAGE =
   process.env.FPGASIM_API_IMAGE ??
-  execFileSync(
-    fileURLToPath(new URL("../../tools/dev/api-image.sh", import.meta.url)),
-    { encoding: "utf8" },
-  ).trim();
+  execFileSync(fileURLToPath(new URL("../../tools/dev/api-image.sh", import.meta.url)), { encoding: "utf8" }).trim();
 const TOOLS = fileURLToPath(new URL("../../tools/wave", import.meta.url));
 const CLK_HZ = 27_000_000n;
 const HALF_PERIOD_PS = 18_519; // half cycle at 27 MHz, rounded up
@@ -34,21 +23,14 @@ const cycle = (page: Page) => sim(page, (api) => api.state().cycle);
 const record = (page: Page) => sim(page, (api) => api.record());
 const wave = (page: Page) => sim(page, (api) => api.wave());
 const view = (page: Page) => sim(page, (api) => api.waveView());
-const changes = (page: Page, name: string) =>
-  simWith(page, name, (api, n) => api.waveChanges(n));
+const changes = (page: Page, name: string) => simWith(page, name, (api, n) => api.waveChanges(n));
 const savedConfig = async (page: Page): Promise<Record<string, unknown>> =>
-  JSON.parse(
-    (await sim(page, (api) => api.file("fpgasim.json"))) ?? "{}",
-  ) as Record<string, unknown>;
+  JSON.parse((await sim(page, (api) => api.file("fpgasim.json"))) ?? "{}") as Record<string, unknown>;
 
 // The example builds in the default mode (ports, decision 108). The stage tests need internal
 // signals: mode all is chosen in the settings before the first build, so as not to build the project twice
 // (request limit per key). The first test checks the "Signals" tab button.
-async function openExample(
-  page: Page,
-  name: string,
-  internal = true,
-): Promise<void> {
+async function openExample(page: Page, name: string, internal = true): Promise<void> {
   await openWithKey(page);
   await createFromExample(page, name);
   if (internal) {
@@ -63,9 +45,7 @@ async function openExample(
 
 async function stepCycles(page: Page, count: number): Promise<void> {
   const target = (await cycle(page)) + count;
-  await simWith(page, count, (api, n) =>
-    api.command({ t: "step", unit: "cycle", count: n }),
-  );
+  await simWith(page, count, (api, n) => api.command({ t: "step", unit: "cycle", count: n }));
   await expect.poll(() => cycle(page), { timeout: 60_000 }).toBe(target);
   await expect.poll(() => sim(page, (api) => api.state().stepping)).toBe(false);
 }
@@ -74,25 +54,18 @@ async function stepTo(page: Page, target: bigint): Promise<void> {
   await expect.poll(() => sim(page, (api) => api.state().stepping)).toBe(false);
   const now = BigInt(await sim(page, (api) => api.state().time));
   if (target <= now) return;
-  await simWith(page, (target - now).toString(), (api, value) =>
-    api.command({ t: "step", unit: "time", ps: value }),
-  );
-  await expect
-    .poll(() => sim(page, (api) => api.state().time), { timeout: 60_000 })
-    .toBe(target.toString());
+  await simWith(page, (target - now).toString(), (api, value) => api.command({ t: "step", unit: "time", ps: value }));
+  await expect.poll(() => sim(page, (api) => api.state().time), { timeout: 60_000 }).toBe(target.toString());
   await expect.poll(() => sim(page, (api) => api.state().stepping)).toBe(false);
 }
 
-const signalRow = (page: Page, name: string) =>
-  page.locator(`[data-testid="signal-row"][data-name="${name}"]`);
-const waveRow = (page: Page, name: string) =>
-  page.locator(`[data-testid="wave-row"][data-name="${name}"]`);
+const signalRow = (page: Page, name: string) => page.locator(`[data-testid="signal-row"][data-name="${name}"]`);
+const waveRow = (page: Page, name: string) => page.locator(`[data-testid="wave-row"][data-name="${name}"]`);
 
 // The "Record" button on tree signals; the record list is read from fpgasim.json.
 async function addToRecord(page: Page, names: string[]): Promise<void> {
   await page.getByTestId("tab-signals").click();
-  for (const name of names)
-    await signalRow(page, name).getByTestId("signal-record").click();
+  for (const name of names) await signalRow(page, name).getByTestId("signal-record").click();
   await expect.poll(() => view(page).then((v) => v.rows)).toEqual(names);
 }
 
@@ -110,31 +83,18 @@ test("дерево сигналов blink3: только порты по умо�
 
   // The button writes mode all and rebuilds the project.
   await page.getByTestId("signals-show-internal").click();
-  await expect
-    .poll(() => sim(page, (api) => api.signals().length), { timeout: 60_000 })
-    .toBeGreaterThan(2);
+  await expect.poll(() => sim(page, (api) => api.signals().length), { timeout: 60_000 }).toBeGreaterThan(2);
   await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
   expect(await savedConfig(page)).toEqual({
     format: 1,
     design: { visibility: "all" },
   });
   await expect(page.getByTestId("signals-show-internal")).toHaveCount(0);
-  const paths = async (): Promise<string[]> =>
-    (await sim(page, (api) => api.signals())).map((s) => s.path);
-  expect(await paths()).toEqual(
-    expect.arrayContaining(["top.cnt_a", "top.cnt_b", "top.cnt_c", "top.q"]),
-  );
+  const paths = async (): Promise<string[]> => (await sim(page, (api) => api.signals())).map((s) => s.path);
+  expect(await paths()).toEqual(expect.arrayContaining(["top.cnt_a", "top.cnt_b", "top.cnt_c", "top.q"]));
 
   await page.getByTestId("tab-signals").click();
-  for (const name of [
-    "top.clk",
-    "top.led",
-    "top.cnt_a",
-    "top.cnt_b",
-    "top.cnt_c",
-    "top.q",
-    "pin:15",
-  ]) {
+  for (const name of ["top.clk", "top.led", "top.cnt_a", "top.cnt_b", "top.cnt_c", "top.q", "pin:15"]) {
     await expect(signalRow(page, name)).toBeVisible();
   }
   await expect(signalRow(page, "top.cnt_a")).toContainText("регистр, 25 разр.");
@@ -162,9 +122,7 @@ test("дерево сигналов blink3: только порты по умо�
   await expect(page.getByTestId("signals")).toContainText("только порты");
 });
 
-test("основание строки осциллограммы и свёрнутые группы дерева переживают перезагрузку страницы", async ({
-  page,
-}) => {
+test("основание строки осциллограммы и свёрнутые группы дерева переживают перезагрузку страницы", async ({ page }) => {
   await openExample(page, "blink3");
   await addToRecord(page, ["top.cnt_a"]);
   await page.locator('[data-testid="signal-group"][data-name="pin:"]').click();
@@ -184,14 +142,13 @@ test("основание строки осциллограммы и свёрну
   expect(await sim(page, (api) => api.treeClosed())).toEqual(["pin:"]);
   expect(await build(page)).toBe("ok");
   await page.getByTestId("tab-waves").click();
-  await expect(
-    waveRow(page, "top.cnt_a").getByTestId("wave-radix"),
-  ).toHaveAttribute("data-value", "bin");
+  await expect(waveRow(page, "top.cnt_a").getByTestId("wave-radix")).toHaveAttribute("data-value", "bin");
   await page.getByTestId("tab-signals").click();
   await expect(signalRow(page, "top.cnt_a")).toBeVisible();
-  await expect(
-    page.locator('[data-testid="signal-group"][data-name="pin:"]'),
-  ).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator('[data-testid="signal-group"][data-name="pin:"]')).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   await expect(signalRow(page, "pin:15")).toHaveCount(0);
 
   // Expanding the group again is remembered too.
@@ -202,20 +159,13 @@ test("основание строки осциллограммы и свёрну
   expect(await sim(page, (api) => api.treeClosed())).toEqual([]);
 });
 
-test("наблюдение: top.cnt_a после шага на 1000 тактов от начала равен 1000", async ({
-  page,
-}) => {
+test("наблюдение: top.cnt_a после шага на 1000 тактов от начала равен 1000", async ({ page }) => {
   await openExample(page, "blink3");
   await page.getByTestId("tab-signals").click();
   await signalRow(page, "top.cnt_a").getByTestId("signal-watch").click();
   await signalRow(page, "pin:15").getByTestId("signal-watch").click();
-  await expect(
-    signalRow(page, "top.cnt_a").getByTestId("signal-watch"),
-  ).toBeDisabled();
-  expect((await savedConfig(page)).watch).toEqual([
-    { signal: "top.cnt_a" },
-    { signal: "pin:15" },
-  ]);
+  await expect(signalRow(page, "top.cnt_a").getByTestId("signal-watch")).toBeDisabled();
+  expect((await savedConfig(page)).watch).toEqual([{ signal: "top.cnt_a" }, { signal: "pin:15" }]);
   const watch = () => sim(page, (api) => api.watch());
   // On pause the value arrives at once: before the step the counter is zero.
   await expect.poll(watch).toEqual([
@@ -237,13 +187,8 @@ test("наблюдение: top.cnt_a после шага на 1000 тактов
   await choose(row.getByTestId("watch-radix"), "hex");
   await expect(row.getByTestId("watch-value")).toHaveText("00003E8");
   await choose(row.getByTestId("watch-radix"), "bin");
-  await expect(row.getByTestId("watch-value")).toHaveText(
-    "0000000000000001111101000",
-  );
-  expect((await savedConfig(page)).watch).toEqual([
-    { signal: "top.cnt_a", radix: "bin" },
-    { signal: "pin:15" },
-  ]);
+  await expect(row.getByTestId("watch-value")).toHaveText("0000000000000001111101000");
+  expect((await savedConfig(page)).watch).toEqual([{ signal: "top.cnt_a", radix: "bin" }, { signal: "pin:15" }]);
 
   // Reset returns the counter to zero; the watch stays.
   await page.getByTestId("reset").click();
@@ -274,9 +219,7 @@ test("наблюдение: top.cnt_a после шага на 1000 тактов
   expect((await savedConfig(page)).watch).toEqual([{ signal: "pin:15" }]);
 });
 
-test("запись в режиме window с условием по фронту pin:15 начинается в момент фронта", async ({
-  page,
-}) => {
+test("запись в режиме window с условием по фронту pin:15 начинается в момент фронта", async ({ page }) => {
   await openExample(page, "blink3");
   await addToRecord(page, ["pin:15", "top.q"]);
   await page.getByTestId("tab-waves").click();
@@ -295,13 +238,9 @@ test("запись в режиме window с условием по фронту 
 
   await page.getByTestId("wave-start").click();
   await expect.poll(async () => (await record(page))?.state).toBe("armed");
-  await expect(page.getByTestId("wave-status")).toHaveText(
-    "Запись ждёт условия запуска",
-  );
+  await expect(page.getByTestId("wave-status")).toHaveText("Запись ждёт условия запуска");
   await sim(page, (api) => api.command({ t: "run", speed: "max" }));
-  await expect
-    .poll(async () => (await record(page))?.state, { timeout: 60_000 })
-    .toBe("done");
+  await expect.poll(async () => (await record(page))?.state, { timeout: 60_000 }).toBe("done");
   await page.getByTestId("pause").click();
 
   // Pin 15 falls to zero on rising edge number 13 500 000: at that moment q[0] becomes
@@ -309,13 +248,9 @@ test("запись в режиме window с условием по фронту 
   const edge = edgePs(13_500_000n);
   await expect.poll(async () => (await wave(page))?.signals.length).toBe(2);
   const got = await wave(page);
-  expect(
-    Math.abs(Number(BigInt(got?.fromPs ?? "0") - edge)),
-  ).toBeLessThanOrEqual(HALF_PERIOD_PS);
+  expect(Math.abs(Number(BigInt(got?.fromPs ?? "0") - edge))).toBeLessThanOrEqual(HALF_PERIOD_PS);
   // The window lasts exactly 1 ms; the values at the start of the span already contain the edge itself (decision 25).
-  expect(BigInt(got?.toPs ?? "0") - BigInt(got?.fromPs ?? "0")).toBe(
-    1_000_000_000n,
-  );
+  expect(BigInt(got?.toPs ?? "0") - BigInt(got?.fromPs ?? "0")).toBe(1_000_000_000n);
   expect(got?.signals).toEqual([
     { name: "pin:15", width: 1, changes: 0, initial: "0", last: "0" },
     { name: "top.q", width: 3, changes: 0, initial: "1", last: "1" },
@@ -326,9 +261,7 @@ test("запись в режиме window с условием по фронту 
     fromPs: got?.fromPs,
     error: null,
   });
-  await expect(page.getByTestId("wave-status")).toContainText(
-    "Запись окончена. Изменений: 0, участок 1 мс",
-  );
+  await expect(page.getByTestId("wave-status")).toContainText("Запись окончена. Изменений: 0, участок 1 мс");
 });
 
 test("кольцо на 1000 изменений после 10 000 изменений; выгруженный VCD читают два разборщика", async ({
@@ -339,9 +272,7 @@ test("кольцо на 1000 изменений после 10 000 изменен
   await page.getByTestId("tab-waves").click();
   await page.getByTestId("wave-depth").fill("1000");
   await page.getByTestId("wave-depth").press("Enter");
-  await expect
-    .poll(async () => (await savedConfig(page)).record)
-    .toMatchObject({ mode: "ring", depth: 1000 });
+  await expect.poll(async () => (await savedConfig(page)).record).toMatchObject({ mode: "ring", depth: 1000 });
   await page.getByTestId("wave-start").click();
   await expect.poll(async () => (await record(page))?.state).toBe("recording");
 
@@ -366,17 +297,12 @@ test("кольцо на 1000 изменений после 10 000 изменен
   expect(list[0]).toEqual({ t: edgePs(9001n).toString(), v: "9001" });
   expect(list[999]).toEqual({ t: edgePs(10_000n).toString(), v: "10000" });
   expect((await record(page))?.changes).toBe(1000);
-  await expect(page.getByTestId("wave-status")).toContainText(
-    "Идёт запись. Изменений: 1 000",
-  );
+  await expect(page.getByTestId("wave-status")).toContainText("Идёт запись. Изменений: 1 000");
   await page.getByTestId("wave-stop").click();
   await expect.poll(async () => (await record(page))?.state).toBe("stopped");
 
   // VCD export by the button: the file equals the text from window.__fpgasim.
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByTestId("wave-vcd").click(),
-  ]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("wave-vcd").click()]);
   expect(download.suggestedFilename()).toBe("blink3.vcd");
   const file = testInfo.outputPath("record.vcd");
   await download.saveAs(file);
@@ -387,16 +313,11 @@ test("кольцо на 1000 изменений после 10 000 изменен
   // Own parser: the same number of changes and the same values as in the record.
   const own = parseVcd(text);
   expect(modelChanges(own)).toBe(1000);
-  expect(own.signals.map((s) => [s.name, s.width, s.times.length - 1])).toEqual(
-    [
-      ["top.cnt_a", 25, 1000],
-      ["pins.pin15", 1, 0],
-    ],
-  );
-  expect([own.fromPs, own.toPs]).toEqual([
-    Number(got?.fromPs),
-    Number((await wave(page))?.toPs),
+  expect(own.signals.map((s) => [s.name, s.width, s.times.length - 1])).toEqual([
+    ["top.cnt_a", 25, 1000],
+    ["pins.pin15", 1, 0],
   ]);
+  expect([own.fromPs, own.toPs]).toEqual([Number(got?.fromPs), Number((await wave(page))?.toPs)]);
 
   // Third-party parser (pyvcd in the test container of the server).
   writeFileSync(file, text);
@@ -448,9 +369,7 @@ test("кольцо на 1000 изменений после 10 000 изменен
   expect((await wave(page))?.changes).toBe(1000);
 });
 
-test("shift_chain: с «<=» значение сдвигается на разряд за такт, с «=» — на все разряды сразу", async ({
-  page,
-}) => {
+test("shift_chain: с «<=» значение сдвигается на разряд за такт, с «=» — на все разряды сразу", async ({ page }) => {
   await openExample(page, "shift_chain");
   await addToRecord(page, ["top.u_good.q", "top.u_bad.q"]);
   await page.getByTestId("tab-waves").click();
@@ -458,9 +377,7 @@ test("shift_chain: с «<=» значение сдвигается на разр
   await expect.poll(async () => (await record(page))?.state).toBe("recording");
 
   await stepTo(page, 100_000_000_000n);
-  await sim(page, (api) =>
-    api.command({ t: "part", part: "s1", cmd: "press", args: {} }),
-  );
+  await sim(page, (api) => api.command({ t: "part", part: "s1", cmd: "press", args: {} }));
   await stepTo(page, 1_000_000_000_000n);
   await expect.poll(async () => (await wave(page))?.toPs).toBe("1000000000000");
 
@@ -473,9 +390,7 @@ test("shift_chain: с «<=» значение сдвигается на разр
     { t: shift(3n), v: "7" },
   ]);
   // A chain with a blocking "=": all three bits change in one clock cycle.
-  expect(await changes(page, "top.u_bad.q")).toEqual([
-    { t: shift(1n), v: "7" },
-  ]);
+  expect(await changes(page, "top.u_bad.q")).toEqual([{ t: shift(1n), v: "7" }]);
 
   // The value under cursor A is in the panel rows; the binary form shows the shift.
   await choose(waveRow(page, "top.u_good.q").getByTestId("wave-radix"), "bin");
@@ -493,27 +408,17 @@ test("shift_chain: с «<=» значение сдвигается на разр
   const x = ((at - before.fromPs) * box.width) / (before.toPs - before.fromPs);
   await canvas.click({ position: { x, y: 10 } });
   const cursor = (await view(page)).cursorA ?? 0;
-  expect(Math.abs(cursor - at)).toBeLessThan(
-    (before.toPs - before.fromPs) / box.width + 1,
-  );
-  await expect(
-    waveRow(page, "top.u_good.q").getByTestId("wave-value"),
-  ).toHaveText("001");
-  await expect(
-    waveRow(page, "top.u_bad.q").getByTestId("wave-value"),
-  ).toHaveText("111");
+  expect(Math.abs(cursor - at)).toBeLessThan((before.toPs - before.fromPs) / box.width + 1);
+  await expect(waveRow(page, "top.u_good.q").getByTestId("wave-value")).toHaveText("001");
+  await expect(waveRow(page, "top.u_bad.q").getByTestId("wave-value")).toHaveText("111");
 });
 
-test("панель осциллограмм: масштаб, сдвиг, курсоры, строки, отказ записи", async ({
-  page,
-}) => {
+test("панель осциллограмм: масштаб, сдвиг, курсоры, строки, отказ записи", async ({ page }) => {
   await openExample(page, "blink3");
   // The record list is empty: "Record" explains what to do.
   await page.getByTestId("tab-waves").click();
   await page.getByTestId("wave-start").click();
-  await expect(page.getByTestId("wave-error")).toContainText(
-    "В списке записи нет сигналов",
-  );
+  await expect(page.getByTestId("wave-error")).toContainText("В списке записи нет сигналов");
   expect(await record(page)).toMatchObject({ state: "none", id: null });
 
   await addToRecord(page, ["pin:15", "pin:16", "top.q"]);
@@ -545,30 +450,20 @@ test("панель осциллограмм: масштаб, сдвиг, кур�
   await page.mouse.move(box.x + box.width / 2, box.y + 30);
   await page.mouse.wheel(0, -400);
   const zoomed = await view(page);
-  expect(zoomed.toPs - zoomed.fromPs).toBeLessThan(
-    (full.toPs - full.fromPs) * 0.7,
-  );
-  expect((zoomed.fromPs + zoomed.toPs) / 2).toBeCloseTo(
-    (full.fromPs + full.toPs) / 2,
-    -9,
-  );
+  expect(zoomed.toPs - zoomed.fromPs).toBeLessThan((full.toPs - full.fromPs) * 0.7);
+  expect((zoomed.fromPs + zoomed.toPs) / 2).toBeCloseTo((full.fromPs + full.toPs) / 2, -9);
   // Dragging left moves the window to a later time.
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - 100, box.y + 30, { steps: 4 });
   await page.mouse.up();
   const panned = await view(page);
   expect(panned.fromPs).toBeGreaterThan(zoomed.fromPs);
-  expect(panned.toPs - panned.fromPs).toBeCloseTo(
-    zoomed.toPs - zoomed.fromPs,
-    -3,
-  );
+  expect(panned.toPs - panned.fromPs).toBeCloseTo(zoomed.toPs - zoomed.fromPs, -3);
   expect(panned.cursorA).toBeNull();
   // Keys: "-" zooms out, "+" zooms in, an arrow shifts, F shows everything.
   await canvas.focus();
   await page.keyboard.press("-");
-  expect((await view(page)).toPs - (await view(page)).fromPs).toBeGreaterThan(
-    panned.toPs - panned.fromPs,
-  );
+  expect((await view(page)).toPs - (await view(page)).fromPs).toBeGreaterThan(panned.toPs - panned.fromPs);
   await page.keyboard.press("f");
   expect(await view(page)).toMatchObject({
     fromPs: full.fromPs,
@@ -577,42 +472,29 @@ test("панель осциллограмм: масштаб, сдвиг, кур�
   await page.getByTestId("wave-fit").click();
 
   // Two cursors: time difference and frequency. The period of led[0] is 1 s.
-  const xOf = (ps: number): number =>
-    ((ps - full.fromPs) * box.width) / (full.toPs - full.fromPs);
+  const xOf = (ps: number): number => ((ps - full.fromPs) * box.width) / (full.toPs - full.fromPs);
   await canvas.click({ position: { x: xOf(0.6e12), y: 10 } });
   await canvas.click({
     position: { x: xOf(1.6e12), y: 10 },
     modifiers: ["Shift"],
   });
   const cursors = await view(page);
-  expect(
-    Math.abs((cursors.cursorB ?? 0) - (cursors.cursorA ?? 0) - 1e12),
-  ).toBeLessThan(5e9);
+  expect(Math.abs((cursors.cursorB ?? 0) - (cursors.cursorA ?? 0) - 1e12)).toBeLessThan(5e9);
   await expect(page.getByTestId("wave-cursors")).toContainText("Δ");
   await expect(page.getByTestId("wave-cursors")).toContainText("Гц");
   // The value under cursor A: at 0.6 s q = 001 (q[0] switched at 0.5 s, q[1] and q[2] an even number of times).
-  await expect(waveRow(page, "top.q").getByTestId("wave-value")).toHaveText(
-    "1",
-  );
-  await expect(waveRow(page, "pin:15").getByTestId("wave-value")).toHaveText(
-    "0",
-  );
+  await expect(waveRow(page, "top.q").getByTestId("wave-value")).toHaveText("1");
+  await expect(waveRow(page, "pin:15").getByTestId("wave-value")).toHaveText("0");
   await page.keyboard.press("Escape");
   expect(await view(page)).toMatchObject({ cursorA: null, cursorB: null });
 
   // Reordering and deleting rows are written to fpgasim.json.
   await waveRow(page, "top.q").getByTestId("wave-up").click();
-  await expect
-    .poll(() => view(page).then((v) => v.rows))
-    .toEqual(["pin:15", "top.q", "pin:16"]);
+  await expect.poll(() => view(page).then((v) => v.rows)).toEqual(["pin:15", "top.q", "pin:16"]);
   await waveRow(page, "pin:15").getByTestId("wave-down").click();
-  await expect
-    .poll(() => view(page).then((v) => v.rows))
-    .toEqual(["top.q", "pin:15", "pin:16"]);
+  await expect.poll(() => view(page).then((v) => v.rows)).toEqual(["top.q", "pin:15", "pin:16"]);
   await waveRow(page, "pin:15").getByTestId("wave-remove").click();
-  await expect
-    .poll(() => view(page).then((v) => v.rows))
-    .toEqual(["top.q", "pin:16"]);
+  await expect.poll(() => view(page).then((v) => v.rows)).toEqual(["top.q", "pin:16"]);
   expect((await savedConfig(page)).record).toMatchObject({
     signals: ["top.q", "pin:16"],
   });
