@@ -1,6 +1,6 @@
 // The "UART terminal" tab (spec section 6.3): output, input line, view as text or
-// as hexadecimal codes (the input line then takes codes too), clear, save the log to a file. The log is read on every screen
-// frame, bypassing React state.
+// as hexadecimal codes (the input line then takes codes too), clear, save the log to a file.
+// The log is read on every screen frame, bypassing React state.
 import { DownloadIcon, EraserIcon, SendHorizontalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";

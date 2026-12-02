@@ -1403,6 +1403,7 @@ In the development build and with the parameter `?debug=1`, the object `window._
 | `folder()` | A project in a folder: access, the rebuild switch, the number of scans and scans with changes |
 | `transfer()` | The report of the last file transfer: what was not taken and why, a refusal as a whole |
 | `bottomTab()` | The selected tab of the bottom panel |
+| `terminalInput(part)` | The terminal input line: the "Hex" box and the invalid fragment of the codes (decision 197) |
 | `assistant()` | The assistant's conversation: question, answer, tools used, tokens, error |
 | `pins()` | Pins of the board drawing: number, status, level, point on the drawing |
 | `parts()` | Project parts: name, type, pins, origin (board or breadboard), whether enabled |

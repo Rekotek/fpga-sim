@@ -1482,6 +1482,7 @@ and a switch, and their pin changes in the dialog (section 9.4); the field `togg
   from the `send` command and from the PART_DATA message (channel 0) from the interface. The
   interface sends the command.
 - **`lineEnding`** is not read by the core: the interface terminal appends the end-of-line bytes.
+  *Changed on 2026-12-03: only in the text mode; byte codes go without a line ending, decision 197.*
 - Spec section 6.3 is updated.
 
 ### 76. Part `ws2812`: what spec section 6.4 does not cover
