@@ -9,7 +9,15 @@ import { t, tOr } from "../i18n";
 import { recordSettings, watchItems, MAX_RECORD_SIGNALS } from "../wave/config";
 import { RADIXES, formatValue, isRadix } from "../wave/format";
 import { treeRows, type TreeRow } from "../wave/tree";
-import { addRecordSignal, addWatch, removeWatch, setWatchRadix, showInternalSignals, watchRows } from "./actions";
+import {
+  addRecordSignal,
+  addWatch,
+  removeWatch,
+  setTreeClosed,
+  setWatchRadix,
+  showInternalSignals,
+  watchRows,
+} from "./actions";
 import { Choice, EmptyState, IconButton } from "./kit";
 import { BuildButton, TABLE_CELL, TABLE_HEAD } from "./NetsTable";
 import { useApp } from "./state";
@@ -31,7 +39,8 @@ function Tree() {
   const config = useApp((s) => s.config);
   const visibility = useApp((s) => s.resolved?.visibility);
   const [search, setSearch] = useState("");
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const treeClosed = useApp((s) => s.treeClosed);
+  const closed = useMemo(() => new Set(treeClosed), [treeClosed]);
   const rows = useMemo(
     () => treeRows(signals, nets, search, closed, t("signals.pins")),
     [signals, nets, search, closed],
@@ -41,7 +50,7 @@ function Tree() {
   const toggle = (key: string): void => {
     const next = new Set(closed);
     if (!next.delete(key)) next.add(key);
-    setClosed(next);
+    setTreeClosed([...next]);
   };
   return (
     <div className="flex min-h-0 min-w-0 flex-col">

@@ -78,7 +78,8 @@ import {
 } from "../wave/config";
 import { wordsToBigInt, type Radix } from "../wave/format";
 import { modelChanges, modelFromTraces, type WaveModel } from "../wave/model";
-import { clearWaves, setWaveModel, waves } from "../wave/session";
+import { dropWaveMemory, loadWaveMemory, saveWaveMemory } from "../wave/memory";
+import { clearWaves, setWaveModel, touchWaves, waves } from "../wave/session";
 import { pinOfName } from "../wave/tree";
 import { parseVcd, writeVcd } from "../wave/vcd";
 import { diagnosticExplain, diagnosticLevel, diagnosticText } from "./diagnostics";
@@ -352,6 +353,7 @@ async function applyRemote(id: string, paths: string[] | null): Promise<void> {
 // a project with unsaved work was saved as a new one.
 async function projectGone(id: string, copy: string | null): Promise<void> {
   dropLayout(id);
+  dropWaveMemory(id);
   const open = get().project;
   if (open?.id === id) {
     const database = await db();
@@ -758,6 +760,7 @@ export async function claimViewProject(id: string): Promise<void> {
   const next = await (await db()).claimView(id);
   if (next === null) return;
   dropLayout(id);
+  dropWaveMemory(id);
   if (get().project?.id === id) await openProject(next);
   await refreshProjects();
 }
@@ -1096,6 +1099,7 @@ export async function createFromExample(name: string): Promise<void> {
 export async function deleteProject(id: string): Promise<void> {
   await (await db()).deleteProject(id);
   dropLayout(id);
+  dropWaveMemory(id);
   await refreshProjects();
 }
 
@@ -1131,6 +1135,8 @@ export async function openProject(id: string, ask = false): Promise<void> {
   cancelCheck();
   stopSimulation();
   clearWaves();
+  const memory = loadWaveMemory(id);
+  for (const [name, radix] of Object.entries(memory.radix)) waves.radix.set(name, radix);
   dropTestbench();
   editor.clear();
   sessionFiles.clear();
@@ -1171,6 +1177,7 @@ export async function openProject(id: string, ask = false): Promise<void> {
     speed: initialSpeed(),
     checks: 0,
     layout: loadLayout(id),
+    treeClosed: memory.closed,
     folder:
       project.kind === "folder"
         ? { access: "checking", autoBuild: project.autoBuild ?? true, error: null, syncs: 0, changes: 0 }
@@ -1205,6 +1212,23 @@ export async function renameProject(name: string): Promise<void> {
   set({ project: { ...project, name: next } });
 }
 
+// The waveform view between sessions (decision 198): the row radixes and the collapsed tree groups.
+function saveWaves(): void {
+  const project = get().project;
+  if (project) saveWaveMemory(project.id, { radix: Object.fromEntries(waves.radix), closed: get().treeClosed });
+}
+
+export function setWaveRadix(name: string, radix: Radix): void {
+  waves.radix.set(name, radix);
+  touchWaves();
+  saveWaves();
+}
+
+export function setTreeClosed(closed: string[]): void {
+  set({ treeClosed: closed });
+  saveWaves();
+}
+
 export function setLayout(layout: Layout): void {
   const project = get().project;
   set({ layout });
@@ -1237,6 +1261,7 @@ export async function closeProject(): Promise<void> {
     dialog: null,
     folder: null,
     transfer: null,
+    treeClosed: [],
   });
   // The session ended while the project was open: the projects screen shows the ordinary sign-in form.
   if (get().sessionExpired) set({ sessionExpired: false, access: { kind: "none" } });

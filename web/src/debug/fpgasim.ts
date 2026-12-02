@@ -168,7 +168,9 @@ export const api: DebugApi = {
     cursorB: waves.cursorB,
     rows: useApp.getState().vcdWave?.rows ?? recordSettings(useApp.getState().config).signals,
     vcd: useApp.getState().vcdWave?.file ?? null,
+    radix: Object.fromEntries(waves.radix),
   }),
+  treeClosed: () => useApp.getState().treeClosed,
   testbench() {
     const { testbenches, testbench: run } = useApp.getState();
     return {
