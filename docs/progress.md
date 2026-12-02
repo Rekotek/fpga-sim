@@ -17,7 +17,7 @@ shows a lost banner (decisions 189, 191); `tools/lessons/flatten.py` makes simul
 
 The author's task of 2026-11-28: the interface items of "Open: deferred → Interface", in order ("design,
 fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187), `devices` on the drawing
-(decision 195). Next: the terminal, the waveform and VCD items. The design work (a part dialog on a click, WS2812 size) is the designer's,
+(decision 195), byte codes in the terminal line (decision 197). Next: the waveform and VCD items. The design work (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. Whether the server and core items belong to "further" is to be asked when
 the interface items are done. Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
@@ -157,6 +157,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   and the help changed. Deployed on 2026-12-01 (static files `20261130-2303-5c8774b`).
 - **2026-12-01.** The button is renamed "Examples and lessons", in the order of the menu groups (decision 196). Deployed
   on 2026-12-01 (static files `20261130-2357-f048ea6`).
+- **2026-12-03.** The terminal input line takes byte codes (decision 197): the "Hex" box switches the output and the
+  line; the codes go without a line ending; an invalid fragment disables "Send" and is named under the line. Keeping the
+  log between runs is dropped from the queue (the author: the log starts anew with each run, the history is saved by
+  "Save log"). Not deployed: `make deploy-web` is the author's command.
 
 ## Deployments
 
@@ -259,8 +263,6 @@ Interface:
 
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
-- Entering hexadecimal codes in the terminal line; keeping the terminal log between runs (decision
-  80).
 - The number base of a waveform row and the expansion of tree groups are not remembered between
   sessions.
 - Above 100,000 changes, a waveform is shown only after a pause or stop (decision 85).

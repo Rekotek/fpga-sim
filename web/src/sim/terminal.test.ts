@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TERMINAL_LIMIT, Terminal, inputBytes, terminalHex, terminalText } from "./terminal";
+import { TERMINAL_LIMIT, Terminal, hexInputBytes, inputBytes, terminalHex, terminalText } from "./terminal";
 
 describe("журнал терминала", () => {
   it("копит байты и растит номер версии", () => {
@@ -50,5 +50,20 @@ describe("показ и ввод терминала", () => {
     expect(inputBytes("Hi", "lf")).toEqual([72, 105, 10]);
     expect(inputBytes("Hi", "crlf")).toEqual([72, 105, 13, 10]);
     expect(inputBytes("я", "none")).toEqual([0xd1, 0x8f]);
+  });
+
+  it("коды: байты через пробел, без конца строки", () => {
+    expect(hexInputBytes("48 65 6C 0d")).toEqual({ bytes: [0x48, 0x65, 0x6c, 0x0d] });
+    expect(hexInputBytes("  ff\t0  a ")).toEqual({ bytes: [0xff, 0x00, 0x0a] });
+    expect(hexInputBytes("")).toEqual({ bytes: [] });
+    expect(hexInputBytes("   ")).toEqual({ bytes: [] });
+  });
+
+  it("коды: первый неверный фрагмент возвращается для сообщения", () => {
+    expect(hexInputBytes("48 4G 65")).toEqual({ bad: "4G" });
+    expect(hexInputBytes("123")).toEqual({ bad: "123" });
+    expect(hexInputBytes("0x41")).toEqual({ bad: "0x41" });
+    expect(hexInputBytes("41,42")).toEqual({ bad: "41,42" });
+    expect(hexInputBytes("-1 zz")).toEqual({ bad: "-1" });
   });
 });

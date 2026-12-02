@@ -23,6 +23,7 @@ import { modelChanges, signalChanges, valueAt } from "../wave/model";
 import { waves } from "../wave/session";
 import { diagnosticExplain, diagnosticLevel, diagnosticText, visibleDiagnostics } from "../app/diagnostics";
 import { helpState } from "../app/HelpDialog";
+import { terminalInput } from "../app/TerminalPanel";
 import { useApp } from "../app/state";
 import { useTheme } from "../app/theme";
 import { currentLanguage, setLanguage } from "../i18n";
@@ -86,6 +87,7 @@ export const api: DebugApi = {
       .filter((e) => e.part === id)
       .map((e) => ({ event: e.event, data: e.data, time: e.time })),
   bottomTab: () => useApp.getState().bottomTab,
+  terminalInput,
   pins: () => currentScene()?.pins(currentSimulation()?.live ?? null) ?? [],
   parts: () => currentScene()?.partList() ?? [],
   devices: () => currentScene()?.devices() ?? [],

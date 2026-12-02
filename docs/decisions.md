@@ -263,6 +263,7 @@ starts with a pointer to a later decision.
 - 194. The lesson 20 CPU program comes ready-made from the course (`prog.hex`, `prog_sim.hex`)
 - 195. Board devices on the drawing; parts placed after the Sipeed photo
 - 196. The projects-screen menu is named "Examples and lessons"; the examples stand before the lessons
+- 197. Byte codes in the terminal input line; the log is not kept between runs
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3621,3 +3622,21 @@ the Sipeed photo ("move the parts after the Sipeed photo").
   order.
 - 2026-12-01, the author: "Примеры и уроки, конечно же". The button is "Примеры и уроки" / "Examples and lessons":
   the label names the groups in the order of the menu. The first label "Уроки и примеры" lived one deployment.
+
+### 197. Byte codes in the terminal input line; the log is not kept between runs
+
+2026-12-03. The item of "Open: deferred → Interface" (decision 80); the author approved the design on 2026-11-30.
+
+- **One box for both directions.** The "Hex" box (`terminal-hex`) shows the output as codes and switches the input
+  line to codes too: a learner who reads bytes as codes types them the same way. A second box for the input was
+  weighed: two boxes in the same row would read as one.
+- **Format:** bytes of one or two hexadecimal digits separated by spaces or tabs, any letter case (`48 65 6C 0D`).
+  `0x41`, `41,42`, `123` and `4G` are invalid: the first such fragment is named under the line, and "Send" (and
+  Enter) does nothing. The line placeholder shows an example.
+- **No line ending in the hex mode:** exactly the typed bytes go to the FPGA. The `lineEnding` setting is for text;
+  in codes the learner types `0D 0A` when needed.
+- **Code:** `hexInputBytes` next to `inputBytes` in `web/src/sim/terminal.ts`; `window.__fpgasim.terminalInput(part)`
+  returns `{ hex, error }`. Tests: `web/src/sim/terminal.test.ts`, the `uart_echo` test of
+  `e2e/tests/stage7.spec.ts` (the error, the disabled button, the echo of five bytes without a line ending).
+- **The log between runs:** the queue item "keeping the terminal log between runs" is dropped. The author, 2026-11-30:
+  the log starting anew with each run is right (decision 80), and the history is kept by "Save log".

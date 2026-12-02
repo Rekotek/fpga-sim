@@ -134,6 +134,29 @@ test("uart_echo: 256 разных байтов возвращаются без �
   await page.keyboard.down("1");
   await expect.poll(async () => (await part(page, "s1"))?.pressed).toBe(true);
   await page.keyboard.up("1");
+
+  // The "Hex" box switches the input line to byte codes (decision 197).
+  await page.getByTestId("terminal-hex").check();
+  await page.getByTestId("terminal-clear").click();
+  const input = page.getByTestId("terminal-text");
+  await expect(input).toHaveAttribute("placeholder", "Коды байтов через пробел: 48 65 6C 0D");
+  await input.fill("48 4G");
+  await expect(page.getByTestId("terminal-input-error")).toContainText("«4G»");
+  await expect(page.getByTestId("terminal-send")).toBeDisabled();
+  expect(await sim(page, (api) => api.terminalInput("uart"))).toEqual({ hex: true, error: "4G" });
+  await input.press("Enter");
+  await expect(input).toHaveValue("48 4G");
+  await input.fill("48 69 0D 0a ff");
+  await expect(page.getByTestId("terminal-input-error")).toHaveCount(0);
+  expect(await sim(page, (api) => api.terminalInput("uart"))).toEqual({ hex: true, error: null });
+  await page.getByTestId("terminal-send").click();
+  await expect(input).toHaveValue("");
+  // Exactly the typed bytes come back: no line ending is added in the hex mode.
+  await expect(page.getByTestId("terminal-output")).toHaveText("48 69 0d 0a ff", { timeout: 20_000 });
+  expect((await part(page, "uart"))?.terminal).toEqual([0x48, 0x69, 0x0d, 0x0a, 0xff]);
+  // Without the box the same line is text again.
+  await page.getByTestId("terminal-hex").uncheck();
+  expect(await sim(page, (api) => api.terminalInput("uart"))).toEqual({ hex: false, error: null });
 });
 
 test("скорость детали 9600 при схеме на 115 200 даёт baudMismatch с оценкой в пределах 5%", async ({ page }) => {

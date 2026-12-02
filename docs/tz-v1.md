@@ -805,8 +805,8 @@ The built-in 20K buttons are described with `idle: "release"`. A project without
 - Sending to the FPGA: the command `send` with `{ "bytes": [72, 105] }` queues the bytes (at most 65,536 bytes, the excess is dropped); the part puts them on `toFpga` by wake-ups. The same bytes can be sent in PART_DATA (channel 0). The idle line holds 1.
 - Event `baudMismatch`: the shortest pulse among the last 64 edges is shorter than a bit by more than 10%, or is longer than a bit and not a multiple of it (with the same tolerance; a pulse longer than nine bits cannot be a frame). A pulse of a whole number of bits at the right speed comes from bytes without single bits; this is not an error (decision 75). The event data holds an estimate of the real speed `baud` and the part setting `setting`. The event is issued at most once per second of simulation time. This is a common beginner error (a wrong divisor), and the hint names it.
 - State: three u32 numbers: bytes received, bytes sent, queue length.
-- The `lineEnding` setting acts in the interface: its bytes are appended to the terminal input line.
-- Widget: an icon on the board (a click opens the terminal tab) and the terminal tab: output, input line, display as text or as hexadecimal codes, clearing, saving the log to a file. The log starts anew together with the simulation (reset, `configure`, new build) and holds at most 256 KB: on overflow the second half stays.
+- The `lineEnding` setting acts in the interface: its bytes are appended to the terminal input line in the text mode.
+- Widget: an icon on the board (a click opens the terminal tab) and the terminal tab: output, input line, display as text or as hexadecimal codes, clearing, saving the log to a file. The "Hex" box switches the input line too: it takes bytes as one or two hexadecimal digits separated by spaces (`48 65 6C 0D`) and sends exactly them, without a line ending; an invalid fragment is named under the line and the line is not sent (decision 197). The log starts anew together with the simulation (reset, `configure`, new build) and holds at most 256 KB: on overflow the second half stays.
 
 ### 6.4. WS2812 (`ws2812`)
 
