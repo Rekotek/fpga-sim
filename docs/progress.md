@@ -172,6 +172,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-12-03.** The testbench waveform shows X and Z (an X band, a Z line, x and z in the values), a `$dumpoff`
   span as X, and its "Signal" button adds any file signal beyond the first 100 (decision 200, the author chose four
   states and the button). Deployed on 2026-12-03.
+- **2026-12-03.** The author's task: the items of "Open: deferred → Server and core". `$finish` in a design without
+  a clock is noticed: `settle()` reports it, and the next run or step ends the model with `MODEL_FINISH`; an
+  input-driven `$finish` ends it at the press (decision 201). Core 0.2.3. Needs `make deploy-server`.
 
 ## Deployments
 
@@ -285,7 +288,6 @@ Server and core:
 
 - `fpgasim-admin db restore` is not checked on the VPS; the server tests check it on a local
   database.
-- `$finish` in a design without a clock is not noticed (decision 29).
 - The 2 MB limit is not checked when polling a folder; an IndexedDB failure during the walk is shown
   as an unavailable folder (decision 100).
 

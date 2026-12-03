@@ -51,7 +51,7 @@ public:
     virtual void reset() = 0;                 // the model is created anew; all outputs count as changed
     virtual void setClockPort(int port) = 0;  // -1: no clock
     virtual void setInputBit(int port, uint32_t bit, bool level) = 0;
-    virtual void settle() = 0;                                   // recompute after inputs change
+    virtual bool settle() = 0;  // recompute after inputs change; true: the model has called $finish
     virtual RunResult run(uint64_t maxHalfSteps) = 0;            // inner clock loop
     virtual void readPort(int port, uint32_t* words) const = 0;  // wordsFor(width) words, least significant first
     virtual void readSignal(uint32_t sig, uint32_t* words) const = 0;

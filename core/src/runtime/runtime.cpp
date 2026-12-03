@@ -333,6 +333,7 @@ private:
     std::vector<int> queue_;  // nets whose level must be recomputed
     bool inputsDirty_ = false;
     bool initializing_ = false;  // initial setting of levels: no switching and no edges
+    bool settleFinished_ = false;  // the model called $finish in settle(): advance() ends the run
 
     Time chunkStart_ = 0;
     uint64_t chunkHalfStart_ = 0;
@@ -974,7 +975,7 @@ bool Runtime::Impl::settleAll() {
             resolve(net);
         }
         if (inputsDirty_) {
-            engine_->settle();
+            if (engine_->settle()) settleFinished_ = true;
             inputsDirty_ = false;
         }
         const std::span<const int> changed = engine_->changedOutputs();
@@ -1035,6 +1036,7 @@ void Runtime::Impl::restart() {
     wakes_.clear();
     queue_.clear();
     inputsDirty_ = false;
+    settleFinished_ = false;
     carry_ = 0;
     engine_->reset();
     engine_->setClockPort(clocked_ ? clockPort_ : -1);
@@ -1081,6 +1083,12 @@ void Runtime::Impl::finishModel() {
 // if the real-time budget ran out.
 bool Runtime::Impl::advance(Time target, bool stopOnChange, double deadlineMs) {
     while (run_ != Run::Finished) {
+        // $finish outside the clock loop: from `initial` on the first evaluation or from a block driven by an input.
+        // A design without a clock has no other way to finish; the run ends at the current moment.
+        if (settleFinished_) {
+            finishModel();
+            return true;
+        }
         Time stop = target;
         if (!wakes_.empty() && wakes_.front().t < stop) stop = wakes_.front().t;
         if (clocked_) {

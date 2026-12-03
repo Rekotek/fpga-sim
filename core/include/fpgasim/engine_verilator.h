@@ -79,10 +79,11 @@ public:
         if (!evaluated_ && alias_[port]) writeBit(alias_[port], bit, level);
     }
 
-    void settle() override {
+    bool settle() override {
         evaluated_ = true;
         top_->eval();
         self().outputsChanged();
+        return ctx_->gotFinish();
     }
 
     RunResult run(uint64_t maxHalfSteps) override {

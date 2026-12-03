@@ -1,0 +1,11 @@
+{
+  "build": { "status": "ok", "codes": [] },
+  "run": { "ps": "4000000000" },
+  "actions": [{ "atPs": "1000000000", "part": "s1", "cmd": "press" }],
+  "nets": {
+    "15": { "toggles": 1, "level": 0 }
+  },
+  "parts": {},
+  "notices": ["MODEL_FINISH"],
+  "cycle": 0
+}
