@@ -174,7 +174,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   states and the button). Deployed on 2026-12-03.
 - **2026-12-03.** The author's task: the items of "Open: deferred → Server and core". `$finish` in a design without
   a clock is noticed: `settle()` reports it, and the next run or step ends the model with `MODEL_FINISH`; an
-  input-driven `$finish` ends it at the press (decision 201). Core 0.2.3. Needs `make deploy-server`.
+  input-driven `$finish` ends it at the press (decision 201). Core 0.2.3. Checked in a browser on `make dev`: the
+  `buttons` example with `initial $finish` ends at t = 0 on "Run", with `always @* if (btn1) $finish` at the S1 press.
+  Needs `make deploy-server`.
 
 ## Deployments
 
