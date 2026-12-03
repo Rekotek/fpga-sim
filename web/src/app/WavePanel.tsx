@@ -43,6 +43,7 @@ import {
   removeRecordSignal,
   removeVcdRow,
   setRecordSettings,
+  setWaveRadix,
   startRecord,
   stopRecord,
 } from "./actions";
@@ -449,8 +450,7 @@ function Names({ names, vcd }: { names: readonly string[]; vcd: boolean }) {
             disabled={widthOf(name) === 1}
             onChange={(value) => {
               if (!isRadix(value)) return;
-              waves.radix.set(name, value);
-              touchWaves();
+              setWaveRadix(name, value);
               redraw((n) => n + 1);
             }}
             options={RADIXES.map((radix) => ({ value: radix, label: t(`radix.short.${radix}`) }))}

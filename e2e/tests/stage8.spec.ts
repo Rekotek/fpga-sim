@@ -85,7 +85,10 @@ test("дерево сигналов blink3: только порты по умо�
   await page.getByTestId("signals-show-internal").click();
   await expect.poll(() => sim(page, (api) => api.signals().length), { timeout: 60_000 }).toBeGreaterThan(2);
   await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
-  expect(await savedConfig(page)).toEqual({ format: 1, design: { visibility: "all" } });
+  expect(await savedConfig(page)).toEqual({
+    format: 1,
+    design: { visibility: "all" },
+  });
   await expect(page.getByTestId("signals-show-internal")).toHaveCount(0);
   const paths = async (): Promise<string[]> => (await sim(page, (api) => api.signals())).map((s) => s.path);
   expect(await paths()).toEqual(expect.arrayContaining(["top.cnt_a", "top.cnt_b", "top.cnt_c", "top.q"]));
@@ -114,9 +117,51 @@ test("дерево сигналов blink3: только порты по умо�
   const signals = await sim(page, (api) => api.signals());
   expect(signals.map((s) => s.path)).toEqual(["top.clk", "top.led"]);
   expect(signals.every((s) => s.kind === "port")).toBe(true);
+  // The collapsed group stays collapsed after the build (decision 198).
+  const top = page.locator('[data-testid="signal-group"][data-name="top"]');
+  await expect(top).toHaveAttribute("aria-expanded", "false");
+  await expect(signalRow(page, "top.led")).toHaveCount(0);
+  await top.click();
   await expect(signalRow(page, "top.led")).toBeVisible();
   await expect(signalRow(page, "top.cnt_a")).toHaveCount(0);
   await expect(page.getByTestId("signals")).toContainText("только порты");
+});
+
+test("основание строки осциллограммы и свёрнутые группы дерева переживают перезагрузку страницы", async ({ page }) => {
+  await openExample(page, "blink3");
+  await addToRecord(page, ["top.cnt_a"]);
+  await page.locator('[data-testid="signal-group"][data-name="pin:"]').click();
+  await expect(signalRow(page, "pin:15")).toHaveCount(0);
+  await page.getByTestId("tab-waves").click();
+  await choose(waveRow(page, "top.cnt_a").getByTestId("wave-radix"), "bin");
+  expect((await view(page)).radix).toEqual({ "top.cnt_a": "bin" });
+  expect(await sim(page, (api) => api.treeClosed())).toEqual(["pin:"]);
+
+  // Decision 198: the view is kept in the browser per project, not in fpgasim.json.
+  const config = await savedConfig(page);
+  expect(Object.keys(config).sort()).toEqual(["design", "format", "record"]);
+  expect(JSON.stringify(config)).not.toMatch(/radix|"bin"|"pin:"/);
+  await page.reload();
+  await expect(page.getByTestId("project-name")).toHaveText("blink3");
+  expect((await view(page)).radix).toEqual({ "top.cnt_a": "bin" });
+  expect(await sim(page, (api) => api.treeClosed())).toEqual(["pin:"]);
+  expect(await build(page)).toBe("ok");
+  await page.getByTestId("tab-waves").click();
+  await expect(waveRow(page, "top.cnt_a").getByTestId("wave-radix")).toHaveAttribute("data-value", "bin");
+  await page.getByTestId("tab-signals").click();
+  await expect(signalRow(page, "top.cnt_a")).toBeVisible();
+  await expect(page.locator('[data-testid="signal-group"][data-name="pin:"]')).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(signalRow(page, "pin:15")).toHaveCount(0);
+
+  // Expanding the group again is remembered too.
+  await page.locator('[data-testid="signal-group"][data-name="pin:"]').click();
+  await expect(signalRow(page, "pin:15")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("project-name")).toHaveText("blink3");
+  expect(await sim(page, (api) => api.treeClosed())).toEqual([]);
 });
 
 test("наблюдение: top.cnt_a после шага на 1000 тактов от начала равен 1000", async ({ page }) => {
@@ -134,7 +179,12 @@ test("наблюдение: top.cnt_a после шага на 1000 тактов
   ]);
 
   await stepCycles(page, 1000);
-  expect((await watch())[0]).toEqual({ signal: "top.cnt_a", radix: "dec", value: "1000", text: "1000" });
+  expect((await watch())[0]).toEqual({
+    signal: "top.cnt_a",
+    radix: "dec",
+    value: "1000",
+    text: "1000",
+  });
   const row = page.locator('[data-testid="watch-row"][data-name="top.cnt_a"]');
   await expect(row.getByTestId("watch-value")).toHaveText("1000");
 
@@ -160,7 +210,11 @@ test("наблюдение: top.cnt_a после шага на 1000 тактов
   await expect.poll(() => sim(page, (api) => api.state().run)).toBe("running");
   expect(await build(page)).toBe("ok");
   await expect.poll(() => sim(page, (api) => api.state().run)).toBe("running");
-  await expect.poll(async () => Number((await watch())[0]?.value ?? "0"), { timeout: 15_000 }).toBeGreaterThan(1000);
+  await expect
+    .poll(async () => Number((await watch())[0]?.value ?? "0"), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(1000);
   expect(await sim(page, (api) => api.bottomTab())).toBe("signals");
   await page.getByTestId("pause").click();
   await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
@@ -206,7 +260,12 @@ test("запись в режиме window с условием по фронту 
     { name: "pin:15", width: 1, changes: 0, initial: "0", last: "0" },
     { name: "top.q", width: 3, changes: 0, initial: "1", last: "1" },
   ]);
-  expect(await record(page)).toMatchObject({ state: "done", changes: 0, fromPs: got?.fromPs, error: null });
+  expect(await record(page)).toMatchObject({
+    state: "done",
+    changes: 0,
+    fromPs: got?.fromPs,
+    error: null,
+  });
   await expect(page.getByTestId("wave-status")).toContainText("Запись окончена. Изменений: 0, участок 1 мс");
 });
 
@@ -228,7 +287,13 @@ test("кольцо на 1000 изменений после 10 000 изменен
   const got = await wave(page);
   // The ring holds the last 1000 changes: values 9001...10000; at the start of the span the counter equals 9000.
   expect(got?.signals).toEqual([
-    { name: "top.cnt_a", width: 25, changes: 1000, initial: "9000", last: "10000" },
+    {
+      name: "top.cnt_a",
+      width: 25,
+      changes: 1000,
+      initial: "9000",
+      last: "10000",
+    },
     { name: "pin:15", width: 1, changes: 0, initial: "1", last: "1" },
   ]);
   expect(BigInt(got?.fromPs ?? "0")).toBe(edgePs(9000n));
@@ -281,13 +346,25 @@ test("кольцо на 1000 изменений после 10 000 изменен
     timescale: string;
     fromPs: string;
     changes: number;
-    signals: { name: string; width: number; changes: number; initial: string; last: string }[];
+    signals: {
+      name: string;
+      width: number;
+      changes: number;
+      initial: string;
+      last: string;
+    }[];
   };
   expect(foreign.timescale).toBe("1ps");
   expect(foreign.changes).toBe(1000);
   expect(foreign.fromPs).toBe(got?.fromPs);
   expect(foreign.signals).toEqual([
-    { name: "top.cnt_a", width: 25, changes: 1000, initial: "9000", last: "10000" },
+    {
+      name: "top.cnt_a",
+      width: 25,
+      changes: 1000,
+      initial: "9000",
+      last: "10000",
+    },
     { name: "pins.pin15", width: 1, changes: 0, initial: "1", last: "1" },
   ]);
 
@@ -324,7 +401,12 @@ test("shift_chain: с «<=» значение сдвигается на разр
   await choose(waveRow(page, "top.u_good.q").getByTestId("wave-radix"), "bin");
   await choose(waveRow(page, "top.u_bad.q").getByTestId("wave-radix"), "bin");
   const canvas = page.getByTestId("wave-canvas");
-  const box = (await canvas.boundingBox()) ?? { x: 0, y: 0, width: 1, height: 1 };
+  const box = (await canvas.boundingBox()) ?? {
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+  };
   const before = await view(page);
   // A click at a moment between the first and the second shift.
   const at = (Number(shift(1n)) + Number(shift(2n))) / 2;
@@ -363,7 +445,12 @@ test("панель осциллограмм: масштаб, сдвиг, кур�
   expect(full.fromPs).toBeLessThan(0);
   expect(full.toPs).toBeGreaterThan(2.1e12);
   const canvas = page.getByTestId("wave-canvas");
-  const box = (await canvas.boundingBox()) ?? { x: 0, y: 0, width: 1, height: 1 };
+  const box = (await canvas.boundingBox()) ?? {
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+  };
   // The wheel zooms in around the pointer.
   await page.mouse.move(box.x + box.width / 2, box.y + 30);
   await page.mouse.wheel(0, -400);
@@ -383,13 +470,19 @@ test("панель осциллограмм: масштаб, сдвиг, кур�
   await page.keyboard.press("-");
   expect((await view(page)).toPs - (await view(page)).fromPs).toBeGreaterThan(panned.toPs - panned.fromPs);
   await page.keyboard.press("f");
-  expect(await view(page)).toMatchObject({ fromPs: full.fromPs, toPs: full.toPs });
+  expect(await view(page)).toMatchObject({
+    fromPs: full.fromPs,
+    toPs: full.toPs,
+  });
   await page.getByTestId("wave-fit").click();
 
   // Two cursors: time difference and frequency. The period of led[0] is 1 s.
   const xOf = (ps: number): number => ((ps - full.fromPs) * box.width) / (full.toPs - full.fromPs);
   await canvas.click({ position: { x: xOf(0.6e12), y: 10 } });
-  await canvas.click({ position: { x: xOf(1.6e12), y: 10 }, modifiers: ["Shift"] });
+  await canvas.click({
+    position: { x: xOf(1.6e12), y: 10 },
+    modifiers: ["Shift"],
+  });
   const cursors = await view(page);
   expect(Math.abs((cursors.cursorB ?? 0) - (cursors.cursorA ?? 0) - 1e12)).toBeLessThan(5e9);
   await expect(page.getByTestId("wave-cursors")).toContainText("Δ");
@@ -407,6 +500,8 @@ test("панель осциллограмм: масштаб, сдвиг, кур�
   await expect.poll(() => view(page).then((v) => v.rows)).toEqual(["top.q", "pin:15", "pin:16"]);
   await waveRow(page, "pin:15").getByTestId("wave-remove").click();
   await expect.poll(() => view(page).then((v) => v.rows)).toEqual(["top.q", "pin:16"]);
-  expect((await savedConfig(page)).record).toMatchObject({ signals: ["top.q", "pin:16"] });
+  expect((await savedConfig(page)).record).toMatchObject({
+    signals: ["top.q", "pin:16"],
+  });
   await expect(page.getByTestId("wave-row")).toHaveCount(2);
 });

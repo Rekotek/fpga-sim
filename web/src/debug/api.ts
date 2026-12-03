@@ -124,7 +124,10 @@ export interface DebugApi {
     cursorB: number | null;
     rows: string[];
     vcd: string | null;
+    radix: Record<string, string>; // rows with a chosen radix; the others show "hex" (remembered, decision 198)
   };
+  // Keys of the collapsed signal tree groups ("pin:" is the board pins group); remembered per project.
+  treeClosed(): string[];
   // Testbench: files by the server response (null means there was no response), the selected file and the last run.
   // status: "none", "running", "ok", "failed", "timeout", "error"; vcd is the waveform file path.
   testbench(): {

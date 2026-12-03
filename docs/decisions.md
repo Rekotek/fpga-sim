@@ -264,6 +264,7 @@ starts with a pointer to a later decision.
 - 195. Board devices on the drawing; parts placed after the Sipeed photo
 - 196. The projects-screen menu is named "Examples and lessons"; the examples stand before the lessons
 - 197. Byte codes in the terminal input line; the log is not kept between runs
+- 198. Waveform row radixes and collapsed tree groups are remembered in the browser
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -1608,7 +1609,7 @@ criteria. The core code and the protocol did not change, and `core/VERSION` stay
   the probe net. All nets are shown, because recording accepts any net of `configure`, and the
   probe is only a way to add a free pin to it.
 - The screen shows at most 400 tree rows. Search finds the rest. The expansion of groups is not
-  remembered.
+  remembered. *Changed on 2026-12-03: it is remembered per project in the browser, decision 198.*
 - **The watch** is stored in the `watch` field of `fpgasim.json`. Without a `radix` field, the
   number system is decimal: the learner compares a counter with the number of clock cycles. The
   default is recorded in spec section 2.2.
@@ -3641,3 +3642,24 @@ the Sipeed photo ("move the parts after the Sipeed photo").
   `e2e/tests/stage7.spec.ts` (the error, the disabled button, the echo of five bytes without a line ending).
 - **The log between runs:** the queue item "keeping the terminal log between runs" is dropped. The author, 2026-11-30:
   the log starting anew with each run is right (decision 80), and the history is kept by "Save log".
+
+### 198. Waveform row radixes and collapsed tree groups are remembered in the browser
+
+2026-12-03. The item of "Open: deferred → Interface": the radix of a waveform row and the expansion of tree groups
+were lost on every project opening (decision 82). The author chose the storage on 2026-12-03: the browser.
+
+- **Where:** `localStorage` under the key `fpgasim.waves.<project id>`, the value
+  `{ "radix": { "<row>": "bin" }, "closed": ["<group key>"] }`. As with the workspace layout (decision 57), the key
+  is erased when the project is deleted or replaced, and a change does not touch the project modification time.
+- **Not in `fpgasim.json`:** the format and the schema stay as they are. The cost: the view does not travel with an
+  archive, a folder or to another computer. A radix in `record.signals` was weighed: it would change the format,
+  while the watch list already keeps its own radix in the project (decision 82).
+- **What is kept:** the radix of each row the user changed (the others show `hex`) and the collapsed groups; groups
+  are open by default, so an expanded group is simply absent from the list. A radix of a removed row stays in the
+  value: the row may come back.
+- **Within a session too:** before, the collapsed groups were state of the tree component and were lost when the
+  "Signals" panel was built anew (a rebuild in another visibility mode). Now a collapsed group stays collapsed
+  after a build; the stage 8 tree test checks this and expands the group by hand.
+- **Code:** `web/src/wave/memory.ts`; the project opening fills `waves.radix` and the state field `treeClosed`;
+  `setWaveRadix` and `setTreeClosed` in `actions.ts` save. `window.__fpgasim.waveView().radix` and
+  `treeClosed()`. Tests: `web/src/wave/memory.test.ts`, the stage 8 test with page reloads.

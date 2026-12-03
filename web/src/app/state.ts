@@ -160,6 +160,7 @@ export interface AppState {
   stepping: boolean; // a step has started and not finished
   checks: number; // number of finished /v1/check checks since the project opened
   layout: Layout;
+  treeClosed: string[]; // collapsed groups of the signal tree, remembered per project (decision 198)
   bottomTab: BottomTab; // bottom panel tab
   fileDrop: boolean; // files from disk are being dragged over the workspace (decision 166)
   config: ProjectConfig | null; // the saved fpgasim.json; null — the file does not parse
@@ -228,6 +229,7 @@ export const useApp = create<AppState>(() => ({
   stepping: false,
   checks: 0,
   layout: DEFAULT_LAYOUT,
+  treeClosed: [],
   bottomTab: "messages",
   fileDrop: false,
   config: { format: 1 },
