@@ -21,8 +21,9 @@ fix 14–15 and further"). Done: moving parts and wiring from pin terminals (dec
 waveform above 100,000 changes (decision 199), the testbench waveform's X and Z and its signals beyond 100
 (decision 200). Left in the interface list: the Surfer evaluation and a third visibility mode. The design work
 (a part dialog on a click, WS2812 size) is the designer's,
-the author did not name it. Whether the server and core items belong to "further" is to be asked when
-the interface items are done. Other open items are in the "Open" sections below. The postponed work of
+the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
+`$finish` without a clock is done (decision 201); the folder polling limits and `db restore` on the VPS are left.
+Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge: do not start without the author's command.
 
