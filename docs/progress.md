@@ -22,7 +22,7 @@ waveform above 100,000 changes (decision 199), the testbench waveform's X and Z 
 (decision 200). Left in the interface list: the Surfer evaluation and a third visibility mode. The design work
 (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
-`$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done; `db restore` on the
+`$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done and deployed; `db restore` on the
 VPS is left (the author chose the folder item over a check on a copy of the database).
 Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
@@ -178,18 +178,22 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   a clock is noticed: `settle()` reports it, and the next run or step ends the model with `MODEL_FINISH`; an
   input-driven `$finish` ends it at the press (decision 201). Core 0.2.3. Checked in a browser on `make dev`: the
   `buttons` example with `initial $finish` ends at t = 0 on "Run", with `always @* if (btn1) $finish` at the S1 press.
-  Needs `make deploy-server`.
+  Deployed on 2026-12-03 (server `20261203-2136-38e5d46`).
 - **2026-12-03.** Folder polling (decision 202): over 2 MB a strip warns at once that the server will not accept the
   build, the files stay in the project; a browser storage failure during a scan is shown in the strip and no longer
-  disconnects the folder. Checked in a browser on `make dev` (a folder of 2.2 MB, an IndexedDB failure). Needs
-  `make deploy-web`.
+  disconnects the folder. Checked in a browser on `make dev` (a folder of 2.2 MB, an IndexedDB failure). Deployed on
+  2026-12-03 (static files `20261203-2158-38e5d46`).
 
 ## Deployments
 
-Now (2026-12-03): static files `20261203-1030-cd3e177` (decisions 197–200: byte codes in the terminal line, the
+Now (2026-12-03): build server `20261203-2136-38e5d46` (core 0.2.3, `$finish` without a clock, decision 201) and
+static files `20261203-2158-38e5d46` (folder polling warnings, decision 202; the label is UTC time). After the server
+deployment `make e2e-prod` with the account variables gave 38 passed, after the static files again 38 passed. The
+previous server deployment, the rollback target, is now `20261130-1731-69a5950`.
+The previous static files are `20261203-1030-cd3e177` (decisions 197–200: byte codes in the terminal line, the
 waveform view remembered in the browser, the live waveform above 100,000 changes, X and Z and signals beyond 100 in
-the testbench waveform; the label is UTC time) and build server `20261130-1731-69a5950`; after them `make e2e-prod`
-with the account variables gave 38 passed.
+the testbench waveform) with build server `20261130-1731-69a5950`; after them `make e2e-prod` with the account
+variables gave 38 passed.
 The previous static files are `20261130-2357-f048ea6` (the button "Examples and lessons", decision 196); after
 them `make e2e-prod` with the account variables gave 37 passed and 1 failed: `prod/accounts.spec.ts:44` hit its
 2-minute timeout; a rerun of `prod/accounts.spec.ts` passed (2 of 2, 2.6 s). The cause of the timeout is not found. The production page shows the new label.
