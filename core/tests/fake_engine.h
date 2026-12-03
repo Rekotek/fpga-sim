@@ -37,7 +37,7 @@ public:
         reset();
     }
 
-    uint64_t finishAtCycle = 0;  // 0: the model never finishes
+    uint64_t finishAtCycle = 0;   // 0: the model never finishes
     bool finishOnSettle = false;  // like `initial $finish`: the first evaluation finishes the model
     uint32_t finishOnBtn = 0;     // like `always @* if (btn == N) $finish`; 0: never
     int resets = 0;

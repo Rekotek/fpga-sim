@@ -332,7 +332,7 @@ private:
     uint64_t wakeSeq_ = 0;
     std::vector<int> queue_;  // nets whose level must be recomputed
     bool inputsDirty_ = false;
-    bool initializing_ = false;  // initial setting of levels: no switching and no edges
+    bool initializing_ = false;    // initial setting of levels: no switching and no edges
     bool settleFinished_ = false;  // the model called $finish in settle(): advance() ends the run
 
     Time chunkStart_ = 0;
