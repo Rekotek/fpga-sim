@@ -47,6 +47,7 @@
   --wave-grid: #e4e7eb;
   --wave-cursor-a: #c0271d;
   --wave-cursor-b: #a15c00;
+  --wave-unknown: rgba(192, 39, 29, 0.22); /* a span in X, decision 200 */
   /* Board drawing labels outside the board. */
   --board-label: #4a515c;
   --board-pin-label: #3a4048;
@@ -98,6 +99,7 @@
   --wave-grid: #262c36;
   --wave-cursor-a: #f0736a;
   --wave-cursor-b: #e0a341;
+  --wave-unknown: rgba(240, 115, 106, 0.28);
   --board-label: #9aa4b2;
   --board-pin-label: #aeb7c4;
   --board-field: #1b2029;

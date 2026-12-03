@@ -176,7 +176,8 @@ export interface AppState {
   testbench: TestbenchState;
   // The waveform panel shows a testbench VCD file: the panel rows in order, and the testbench file.
   // null — the panel shows the core recording, rows come from record.signals.
-  vcdWave: { file: string; rows: string[]; hidden: number } | null;
+  // names: all signals of the file in file order; rows: those in the panel (decision 200).
+  vcdWave: { file: string; rows: string[]; names: string[] } | null;
   folder: FolderState | null; // null — the project is in the browser
   transfer: TransferReport | null;
 }

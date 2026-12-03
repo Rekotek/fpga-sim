@@ -104,7 +104,8 @@ export interface DebugApi {
     error: string | null;
   } | null;
   // Waveform in memory: the source, the span, the change count (without values at the span start)
-  // and signals; initial and last are the values at the span start and end as decimal strings.
+  // and signals; initial and last are the values at the span start and end as decimal strings ("x" or "z" for
+  // a value with X or Z bits, decision 200).
   wave(): {
     source: string;
     fromPs: string;
@@ -112,9 +113,10 @@ export interface DebugApi {
     changes: number;
     signals: { name: string; width: number; changes: number; initial: string; last: string }[];
   } | null;
-  // Waveform signal changes in order: time in ps and the value as decimal strings.
+  // Waveform signal changes in order: time in ps and the value as decimal strings ("x" or "z" for a value with
+  // X or Z bits; then bits is the binary text with x and z, decision 200).
   // from is the index of the first change (from zero), count is how many to return (1000 by default).
-  waveChanges(name: string, from?: number, count?: number): { t: string; v: string }[];
+  waveChanges(name: string, from?: number, count?: number): { t: string; v: string; bits?: string }[];
   // Waveform view window, cursors (ps) and panel rows in order. vcd is the testbench file
   // whose waveform the panel shows; null means the panel shows the core record.
   waveView(): {
@@ -124,6 +126,7 @@ export interface DebugApi {
     cursorB: number | null;
     rows: string[];
     vcd: string | null;
+    vcdHidden: number; // testbench file signals that are not panel rows (decision 200)
     radix: Record<string, string>; // rows with a chosen radix; the others show "hex" (remembered, decision 198)
   };
   // Keys of the collapsed signal tree groups ("pin:" is the board pins group); remembered per project.

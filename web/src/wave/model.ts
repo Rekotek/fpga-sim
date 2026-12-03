@@ -4,7 +4,7 @@
 // Time is stored as a number of picoseconds (Float64Array): it is exact up to 2^53 ps, which is 2.5 hours of
 // simulation time. This way drawing and time search work without bigint (decision 83).
 import type { Trace } from "../sim/protocol";
-import { wordsToBigInt } from "./format";
+import { formatState, wordsToBigInt, type Radix } from "./format";
 
 export interface WaveSignal {
   name: string; // signal path or pin:N
@@ -12,6 +12,9 @@ export interface WaveSignal {
   words: number; // 32-bit words per value
   times: Float64Array; // times[0] is the span start, then change times in ascending order
   values: Uint32Array; // `words` words per times entry, least significant word first
+  // Bits in the states X and Z (a testbench VCD file only, decision 200): the same layout as values. A set bit
+  // is unknown; its bit in values tells which: 0 is X, 1 is Z. Absent: the signal has only 0 and 1.
+  unknown?: Uint32Array;
 }
 
 export interface WaveModel {
@@ -38,6 +41,14 @@ export const modelChanges = (model: WaveModel): number =>
 export const valueAt = (signal: WaveSignal, index: number): bigint =>
   wordsToBigInt(signal.values, index * signal.words, signal.words);
 
+// The X and Z bits of an entry (decision 200); 0n if all bits are 0 or 1.
+export const unknownAt = (signal: WaveSignal, index: number): bigint =>
+  signal.unknown ? wordsToBigInt(signal.unknown, index * signal.words, signal.words) : 0n;
+
+// The text of an entry in the radix, with x and z (decision 200).
+export const entryText = (signal: WaveSignal, index: number, radix: Radix): string =>
+  formatState(valueAt(signal, index), unknownAt(signal, index), signal.width, radix);
+
 // Index of the last entry with a time not later than t; 0 if t is before the span start.
 export function indexAt(signal: WaveSignal, t: number): number {
   const times = signal.times;
@@ -51,10 +62,12 @@ export function indexAt(signal: WaveSignal, t: number): number {
   return low;
 }
 
-// Accumulator of one signal: arrays grow as the source is read.
+// Accumulator of one signal: arrays grow as the source is read. unknown: the X and Z bits (decision 200).
 export class SignalBuilder {
   private readonly times: number[] = [];
   private readonly values: number[] = [];
+  // Created with the first X or Z bit: a core recording never has them.
+  private unknown: number[] | null = null;
   readonly words: number;
 
   constructor(
@@ -68,27 +81,39 @@ export class SignalBuilder {
     return this.times.length;
   }
 
-  add(time: number, words: ArrayLike<number>): void {
+  add(time: number, words: ArrayLike<number>, unknown?: ArrayLike<number>): void {
+    const at = this.values.length;
     this.times.push(time);
     for (let k = 0; k < this.words; k += 1) this.values.push((words[k] ?? 0) >>> 0);
+    if (!unknown && !this.unknown) return;
+    let any = this.unknown !== null;
+    for (let k = 0; k < this.words && !any; k += 1) any = (unknown?.[k] ?? 0) >>> 0 !== 0;
+    if (!any) return;
+    this.unknown ??= new Array<number>(at).fill(0);
+    for (let k = 0; k < this.words; k += 1) this.unknown.push((unknown?.[k] ?? 0) >>> 0);
   }
 
   // Whether the value equals the last recorded one.
-  sameAsLast(words: ArrayLike<number>): boolean {
+  sameAsLast(words: ArrayLike<number>, unknown?: ArrayLike<number>): boolean {
     const at = this.values.length - this.words;
     if (at < 0) return false;
-    for (let k = 0; k < this.words; k += 1) if (this.values[at + k] !== (words[k] ?? 0) >>> 0) return false;
+    for (let k = 0; k < this.words; k += 1) {
+      if (this.values[at + k] !== (words[k] ?? 0) >>> 0) return false;
+      if ((this.unknown?.[at + k] ?? 0) !== (unknown?.[k] ?? 0) >>> 0) return false;
+    }
     return true;
   }
 
   build(name = this.name): WaveSignal {
-    return {
+    const signal: WaveSignal = {
       name,
       width: this.width,
       words: this.words,
       times: Float64Array.from(this.times),
       values: Uint32Array.from(this.values),
     };
+    if (this.unknown) signal.unknown = Uint32Array.from(this.unknown);
+    return signal;
   }
 }
 

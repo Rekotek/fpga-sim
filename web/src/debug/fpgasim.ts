@@ -16,10 +16,11 @@ import {
   syncNow,
   syncReport,
   watchRows,
+  vcdHidden,
 } from "../app/actions";
 import { recordSettings } from "../wave/config";
 import { formatValue } from "../wave/format";
-import { modelChanges, signalChanges, valueAt } from "../wave/model";
+import { entryText, modelChanges, signalChanges, unknownAt } from "../wave/model";
 import { waves } from "../wave/session";
 import { diagnosticExplain, diagnosticLevel, diagnosticText, visibleDiagnostics } from "../app/diagnostics";
 import { helpState } from "../app/HelpDialog";
@@ -147,17 +148,23 @@ export const api: DebugApi = {
         name: s.name,
         width: s.width,
         changes: signalChanges(s),
-        initial: valueAt(s, 0).toString(),
-        last: valueAt(s, s.times.length - 1).toString(),
+        initial: entryText(s, 0, "dec"),
+        last: entryText(s, s.times.length - 1, "dec"),
       })),
     };
   },
   waveChanges(name, from = 0, count = 1000) {
     const signal = waves.model?.signals.find((s) => s.name === name);
-    const out: { t: string; v: string }[] = [];
+    const out: { t: string; v: string; bits?: string }[] = [];
     if (!signal) return out;
     for (let i = from + 1; i < signal.times.length && out.length < count; i += 1) {
-      out.push({ t: String(signal.times[i]), v: valueAt(signal, i).toString() });
+      // An entry with X or Z bits: v is x or z, bits shows each bit (decision 200).
+      const v = entryText(signal, i, "dec");
+      out.push(
+        unknownAt(signal, i) === 0n
+          ? { t: String(signal.times[i]), v }
+          : { t: String(signal.times[i]), v, bits: entryText(signal, i, "bin") },
+      );
     }
     return out;
   },
@@ -168,6 +175,7 @@ export const api: DebugApi = {
     cursorB: waves.cursorB,
     rows: useApp.getState().vcdWave?.rows ?? recordSettings(useApp.getState().config).signals,
     vcd: useApp.getState().vcdWave?.file ?? null,
+    vcdHidden: vcdHidden(useApp.getState().vcdWave),
     radix: Object.fromEntries(waves.radix),
   }),
   treeClosed: () => useApp.getState().treeClosed,

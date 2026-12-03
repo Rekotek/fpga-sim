@@ -1,7 +1,7 @@
 // VCD file (spec section 9.6): export of the waveform model and parsing a file into the same model.
 // The export time step is 1 ps. Parsing targets Icarus Verilog files (testbench)
 // and the program's own export.
-import { SignalBuilder, valueAt, wordsFor, type WaveModel, type WaveSignal } from "./model";
+import { SignalBuilder, unknownAt, valueAt, type WaveModel, type WaveSignal } from "./model";
 
 // Signal name in VCD: scopes by the dots of the path. A board pin pin:N is written as pins.pinN:
 // third-party programs read a colon in a VCD variable name differently (decision 84).
@@ -23,9 +23,22 @@ function idCode(index: number): string {
   return code;
 }
 
+// A value line; X and Z bits are written as x and z (decision 200).
 function valueLine(signal: WaveSignal, index: number, code: string): string {
-  if (signal.width === 1) return `${String((signal.values[index * signal.words] ?? 0) & 1)}${code}\n`;
-  return `b${valueAt(signal, index).toString(2)} ${code}\n`;
+  if (signal.width === 1 && !signal.unknown)
+    return `${String((signal.values[index * signal.words] ?? 0) & 1)}${code}\n`;
+  const value = valueAt(signal, index);
+  const unknown = unknownAt(signal, index);
+  const bit = (n: number): string => {
+    const mask = 1n << BigInt(n);
+    if (unknown & mask) return value & mask ? "z" : "x";
+    return value & mask ? "1" : "0";
+  };
+  if (signal.width === 1) return `${bit(0)}${code}\n`;
+  if (unknown === 0n) return `b${value.toString(2)} ${code}\n`;
+  let bits = "";
+  for (let n = signal.width - 1; n >= 0; n -= 1) bits += bit(n);
+  return `b${bits} ${code}\n`;
 }
 
 interface Scope {
@@ -100,19 +113,36 @@ interface Target {
   builder: SignalBuilder;
 }
 
-// Value words from a VCD bit string. The simulator has no X and Z states (spec section 9.3):
-// such bits read as 0.
-function bitsToWords(bits: string, words: number): number[] {
-  const out = new Array<number>(words).fill(0);
-  for (let i = 0; i < bits.length; i += 1) {
-    const bit = bits.length - 1 - i; // bit index from the least significant
-    if (bits[i] === "1" && bit < words * 32) out[bit >> 5] = ((out[bit >> 5] ?? 0) | (1 << (bit & 31))) >>> 0;
-  }
-  return out;
+// Value words from a VCD bit string, with the X and Z bits apart (decision 200): a set unknown bit is X or Z,
+// its value bit tells which (0: X, 1: Z). A string shorter than the width is extended to the left with 0,
+// or with x or z if it starts with one (the VCD rule of IEEE 1364).
+function bitsToWords(bits: string, words: number, width: number): { words: number[]; unknown: number[] } {
+  const value = new Array<number>(words).fill(0);
+  const unknown = new Array<number>(words).fill(0);
+  const set = (array: number[], bit: number): void => {
+    if (bit < words * 32) array[bit >> 5] = ((array[bit >> 5] ?? 0) | (1 << (bit & 31))) >>> 0;
+  };
+  const put = (char: string, bit: number): void => {
+    if (char === "1") set(value, bit);
+    else if (char === "x" || char === "X") set(unknown, bit);
+    else if (char === "z" || char === "Z") {
+      set(unknown, bit);
+      set(value, bit);
+    }
+  };
+  for (let i = 0; i < bits.length; i += 1) put(bits[i] ?? "0", bits.length - 1 - i);
+  const head = bits[0] ?? "0";
+  if (head !== "0" && head !== "1") for (let bit = bits.length; bit < width; bit += 1) put(head, bit);
+  return { words: value, unknown };
+}
+
+// The unknown words of a value with every bit X.
+function allX(words: number, width: number): number[] {
+  return bitsToWords("x", words, width).unknown;
 }
 
 // Parsing VCD text. The signal value at the file start is from the $dumpvars block or the first by time;
-// a signal without a value starts at zero. Repeating the previous value is not counted as a change.
+// a signal without a value starts as X (decision 200). Repeating the previous value is not counted as a change.
 export function parseVcd(text: string): WaveModel {
   // Words are read one by one: a testbench file can be up to 20 MB, and a list of all words would take
   // several times more memory than the text itself.
@@ -135,10 +165,13 @@ export function parseVcd(text: string): WaveModel {
     if (!target) return;
     const start = fromPs ?? time;
     fromPs = start;
-    const words = bitsToWords(bits, target.builder.words);
-    // The first value of a signal is later than the file start: before it the signal counts as zero.
-    if (target.builder.length === 0) target.builder.add(start, time > start ? [0] : words);
-    if (!target.builder.sameAsLast(words)) target.builder.add(time, words);
+    const { words, unknown } = bitsToWords(bits, target.builder.words, target.builder.width);
+    // The first value of a signal is later than the file start: before it the signal is X (decision 200).
+    if (target.builder.length === 0) {
+      if (time > start) target.builder.add(start, [], allX(target.builder.words, target.builder.width));
+      else target.builder.add(start, words, unknown);
+    }
+    if (!target.builder.sameAsLast(words, unknown)) target.builder.add(time, words, unknown);
   };
 
   for (let token = next(); token !== null; token = next()) {
@@ -167,6 +200,7 @@ export function parseVcd(text: string): WaveModel {
       untilEnd();
     } else if (first === "$") {
       // $dumpvars, $dumpall, $dumpon, $dumpoff and the closing $end: values inside are read as ordinary.
+      // $dumpoff lists every variable as x (IEEE 1364): the span until $dumpon shows X.
     } else if (first === "#") {
       time = Math.round(Number(token.slice(1)) * scale);
       fromPs ??= time;
@@ -182,8 +216,8 @@ export function parseVcd(text: string): WaveModel {
   const start = fromPs ?? 0;
   const signals: WaveSignal[] = [];
   for (const target of order) {
-    if (target.builder.length === 0)
-      target.builder.add(start, new Array<number>(wordsFor(target.builder.width)).fill(0));
+    // A signal without any value in the file is X all the time.
+    if (target.builder.length === 0) target.builder.add(start, [], allX(target.builder.words, target.builder.width));
     const built = target.builder.build();
     for (const name of target.names) signals.push({ ...built, name });
   }

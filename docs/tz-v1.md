@@ -1370,7 +1370,7 @@ interface PartWidget {
 - Actions: zoom with the wheel and keys, pan by dragging, two cursors with the time difference and the frequency, radix choice, reordering and deleting rows, "Fit all".
 - Recording control: signal choice, mode, depth, trigger condition, "Record", "Stop".
 - VCD export: the interface creates the file from the in-memory model; the time step is 1 ps. Parsing the testbench VCD is a module of its own, `web/src/wave/vcd.ts`. The VCD scopes are parts of the signal path; a board pin `pin:N` is written as the variable `pinN` in the scope `pins` (decision 84).
-- A testbench waveform (decision 92): the "Show waveform" button loads the VCD file and takes over the panel. The panel rows are the signals of the file itself (the first 100); reordering and deleting them works until the waveform is closed and is not written to `fpgasim.json`. There are no recording controls in this view; the "Back to simulator recording" button returns the panel to the core recording. The core recording meanwhile goes on as usual.
+- A testbench waveform (decision 92): the "Show waveform" button loads the VCD file and takes over the panel. The panel rows are the signals of the file itself (the first 100); the "Signal" button adds any other signal of the file; reordering, adding and deleting them works until the waveform is closed and is not written to `fpgasim.json`. Bits X and Z of the file are shown: X as a filled band in the error color, Z as a line in the middle, the value text with x and z; a `$dumpoff` span shows X (decision 200). The export keeps x and z. There are no recording controls in this view; the "Back to simulator recording" button returns the panel to the core recording. The core recording meanwhile goes on as usual.
 - The radix of each panel row and the collapsed groups of the signal tree are remembered per project in the browser, not in `fpgasim.json` (decision 198).
 - The panel rows are the list `record.signals` from `fpgasim.json`. While recording runs, the waveform updates while paused, after a step, and once a second with the data after the end of the shown waveform; when recording ends, always (decisions 85, 199).
 - FST and embedding Surfer are not part of version 1; checking whether it is possible is an optional task of stage 8.
@@ -1390,8 +1390,8 @@ In the development build and with the parameter `?debug=1`, the object `window._
 | `watch()` | The watch list with values from the last frame |
 | `record()` | The core recording state and the refusal of the last "Record" |
 | `wave()` | The in-memory waveform: span, number of changes, signals |
-| `waveChanges(name)` | Changes of a waveform signal: time and value |
-| `waveView()` | The view window, cursors, rows and row radixes of the waveform panel |
+| `waveChanges(name)` | Changes of a waveform signal: time and value; for a value with X or Z bits also the bits as text with x and z |
+| `waveView()` | The view window, cursors, rows and row radixes of the waveform panel; the number of testbench file signals outside the panel |
 | `treeClosed()` | The collapsed groups of the signal tree (decision 198) |
 | `vcd()` | The VCD text that the panel exports |
 | `testbench()` | The testbench files, the chosen file and the last run: state, exit code, output, messages, VCD path |

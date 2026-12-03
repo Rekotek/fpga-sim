@@ -5,8 +5,8 @@ import type { ProjectConfig } from "../project/config";
 import type { SignalInfo } from "../sim/messages";
 import type { Trace } from "../sim/protocol";
 import { changeRecord, changeWatch, recordSettings, triggerEdges, watchItems } from "./config";
-import { formatValue, wordsToBigInt } from "./format";
-import { indexAt, modelChanges, modelFromTraces, signalChanges, valueAt, type WaveModel } from "./model";
+import { formatState, formatValue, wordsToBigInt } from "./format";
+import { entryText, indexAt, modelChanges, modelFromTraces, signalChanges, valueAt, type WaveModel } from "./model";
 import { treeRows } from "./tree";
 import { parseVcd, vcdPath, writeVcd } from "./vcd";
 import { fitView, panView, segments, tickStep, timeAtX, xAtTime, zoomView } from "./view";
@@ -200,17 +200,82 @@ describe("VCD", () => {
     if (!clk || !alias || !q || !late) throw new Error("нет сигналов");
     expect([...clk.times]).toEqual([0, 5000, 10000]);
     expect([...alias.times]).toEqual([...clk.times]);
-    // X and Z read as 0; repeating the value 101 is not a change.
-    expect([...q.times].map((t, i) => [t, valueAt(q, i)])).toEqual([
-      [0, 0n],
-      [5000, 5n],
+    // X and Z are kept (decision 200): bx fills all four bits with x; b1z1 is extended to the left with 0.
+    expect([...q.times].map((t, i) => [t, entryText(q, i, "bin")])).toEqual([
+      [0, "xxxx"],
+      [5000, "01z1"],
+      [10000, "0101"],
     ]);
-    // A signal without a value at the file start starts at zero.
-    expect([...late.times].map((t, i) => [t, valueAt(late, i)])).toEqual([
-      [0, 0n],
-      [10000, 3n],
+    // A signal without a value at the file start is X until its first value (decision 200).
+    expect([...late.times].map((t, i) => [t, entryText(late, i, "hex")])).toEqual([
+      [0, "xx"],
+      [10000, "03"],
     ]);
     expect([parsed.fromPs, parsed.toPs]).toEqual([0, 15000]);
+  });
+
+  it("состояния X и Z: расширение влево, $dumpoff, выгрузка с x и z", () => {
+    const text = `
+      $timescale 1ps $end
+      $scope module tb $end
+      $var wire 1 ! a $end
+      $var wire 8 " d [7:0] $end
+      $upscope $end
+      $enddefinitions $end
+      #0
+      $dumpvars
+      z!
+      bz1 "
+      $end
+      #10
+      1!
+      bx0 "
+      #20
+      $dumpoff
+      x!
+      bxxxxxxxx "
+      $end
+      #30
+      $dumpon
+      0!
+      b1010 "
+      $end
+      #40
+    `;
+    const parsed = parseVcd(text);
+    const [a, d] = parsed.signals;
+    if (!a || !d) throw new Error("нет сигналов");
+    expect([...a.times].map((t, i) => [t, entryText(a, i, "bin")])).toEqual([
+      [0, "z"],
+      [10, "1"],
+      [20, "x"],
+      [30, "0"],
+    ]);
+    // A leading z or x extends to the left; the $dumpoff span is X until $dumpon.
+    expect([...d.times].map((t, i) => [t, entryText(d, i, "bin"), entryText(d, i, "hex")])).toEqual([
+      [0, "zzzzzzz1", "zZ"],
+      [10, "xxxxxxx0", "xX"],
+      [20, "xxxxxxxx", "xx"],
+      [30, "00001010", "0A"],
+    ]);
+    // The export keeps x and z: reading it back gives the same entries.
+    const again = parseVcd(writeVcd(parsed));
+    expect(again.signals.map((s) => [...s.times].map((_, i) => entryText(s, i, "bin")))).toEqual(
+      parsed.signals.map((s) => [...s.times].map((_, i) => entryText(s, i, "bin"))),
+    );
+    expect(writeVcd(parsed)).toContain("bzzzzzzz1 ");
+  });
+
+  it("текст значения с X и Z во всех системах счисления", () => {
+    // Bits 3..0 = 1, x, z, 0: unknown marks bits 2 and 1, the value bit 1 marks Z.
+    expect(formatState(0b1010n, 0b0110n, 4, "bin")).toBe("1xz0");
+    expect(formatState(0b1010n, 0b0110n, 4, "hex")).toBe("X");
+    expect(formatState(0b1010n, 0b0110n, 4, "dec")).toBe("x");
+    expect(formatState(0xffn, 0xffn, 8, "dec")).toBe("z");
+    expect(formatState(0xf0n, 0xf0n, 8, "hex")).toBe("z0");
+    expect(formatState(0n, 0xfn, 8, "sdec")).toBe("x");
+    expect(formatState(1n, 1n, 1, "hex")).toBe("z");
+    expect(formatState(5n, 0n, 8, "hex")).toBe("05");
   });
 
   it("имена переменных", () => {
