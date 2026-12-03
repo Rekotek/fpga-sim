@@ -12,9 +12,11 @@ and, on a successful build, /work/out/sim.wasm and /work/out/sim.mjs. The job do
 Verilator messages: the text goes to the service as is.
 
 Request:
-    { "top": "top", "visibility": "all", "files": ["top.v"], "includeDirs": ["."],
+    { "top": "top", "visibility": "all", "signals": ["top.u1.cnt"], "files": ["top.v"], "includeDirs": ["."],
       "parameters": {"N": 8}, "defines": {"FAST": true}, "dataFiles": ["rom.hex"],
       "vStandard": "1364-2005", "maxWasmBytes": 16777216, "jobs": 2 }
+The field signals is present in mode "selected" only (decision 203): a build makes these signals readable
+through a .vlt file; a check ignores it.
 The field vStandard is the standard of .v files (+<standard>ext+v, also for .V); without it Verilator
 reads them as SystemVerilog, as before the field existed.
 
@@ -125,7 +127,126 @@ def tool(cmd: list[str], cwd: Path | None = None) -> str:
     return res.stdout + res.stderr
 
 
-def verilator_cmd(req: dict, objdir: Path) -> list[str]:
+IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
+SCOPE_TYPES = {"CELL", "GENBLOCK", "BEGIN"}
+
+
+def _scopes(node: object) -> list[dict]:
+    """Instances and named blocks directly inside a node: the search does not go into them or into other modules."""
+    found: list[dict] = []
+    stack: list[object] = [node]
+    first = True
+    while stack:
+        item = stack.pop()
+        if isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, dict):
+            kind = item.get("type")
+            if not first and (kind in SCOPE_TYPES or kind == "MODULE"):
+                if kind in SCOPE_TYPES:
+                    found.append(item)
+                continue
+            first = False
+            stack.extend(v for v in item.values() if isinstance(v, (list, dict)))
+    return found
+
+
+def _has_var(node: object, name: str) -> bool:
+    """A variable of the module or of its named blocks (not of its instances)."""
+    stack: list[object] = [node]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, dict):
+            if item is not node and item.get("type") in ("CELL", "MODULE"):
+                continue
+            if item.get("type") == "VAR" and item.get("name") == name:
+                return True
+            stack.extend(v for v in item.values() if isinstance(v, (list, dict)))
+    return False
+
+
+def select_pairs(tree: dict, top: str, paths: list[str]) -> list[tuple[str, str]]:
+    """Signal paths of the core (top.u1.cnt, top.g[0].r) → pairs (module, variable) for public_flat_rd.
+
+    Verilator marks a variable of a module, not of an instance: all instances of the module get it. The module is the
+    source name (origName): a module with other parameters is a copy with another name but the same origName. A path
+    that is not in the design (the design changed after the list was made) is skipped.
+    """
+    modules: dict[str, dict] = {}
+    stack: list[object] = [tree]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, dict):
+            if item.get("type") == "MODULE" and isinstance(item.get("addr"), str):
+                modules[item["addr"]] = item
+            stack.extend(v for v in item.values() if isinstance(v, (list, dict)))
+    top_node = next((m for m in modules.values() if m.get("name") == top), None)
+    pairs: list[tuple[str, str]] = []
+    if top_node is None:
+        return pairs
+    for path in paths:
+        parts = path.split(".")
+        if len(parts) < 2 or parts[0] != top:
+            continue
+        module, scope = top_node, top_node
+        for part in parts[1:-1]:
+            child = next((s for s in _scopes(scope) if s.get("name") == part), None)
+            if child is None:
+                break
+            if child.get("type") == "CELL":
+                found = modules.get(str(child.get("modp")))
+                if found is None:
+                    child = None
+                    break
+                module = scope = found
+            else:
+                scope = child
+        else:
+            child = scope
+        name = str(module.get("origName") or module.get("name") or "")
+        var = parts[-1]
+        if child is None or not IDENT_RE.fullmatch(name) or not IDENT_RE.fullmatch(var):
+            continue
+        if _has_var(scope, var) and (name, var) not in pairs:
+            pairs.append((name, var))
+    return pairs
+
+
+def selection_file(req: dict, result: dict) -> Path | None:
+    """Mode "selected": a .vlt file that makes only the listed signals readable; None if there is nothing to mark.
+
+    The module of each instance comes from a separate Verilator pass with --json-only (a fraction of a second, no
+    C++). Its failure is not the user's error: the main pass reports the design errors.
+    """
+    paths = req.get("signals") or []
+    if req.get("visibility") != "selected" or not paths:
+        return None
+    started = time.perf_counter()
+    jsondir = WORK / "select"
+    cmd = verilator_cmd(req, jsondir)
+    cmd[cmd.index("--cc")] = "--json-only"
+    run(cmd, cwd=WORK)
+    tree_file = jsondir / "Vtop.tree.json"
+    pairs: list[tuple[str, str]] = []
+    if tree_file.exists():
+        try:
+            pairs = select_pairs(json.loads(tree_file.read_text(encoding="utf-8")), req["top"], paths)
+        except (ValueError, OSError):
+            pairs = []
+    result["timings"]["selectMs"] = round((time.perf_counter() - started) * 1000, 1)
+    if not pairs:
+        return None
+    vlt = WORK / "select.vlt"
+    lines = ["`verilator_config"] + [f'public_flat_rd -module "{m}" -var "{v}"' for m, v in pairs]
+    vlt.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return vlt
+
+
+def verilator_cmd(req: dict, objdir: Path, config: Path | None = None) -> list[str]:
     """Flags of spec section 7.4. File paths start with src/, so they do not read as flags."""
     cmd = [
         "verilator", "--cc", "--prefix", "Vtop", "--top-module", req["top"], "-Mdir", str(objdir),
@@ -145,12 +266,14 @@ def verilator_cmd(req: dict, objdir: Path) -> list[str]:
         cmd.append(f"-D{name}" if value is True else f"-D{name}={value}")
     for folder in req.get("includeDirs", ["."]):
         cmd.append("-Isrc" if folder in (".", "") else f"-Isrc/{folder}")
+    if config is not None:
+        cmd.append(str(config))  # the .vlt file of mode "selected" goes before the sources
     return cmd + [f"src/{path}" for path in req["files"]]
 
 
-def verilate(req: dict, objdir: Path, result: dict) -> list[shimgen.Port]:
+def verilate(req: dict, objdir: Path, result: dict, config: Path | None = None) -> list[shimgen.Port]:
     started = time.perf_counter()
-    res = run(verilator_cmd(req, objdir), cwd=WORK)
+    res = run(verilator_cmd(req, objdir, config), cwd=WORK)
     result["timings"]["verilatorMs"] = round((time.perf_counter() - started) * 1000, 1)
     result["verilatorLog"] = (res.stdout + res.stderr)[:MAX_LOG_BYTES]
     if res.returncode != 0 and (res.returncode == -signal.SIGKILL or oom_kills() > 0):
@@ -175,7 +298,7 @@ def op_check(req: dict, result: dict) -> None:
 
 def op_build(req: dict, result: dict) -> None:
     objdir = WORK / "obj"
-    ports = verilate(req, objdir, result)
+    ports = verilate(req, objdir, result, selection_file(req, result))
 
     started = time.perf_counter()
     shim = WORK / "shim.cpp"

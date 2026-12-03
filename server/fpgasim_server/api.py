@@ -85,7 +85,7 @@ class FileIn(BaseModel):
 
 
 class BuildOptions(BaseModel):
-    visibility: Literal["all", "ports"] | None = None
+    visibility: Literal["all", "ports", "selected"] | None = None
 
 
 class BuildRequest(BaseModel):

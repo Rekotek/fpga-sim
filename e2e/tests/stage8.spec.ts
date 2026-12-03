@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { modelChanges } from "../../web/src/wave/model";
 import { parseVcd } from "../../web/src/wave/vcd";
-import { build, choose, createFromExample, openSettings, openWithKey, sim, simWith } from "./stand";
+import { build, choose, createFromExample, openSettings, openWithKey, replaceEditorText, sim, simWith } from "./stand";
 
 // The service image of this directory (decision 181); e2e/run.sh passes it through tools/dev/server.sh.
 const API_IMAGE =
@@ -125,6 +125,63 @@ test("дерево сигналов blink3: только порты по умо�
   await expect(signalRow(page, "top.led")).toBeVisible();
   await expect(signalRow(page, "top.cnt_a")).toHaveCount(0);
   await expect(page.getByTestId("signals")).toContainText("только порты");
+});
+
+test("режим selected: отмеченные в дереве сигналы остаются видны в быстром режиме", async ({ page }) => {
+  // Decision 203: in mode all the tree has marks; the button writes the mode and the list and rebuilds.
+  await openExample(page, "blink3");
+  await page.getByTestId("tab-signals").click();
+  expect(await sim(page, (api) => api.selection())).toEqual({ marks: [], missing: [] });
+  await expect(page.getByTestId("signals-keep-selected")).toBeDisabled();
+  await expect(signalRow(page, "top.clk").getByTestId("signal-keep")).toHaveCount(0); // ports are always visible
+  await signalRow(page, "top.cnt_a").getByTestId("signal-keep").click();
+  await signalRow(page, "top.q").getByTestId("signal-keep").click();
+  expect(await sim(page, (api) => api.selection().marks)).toEqual(["top.cnt_a", "top.q"]);
+  await page.getByTestId("signals-keep-selected").click();
+  await expect.poll(() => sim(page, (api) => api.signals().length), { timeout: 60_000 }).toBe(4);
+  await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
+  expect(await savedConfig(page)).toEqual({
+    format: 1,
+    design: { visibility: "selected", signals: ["top.cnt_a", "top.q"] },
+  });
+  expect((await sim(page, (api) => api.signals())).map((s) => s.path).sort()).toEqual([
+    "top.clk",
+    "top.cnt_a",
+    "top.led",
+    "top.q",
+  ]);
+  await expect(page.getByTestId("signals-selected-mode")).toContainText("выбрано 2");
+  await expect(page.getByTestId("signal-keep")).toHaveCount(0);
+  await expect(page.getByTestId("signals-missing")).toHaveCount(0);
+  // The selected signal is watched with its value, as in mode all.
+  await signalRow(page, "top.cnt_a").getByTestId("signal-watch").click();
+  await stepCycles(page, 10);
+  await expect.poll(() => sim(page, (api) => api.watch().map((w) => w.value))).toEqual(["10"]);
+
+  // A listed signal that the design does not have is named on the tab.
+  await page.getByTestId("file").filter({ hasText: "fpgasim.json" }).click();
+  const config = await savedConfig(page);
+  const design = config.design as Record<string, unknown>;
+  await replaceEditorText(
+    page,
+    JSON.stringify({ ...config, design: { ...design, signals: ["top.cnt_a", "top.q", "top.gone"] } }),
+  );
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect.poll(() => sim(page, (api) => api.editor().dirty)).toEqual([]);
+  expect(await build(page)).toBe("ok");
+  await page.getByTestId("tab-signals").click();
+  await expect.poll(() => sim(page, (api) => api.selection().missing)).toEqual(["top.gone"]);
+  await expect(page.getByTestId("signals-missing")).toContainText("top.gone");
+
+  // "Change the selection" goes back to mode all; the marks start from the list, watch and recording.
+  await page.getByTestId("signals-change-selected").click();
+  await expect.poll(() => sim(page, (api) => api.signals().length), { timeout: 60_000 }).toBeGreaterThan(4);
+  await expect.poll(() => sim(page, (api) => api.selection().marks)).toEqual(["top.cnt_a", "top.q"]);
+  await signalRow(page, "top.q").getByTestId("signal-keep").click();
+  await page.getByTestId("signals-keep-selected").click();
+  await expect
+    .poll(() => savedConfig(page))
+    .toMatchObject({ design: { visibility: "selected", signals: ["top.cnt_a"] } });
 });
 
 test("основание строки осциллограммы и свёрнутые группы дерева переживают перезагрузку страницы", async ({ page }) => {

@@ -17,6 +17,7 @@ import {
   syncReport,
   watchRows,
   vcdHidden,
+  signalMarks,
 } from "../app/actions";
 import { recordSettings } from "../wave/config";
 import { formatValue } from "../wave/format";
@@ -179,6 +180,15 @@ export const api: DebugApi = {
     radix: Object.fromEntries(waves.radix),
   }),
   treeClosed: () => useApp.getState().treeClosed,
+  selection: () => {
+    const { resolved, config, signals } = useApp.getState();
+    const present = new Set(signals.map((s) => s.path));
+    const kept = config?.design?.signals ?? [];
+    return {
+      marks: resolved?.visibility === "all" ? signalMarks() : null,
+      missing: resolved?.visibility === "selected" ? kept.filter((path) => !present.has(path)) : [],
+    };
+  },
   testbench() {
     const { testbenches, testbench: run } = useApp.getState();
     return {

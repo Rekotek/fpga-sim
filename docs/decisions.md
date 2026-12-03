@@ -272,6 +272,7 @@ starts with a pointer to a later decision.
 
 - 201. `$finish` outside the clock loop: `settle()` reports it, the run ends at the next advance
 - 202. Folder polling: a warning over 2 MB, a browser storage failure does not disconnect the folder
+- 203. Visibility mode `selected`: ports and the signals marked in the tree, at the speed of `ports`
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3794,3 +3795,43 @@ said such `$finish` comes only from `initial`; it also comes from a block driven
 - **Test API.** `folder()` adds `bytes` and `storageError`.
 - **Tests:** "папка больше 2 МБ: предупреждение сразу, файлы остаются в проекте" and "сбой хранилища браузера при опросе
   папки не отключает папку" in `e2e/tests/stage10.spec.ts` (IndexedDB transactions are made to fail in the page).
+
+### 203. Visibility mode `selected`: ports and the signals marked in the tree, at the speed of `ports`
+
+2026-12-04. The item "a third visibility mode" of "Open: deferred → Interface" (the author's idea, `docs/v1-report.md`,
+section 7). The author chose on 2026-12-03: the signals are marked in the "Signals" tree in `all` mode, and the button
+"Fast mode with selected" writes the mode and the list and rebuilds (not a list typed in the settings).
+
+- **Format.** `design.visibility` takes `"selected"`; the new field `design.signals` is an array of core paths (at most
+  256, `$defs.signalPath` in `spec/fpgasim.schema.json`: names, dots and one `[N]` per generate level). The server
+  matches each path whole once more after the schema (`SIGNAL_PATH_RE`): the schema pattern lets a final newline
+  through, and the path goes into a Verilator file. Spec sections 2.2, 4.5, 7.3, 7.4 and the cache key are updated.
+- **Build.** Verilator 5.050 marks a variable readable with `public_flat_rd -module "<m>" -var "<v>"` in a `.vlt`
+  file. The file names modules, not instances, so the job runs Verilator once more with `--json-only` (same flags) and
+  walks the tree from the top module: `CELL` goes to its `MODULE` by `modp`, `GENBLOCK` and `BEGIN` stay in the same
+  module, a variable is a `VAR` of that scope. A module with other parameters has a new `name` and the source
+  `origName`; the file uses `origName`. Unknown paths are skipped: the build does not fail because a signal was
+  renamed. `selectMs` in the job timings is the time of this pass. `--json-only` was checked to keep the scope names
+  the core shows (`top.g[0].u`). The engine enumerates scopes without a public filter, so no core change was needed.
+- **The mark belongs to the module.** `top.u1.cnt` makes `top.u2.cnt` visible too, and `top.g[0].r` makes `top.g[1].r`
+  visible (checked on a real build of `server/tests/projects/selected`). The tab says so.
+- **Cache key.** In `selected` mode the job and the key get `signals`, sorted and without repeats; in the other modes
+  the field is absent, so their keys are unchanged and the existing cache stays valid. `design.signals` is kept in
+  the file in other modes: going back to `all` and to `selected` again keeps the choice.
+- **Interface.** In `all` mode a checkbox next to each wire and register (ports are always visible; memories and
+  parameters are not watched). The marks start from `design.signals`, the watch list and the recording list, limited to
+  the signals the core has; they live in the store until the button or a project change. The button is off with no
+  marks and above 256 marks (the schema limit). In `selected` mode a strip
+  names the count, lists paths the core does not have, and offers "Change the selection and rebuild" (writes `all`).
+  The settings dialog offers the third mode. Test API: `selection()` returns `marks` and `missing`.
+- **Speed** (Node 26, the core of `tools/headless`, Mac M2 Max, 100 ms of board time after a 10 ms ramp-up, the best of
+  three; four internal signals selected), million clock cycles/s, `ports` / `selected` / `all`: `lesson07_ped`
+  47.0 / 46.2 / 27.6; `lesson10_uart` 48.5 / 47.7 / 23.7; `lesson10_rainbow` 60.9 / 61.8 / 36.1; `lesson04_blink3`
+  73.6 / 72.1 / 50.7. `selected` stays within 2 % of `ports`.
+- **Not done.** `tools/headless/run.mjs` and `tools/native/run_examples.py` still run `all` and `ports`: an empty list
+  in `selected` builds as `ports` plus one Verilator pass, and the server tests cover the pass on a real build.
+- **Tests:** "test_select_pairs_maps_instances_to_modules" on a tree of `verilator --json-only`
+  (`server/tests/data/select/`); "test_selected_signals_go_to_the_job_and_the_key",
+  "test_selected_signal_path_is_checked_by_the_schema", "test_selected_build" (a real build of
+  `server/tests/projects/selected` with two instances, a generate block and a missing path); the e2e test
+  "режим selected: отмеченные в дереве сигналы остаются видны в быстром режиме" in `e2e/tests/stage8.spec.ts`.

@@ -30,7 +30,8 @@ export interface DesignConfig {
   parameters?: Record<string, number | string>;
   defines?: Record<string, string | true>;
   constraints?: string | null | false;
-  visibility?: "all" | "ports";
+  visibility?: "all" | "ports" | "selected";
+  signals?: string[]; // mode "selected": the signals Verilator keeps readable (decision 203)
   [field: string]: unknown;
 }
 

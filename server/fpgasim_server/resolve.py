@@ -41,6 +41,7 @@ ENDMODULE_RE = re.compile(r"\bendmodule\b")
 MODULE_RE = re.compile(r"\b(?:macro)?module\s+(?:(?:static|automatic)\s+)?([A-Za-z_][A-Za-z0-9_$]*)")
 END_LABEL_RE = re.compile(r"\bendmodule\s*:\s*[A-Za-z_][A-Za-z0-9_$]*")
 BIT_RE = re.compile(r"^(.+)\[(\d+)\]$")
+SIGNAL_PATH_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*(?:\.[A-Za-z_][A-Za-z0-9_$]*(?:\[[0-9]+\])?)+")
 TB_NAME_RE = re.compile(r"^(tb_.*|.*_tb)$")
 BOARD_ID_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 PIN_NUMBER_RE = re.compile(r"[0-9]{1,6}")
@@ -53,7 +54,7 @@ C_CODE_RE = re.compile(r"(?<![A-Za-z0-9_$])\$c\d*(?![A-Za-z0-9_$])|`systemc_\w+|
 # Fields of fpgasim.json per the table of spec section 2.2; the others are kept and raise a warning.
 KNOWN_FIELDS: dict[str, set[str]] = {
     "": {"format", "name", "board", "design", "pins", "boardParts", "parts", "watch", "record", "testbenches", "sim"},
-    "design": {"files", "top", "parameters", "defines", "includeDirs", "constraints", "visibility"},
+    "design": {"files", "top", "parameters", "defines", "includeDirs", "constraints", "visibility", "signals"},
     "record": {"signals", "mode", "depth", "windowPs", "trigger"},
     "sim": {"speed"},
 }
@@ -229,6 +230,13 @@ def _project_files(
             where = "/".join(str(p) for p in e.absolute_path)
             out.append(diag("project", "error", "CONFIG_INVALID", e.message, file=CONFIG_FILE, path=where))
         return None
+    # The schema pattern lets a line end through ($ matches before a final newline in Python): signal paths go into
+    # a Verilator file of mode "selected" (decision 203), so they are matched whole here.
+    for i, path in enumerate(config.get("design", {}).get("signals", [])):
+        if not SIGNAL_PATH_RE.fullmatch(path):
+            out.append(diag("project", "error", "CONFIG_INVALID", f"Неверный путь сигнала {path[:80]!r}",
+                            file=CONFIG_FILE, path=f"design/signals/{i}"))  # fmt: skip
+            return None
     for name in _unknown_fields(config):
         out.append(
             diag("project", "warning", "CONFIG_UNKNOWN_FIELD", f"Неизвестное поле {name}", file=CONFIG_FILE, field=name)
@@ -475,6 +483,9 @@ def resolve(
     res.job = {
         "top": top,
         "visibility": visibility,
+        # Mode "selected" (decision 203): the signals Verilator keeps readable. The list is sorted, so the cache
+        # key does not depend on the order; in the other modes the field is absent and their keys did not change.
+        **({"signals": sorted(set(design.get("signals", [])))} if visibility == "selected" else {}),
         "files": design_files,
         "includeDirs": design.get("includeDirs", ["."]),
         "parameters": design.get("parameters", {}),

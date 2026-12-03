@@ -299,6 +299,21 @@ def test_cst_change_keeps_build_id(env: Env) -> None:
     assert full["buildId"] != base["buildId"] and full["resolved"]["visibility"] == "all"
 
 
+def test_selected_build(env: Env) -> None:
+    """Mode "selected" (decision 203): the build goes through the extra Verilator pass and succeeds; a path that is
+    not in the design does not fail it."""
+    body = env.build("selected")
+    assert body["status"] == "ok", body
+    assert body["resolved"]["visibility"] == "selected"
+    timings = lambda build_id: json.loads(  # noqa: E731
+        (env.settings.data_dir / "cache" / build_id / "meta.json").read_text(encoding="utf-8")
+    )["timings"]
+    assert "selectMs" in timings(body["buildId"])
+    ports = env.build("selected", options={"visibility": "ports"})
+    assert ports["status"] == "ok" and ports["buildId"] != body["buildId"]
+    assert "selectMs" not in timings(ports["buildId"])
+
+
 def test_check_does_not_build(make_env: Any) -> None:  # noqa: ANN401
     env = make_env()
     body = env.check("ok")

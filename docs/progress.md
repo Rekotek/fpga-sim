@@ -19,7 +19,7 @@ The author's task of 2026-11-28: the interface items of "Open: deferred → Inte
 fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187), `devices` on the drawing
 (decision 195), byte codes in the terminal line (decision 197), the waveform view between sessions (decision 198), the live
 waveform above 100,000 changes (decision 199), the testbench waveform's X and Z and its signals beyond 100
-(decision 200). Left in the interface list: the Surfer evaluation and a third visibility mode. The design work
+(decision 200). Left in the interface list: the Surfer evaluation; the third visibility mode is done (decision 203). The design work
 (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
 `$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done and deployed; `db restore` on the
@@ -183,6 +183,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   build, the files stay in the project; a browser storage failure during a scan is shown in the strip and no longer
   disconnects the folder. Checked in a browser on `make dev` (a folder of 2.2 MB, an IndexedDB failure). Deployed on
   2026-12-03 (static files `20261203-2158-38e5d46`).
+- **2026-12-04.** The third visibility mode `selected` (decision 203): in `all` mode the "Signals" tree has a mark per
+  wire and register; "Fast mode with selected" writes `design.visibility: "selected"` and `design.signals` and
+  rebuilds. The job marks the chosen variables readable through a `.vlt` file; speed stays within 2 % of `ports`.
+  Checked in a browser on `make dev`: `lesson10_uart` in `all` mode, `top.level` and `top.led0.div` marked, the
+  button wrote both paths, after the rebuild the strip says "2 selected" without missing paths.
+  Not deployed: the server goes first (`make deploy-server`), then `make deploy-web`.
 
 ## Deployments
 
@@ -293,8 +299,6 @@ Interface:
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
 - An evaluation of embedding Surfer (an optional task of stage 8).
-- A third visibility mode "ports and selected signals" (the author's idea, `docs/v1-report.md`,
-  section 7).
 
 Server and core:
 

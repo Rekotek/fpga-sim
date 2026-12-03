@@ -137,11 +137,12 @@ export function SettingsDialog() {
             value={visibility}
             label={t("settings.visibility")}
             onChange={(value) => {
-              setVisibility(value as "all" | "ports");
+              setVisibility(value as "all" | "ports" | "selected");
             }}
             options={[
               { value: "ports", label: t("settings.visibility.ports") },
               { value: "all", label: t("settings.visibility.all") },
+              { value: "selected", label: t("settings.visibility.selected") },
             ]}
             testid="settings-visibility"
           />

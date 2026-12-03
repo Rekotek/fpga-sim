@@ -146,6 +146,46 @@ def test_build_id_depends_on_v_standard() -> None:
     assert res.build_id != hashlib.sha256(_canonical(old_key)).hexdigest()
 
 
+def test_selected_signals_go_to_the_job_and_the_key() -> None:
+    """Mode "selected" (decision 203): the sorted list goes to the job and into the key; other modes have no field,
+    so their keys did not change."""
+    selected = {"format": 1, "design": {"visibility": "selected", "signals": ["top.b", "top.a"]}}
+    res = run_resolve({"top.v": TOP}, selected)
+    assert res.job is not None and res.job["visibility"] == "selected" and res.job["signals"] == ["top.a", "top.b"]
+    reordered = run_resolve(
+        {"top.v": TOP}, {**selected, "design": {**selected["design"], "signals": ["top.a", "top.b"]}}
+    )
+    other = run_resolve({"top.v": TOP}, {**selected, "design": {**selected["design"], "signals": ["top.a"]}})
+    assert reordered.build_id == res.build_id != other.build_id
+    # The list without mode "selected" does not go to the job and does not change the key.
+    ports = run_resolve({"top.v": TOP}, {"format": 1, "design": {"signals": ["top.a"]}})
+    assert (
+        ports.job is not None and "signals" not in ports.job and ports.build_id == run_resolve({"top.v": TOP}).build_id
+    )
+
+
+def test_selected_signal_path_is_checked_by_the_schema() -> None:
+    """A path goes into a Verilator file: quotes, spaces and wildcards are refused by the schema."""
+    for bad in ['top.a"b', "top.*", "top", "top.a b", "top.u1.cnt\n"]:
+        res = run_resolve({"top.v": TOP}, {"format": 1, "design": {"visibility": "selected", "signals": [bad]}})
+        assert [d["code"] for d in res.diagnostics] == ["CONFIG_INVALID"], bad
+
+
+def test_select_pairs_maps_instances_to_modules() -> None:
+    """Paths of the core → (module, variable): instances with other parameters keep the source module name, generate
+    blocks stay in their module, a missing path is skipped. The tree is server/tests/data/select/tree.json."""
+    import job
+
+    tree = json.loads((REPO / "server" / "tests" / "data" / "select" / "tree.json").read_text(encoding="utf-8"))
+    paths = ["top.g[0].r", "top.g[1].u.nxt", "top.u2.cnt", "top.u1.cnt", "top.u1.missing", "top.nope.x", "top.a",
+             "other.x"]  # fmt: skip
+    assert job.select_pairs(tree, "top", paths) == [("top", "r"), ("counter", "nxt"), ("counter", "cnt"), ("top", "a")]
+    assert job.select_pairs(tree, "absent", paths) == []
+    req = {"top": "top", "visibility": "selected", "files": ["top.v"]}
+    assert str(Path("x.vlt")) in job.verilator_cmd(req, Path("obj"), Path("x.vlt"))
+    assert job.verilator_cmd(req, Path("obj"))[-1] == "src/top.v"
+
+
 def test_iverilog_reads_v_files_in_their_standard() -> None:
     """Icarus has no language per file: service files switch the keywords before each group of .v and .sv files."""
     import job

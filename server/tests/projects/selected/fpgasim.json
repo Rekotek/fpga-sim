@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "design": {
+    "visibility": "selected",
+    "signals": ["top.u1.nxt", "top.g[0].r", "top.removed.x"]
+  }
+}

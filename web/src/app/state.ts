@@ -163,6 +163,8 @@ export interface AppState {
   checks: number; // number of finished /v1/check checks since the project opened
   layout: Layout;
   treeClosed: string[]; // collapsed groups of the signal tree, remembered per project (decision 198)
+  // Marks of the signal tree in mode "all" for mode "selected" (decision 203); null — the user has not changed them.
+  signalMarks: string[] | null;
   bottomTab: BottomTab; // bottom panel tab
   fileDrop: boolean; // files from disk are being dragged over the workspace (decision 166)
   config: ProjectConfig | null; // the saved fpgasim.json; null — the file does not parse
@@ -233,6 +235,7 @@ export const useApp = create<AppState>(() => ({
   checks: 0,
   layout: DEFAULT_LAYOUT,
   treeClosed: [],
+  signalMarks: null,
   bottomTab: "messages",
   fileDrop: false,
   config: { format: 1 },

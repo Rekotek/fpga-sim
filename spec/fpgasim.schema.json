@@ -28,7 +28,13 @@
         },
         "includeDirs": { "type": "array", "items": { "$ref": "#/$defs/path" } },
         "constraints": { "oneOf": [{ "type": "null" }, { "const": false }, { "$ref": "#/$defs/path" }] },
-        "visibility": { "enum": ["all", "ports"] }
+        "visibility": { "enum": ["all", "ports", "selected"] },
+        "signals": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/signalPath" }
+        }
       }
     },
     "pins": {
@@ -106,6 +112,12 @@
       "not": { "pattern": "(^|/)\\.\\.(/|$)" }
     },
     "identifier": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$" },
+    "signalPath": {
+      "description": "Путь сигнала, как в списке signals ядра: top.u1.cnt, top.g[0].r. Первая часть — верхний модуль.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_$]*(\\.[A-Za-z_][A-Za-z0-9_$]*(\\[[0-9]+\\])?)+$"
+    },
     "portBit": {
       "description": "Имя бита порта, как в .cst: clk, led[0].",
       "type": "string",
