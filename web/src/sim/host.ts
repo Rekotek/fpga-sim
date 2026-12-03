@@ -191,14 +191,17 @@ export class Simulation {
 
   // Record data (spec section 4.2, recordFetch): after ok come TRACE messages and recordEnd.
   // Requests go one at a time: TRACE messages carry no request number.
-  fetchRecord(record: number): Promise<RecordData> {
+  // fromPs: the data from this moment only; without it, the whole recording.
+  fetchRecord(record: number, fromPs?: bigint): Promise<RecordData> {
     const next = this.fetchQueue.then(async () => {
       const traces: Trace[] = [];
       const ended = new Promise<void>((resolve) => {
         this.fetching = { traces, done: resolve };
       });
       try {
-        const reply = await this.command({ t: "recordFetch", record });
+        const reply = await this.command(
+          fromPs === undefined ? { t: "recordFetch", record } : { t: "recordFetch", record, fromPs: String(fromPs) },
+        );
         await ended;
         return { info: reply.info as TraceInfo[], traces };
       } finally {

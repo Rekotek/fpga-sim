@@ -77,7 +77,7 @@ import {
   type RecordSettings,
 } from "../wave/config";
 import { wordsToBigInt, type Radix } from "../wave/format";
-import { modelChanges, modelFromTraces, type WaveModel } from "../wave/model";
+import { extendModel, modelChanges, modelFromTraces, type WaveModel } from "../wave/model";
 import { dropWaveMemory, loadWaveMemory, saveWaveMemory } from "../wave/memory";
 import { clearWaves, setWaveModel, touchWaves, waves } from "../wave/session";
 import { pinOfName } from "../wave/tree";
@@ -1671,6 +1671,7 @@ function stopSimulation(): void {
   scheduleStale();
   sentWatch = "";
   fetchedRecord = null;
+  liveWave = null;
   set({
     sim: NO_SIM,
     nets: [],
@@ -1782,6 +1783,7 @@ async function startSimulation(
     onRestart: () => {
       if (simulation !== next) return;
       fetchedRecord = null;
+      liveWave = null;
       set({ record: null, recordError: null });
     },
     onFailure: (error) => {
@@ -2270,6 +2272,9 @@ let sentWatch: string | null = "";
 let fetchedRecord: number | null = null; // the finished recording whose data is already fetched
 let waveBusy = false; // the recording data is requested
 let waveStale = false; // the recording changed during the request
+let waveStaleLive = true; // the repeated request may continue the model (no pause or step came meanwhile)
+// The model built from a running recording: the next request continues it (decision 199).
+let liveWave: { target: Simulation; record: number; model: WaveModel } | null = null;
 
 const signalByPath = (path: string): SignalInfo | undefined => get().signals.find((s) => s.path === path);
 
@@ -2424,10 +2429,6 @@ export function stopRecord(): void {
   quiet({ t: "recordStop" });
 }
 
-// While a recording runs, the waveform updates after recordState if the changes are no more than
-// this number: otherwise sending the recording every second would slow the simulation (decision 85).
-const LIVE_WAVE_CHANGES = 100_000;
-
 function onRecordState(message: RecordStateMessage): void {
   const before = get().record;
   set({
@@ -2442,12 +2443,15 @@ function onRecordState(message: RecordStateMessage): void {
   if (message.state === "armed") return;
   const finished = message.state === "done" || message.state === "stopped";
   const started = before?.id !== message.record || before.state === "armed";
-  if (finished || started || message.changes <= LIVE_WAVE_CHANGES) refreshWave();
+  // While a recording runs, only the data after the shown model is requested (decision 199).
+  refreshWave(!finished && !started);
 }
 
 // Request of the recording data and a new waveform model. Requests do not overlap: if the recording
-// changed during the request, it is repeated.
-function refreshWave(): void {
+// changed during the request, it is repeated. live: a running recording is requested from the end of the
+// model on screen if that model is the one built from it (decision 199); otherwise, and after a pause, a step
+// or the end of the recording, it is requested whole.
+function refreshWave(live = false): void {
   const target = simulation;
   const record = get().record;
   // The panel shows a testbench file: the recording data is requested when the panel returns to it.
@@ -2458,27 +2462,49 @@ function refreshWave(): void {
   if (final && fetchedRecord === record.id) return;
   if (waveBusy) {
     waveStale = true;
+    waveStaleLive = waveStaleLive && live;
     return;
   }
   waveBusy = true;
   waveStale = false;
+  waveStaleLive = true;
+  const base =
+    live &&
+    liveWave &&
+    liveWave.target === target &&
+    liveWave.record === record.id &&
+    waves.model === liveWave.model &&
+    liveWave.model.toPs > liveWave.model.fromPs
+      ? liveWave.model
+      : null;
   target
-    .fetchRecord(record.id)
+    .fetchRecord(record.id, base ? BigInt(base.toPs) : undefined)
     .then((data) => {
       const now = get().record;
       if (simulation !== target || now?.id !== record.id) return;
       // During the request the panel was taken by the testbench waveform.
       if (get().vcdWave !== null) return;
-      const model = modelFromTraces(data.info, data.traces);
+      const extended = base ? extendModel(base, data.info, data.traces, base.toPs, Number(now.fromPs)) : null;
+      // The reply does not continue the model: the next request asks for the whole recording.
+      if (base && !extended) {
+        liveWave = null;
+        waveStale = true;
+        waveStaleLive = false;
+        return;
+      }
+      const model = extended ?? modelFromTraces(data.info, data.traces);
+      liveWave = { target, record: record.id, model };
       setWaveModel(model, record.id);
       if (final) fetchedRecord = record.id;
       // While a recording runs, recordState arrives no more than once a second of real time, and after
       // a step on pause it does not arrive at all: the change count and the span come from the received data.
+      // A continued model may keep a few changes the ring has pushed out since recordState (decision 199): its
+      // count is the core's one from recordState.
       if (now.state === "recording") {
         set({
           record: {
             ...now,
-            changes: modelChanges(model),
+            changes: extended ? now.changes : modelChanges(model),
             fromPs: String(model.fromPs),
             toPs: String(model.toPs),
           },
@@ -2489,7 +2515,7 @@ function refreshWave(): void {
     .catch(() => undefined)
     .finally(() => {
       waveBusy = false;
-      if (waveStale) refreshWave();
+      if (waveStale) refreshWave(waveStaleLive);
     });
 }
 

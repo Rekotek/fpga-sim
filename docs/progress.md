@@ -17,8 +17,8 @@ shows a lost banner (decisions 189, 191); `tools/lessons/flatten.py` makes simul
 
 The author's task of 2026-11-28: the interface items of "Open: deferred → Interface", in order ("design,
 fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187), `devices` on the drawing
-(decision 195), byte codes in the terminal line (decision 197), the waveform view between sessions (decision 198). Next: the waveform
-and VCD items. The design work (a part dialog on a click, WS2812 size) is the designer's,
+(decision 195), byte codes in the terminal line (decision 197), the waveform view between sessions (decision 198), the live
+waveform above 100,000 changes (decision 199). Next: the VCD item. The design work (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. Whether the server and core items belong to "further" is to be asked when
 the interface items are done. Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
@@ -164,6 +164,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   "Save log"). Not deployed: `make deploy-web` is the author's command.
 - **2026-12-03.** The radix of each waveform row and the collapsed signal tree groups are remembered per project
   in the browser (decision 198, the author chose the browser over `fpgasim.json`). Not deployed.
+- **2026-12-03.** A running recording updates its waveform every second above 100,000 changes too: the interface
+  asks only for the data after the end of the shown waveform, the ring start moves with the core's (decision 199).
+  Not deployed.
 
 ## Deployments
 
@@ -266,7 +269,6 @@ Interface:
 
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
-- Above 100,000 changes, a waveform is shown only after a pause or stop (decision 85).
 - The testbench VCD file's signals beyond the first 100; a `$dumpoff` block reads as zeros, and the
   states X and Z are not shown (decision 84).
 - An evaluation of embedding Surfer (an optional task of stage 8).

@@ -1372,7 +1372,7 @@ interface PartWidget {
 - VCD export: the interface creates the file from the in-memory model; the time step is 1 ps. Parsing the testbench VCD is a module of its own, `web/src/wave/vcd.ts`. The VCD scopes are parts of the signal path; a board pin `pin:N` is written as the variable `pinN` in the scope `pins` (decision 84).
 - A testbench waveform (decision 92): the "Show waveform" button loads the VCD file and takes over the panel. The panel rows are the signals of the file itself (the first 100); reordering and deleting them works until the waveform is closed and is not written to `fpgasim.json`. There are no recording controls in this view; the "Back to simulator recording" button returns the panel to the core recording. The core recording meanwhile goes on as usual.
 - The radix of each panel row and the collapsed groups of the signal tree are remembered per project in the browser, not in `fpgasim.json` (decision 198).
-- The panel rows are the list `record.signals` from `fpgasim.json`. While recording runs, the waveform updates while paused, after a step, and once a second if there are at most 100,000 changes; when recording ends, always (decision 85).
+- The panel rows are the list `record.signals` from `fpgasim.json`. While recording runs, the waveform updates while paused, after a step, and once a second with the data after the end of the shown waveform; when recording ends, always (decisions 85, 199).
 - FST and embedding Surfer are not part of version 1; checking whether it is possible is an optional task of stage 8.
 
 ### 9.7. Tools for automatic checks
