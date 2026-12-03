@@ -3820,7 +3820,8 @@ section 7). The author chose on 2026-12-03: the signals are marked in the "Signa
   the file in other modes: going back to `all` and to `selected` again keeps the choice.
 - **Interface.** In `all` mode a checkbox next to each wire and register (ports are always visible; memories and
   parameters are not watched). The marks start from `design.signals`, the watch list and the recording list, limited to
-  the signals the core has; they live in the store until the button or a project change. In `selected` mode a strip
+  the signals the core has; they live in the store until the button or a project change. The button is off with no
+  marks and above 256 marks (the schema limit). In `selected` mode a strip
   names the count, lists paths the core does not have, and offers "Change the selection and rebuild" (writes `all`).
   The settings dialog offers the third mode. Test API: `selection()` returns `marks` and `missing`.
 - **Speed** (Node 26, the core of `tools/headless`, Mac M2 Max, 100 ms of board time after a 10 ms ramp-up, the best of

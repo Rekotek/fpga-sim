@@ -2276,6 +2276,7 @@ export async function showInternalSignals(): Promise<void> {
 // Signals that can be kept readable: wires and registers; ports are always readable, memories and parameters are
 // not watched or recorded.
 export const markable = (signal: { kind: string }): boolean => signal.kind === "wire" || signal.kind === "reg";
+export const MAX_SELECTED_SIGNALS = 256; // design.signals in spec/fpgasim.schema.json
 
 // The marks of the "Signals" tab in mode "all": the user's marks, or by default the signals already kept, watched or
 // recorded that the core has.
@@ -2300,7 +2301,7 @@ export function toggleSignalMark(path: string): void {
 // The "Fast mode with the selected signals" button: one write of the mode and the list, then a build.
 export async function keepSelectedSignals(): Promise<void> {
   const marks = signalMarks();
-  if (marks.length === 0) return;
+  if (marks.length === 0 || marks.length > MAX_SELECTED_SIGNALS) return;
   const done = await updateConfig((config) => {
     config.design = { ...config.design, visibility: "selected", signals: marks };
     return undefined;

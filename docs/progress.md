@@ -186,6 +186,8 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-12-04.** The third visibility mode `selected` (decision 203): in `all` mode the "Signals" tree has a mark per
   wire and register; "Fast mode with selected" writes `design.visibility: "selected"` and `design.signals` and
   rebuilds. The job marks the chosen variables readable through a `.vlt` file; speed stays within 2 % of `ports`.
+  Checked in a browser on `make dev`: `lesson10_uart` in `all` mode, `top.level` and `top.led0.div` marked, the
+  button wrote both paths, after the rebuild the strip says "2 selected" without missing paths.
   Not deployed: the server goes first (`make deploy-server`), then `make deploy-web`.
 
 ## Deployments

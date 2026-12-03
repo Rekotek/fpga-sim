@@ -15,6 +15,7 @@ import {
   addWatch,
   keepSelectedSignals,
   markable,
+  MAX_SELECTED_SIGNALS,
   removeWatch,
   setTreeClosed,
   setWatchRadix,
@@ -99,7 +100,7 @@ function Tree() {
             type="button"
             variant="outline"
             size="sm"
-            disabled={marks.size === 0}
+            disabled={marks.size === 0 || marks.size > MAX_SELECTED_SIGNALS}
             onClick={() => {
               void keepSelectedSignals();
             }}
