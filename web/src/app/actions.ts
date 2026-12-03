@@ -2945,11 +2945,12 @@ async function syncFolder(initial: boolean): Promise<void> {
       }
       // The mark goes after the store deletion: on a storage failure the next scan deletes the file again.
       await stored(() => database.deleteFile(project.id, path));
+      // Another project opened meanwhile: its files are not touched.
+      if (seq !== openSeq) return;
       diskStamps.delete(path);
       clearTimeout(draftTimers.get(path));
       draftTimers.delete(path);
       sessionFiles.delete(path);
-      if (seq !== openSeq) return;
       editor.close(path);
       changed.push(path);
     }
