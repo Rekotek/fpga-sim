@@ -163,22 +163,25 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-12-03.** The terminal input line takes byte codes (decision 197): the "Hex" box switches the output and the
   line; the codes go without a line ending; an invalid fragment disables "Send" and is named under the line. Keeping the
   log between runs is dropped from the queue (the author: the log starts anew with each run, the history is saved by
-  "Save log"). Not deployed: `make deploy-web` is the author's command.
+  "Save log"). Deployed on 2026-12-03 (`20261203-1030-cd3e177`).
 - **2026-12-03.** The radix of each waveform row and the collapsed signal tree groups are remembered per project
-  in the browser (decision 198, the author chose the browser over `fpgasim.json`). Not deployed.
+  in the browser (decision 198, the author chose the browser over `fpgasim.json`). Deployed on 2026-12-03.
 - **2026-12-03.** A running recording updates its waveform every second above 100,000 changes too: the interface
   asks only for the data after the end of the shown waveform, the ring start moves with the core's (decision 199).
-  Not deployed.
+  Deployed on 2026-12-03.
 - **2026-12-03.** The testbench waveform shows X and Z (an X band, a Z line, x and z in the values), a `$dumpoff`
   span as X, and its "Signal" button adds any file signal beyond the first 100 (decision 200, the author chose four
-  states and the button). Not deployed.
+  states and the button). Deployed on 2026-12-03.
 
 ## Deployments
 
-Now (2026-12-01): static files `20261130-2357-f048ea6` (the button "Examples and lessons", decision 196; the label is
-UTC time) and build server `20261130-1731-69a5950`; after them `make e2e-prod` with the account variables gave 37
-passed and 1 failed: `prod/accounts.spec.ts:44` hit its 2-minute timeout; a rerun of `prod/accounts.spec.ts` passed
-(2 of 2, 2.6 s). The cause of the timeout is not found. The production page shows the new label.
+Now (2026-12-03): static files `20261203-1030-cd3e177` (decisions 197–200: byte codes in the terminal line, the
+waveform view remembered in the browser, the live waveform above 100,000 changes, X and Z and signals beyond 100 in
+the testbench waveform; the label is UTC time) and build server `20261130-1731-69a5950`; after them `make e2e-prod`
+with the account variables gave 38 passed.
+The previous static files are `20261130-2357-f048ea6` (the button "Examples and lessons", decision 196); after
+them `make e2e-prod` with the account variables gave 37 passed and 1 failed: `prod/accounts.spec.ts:44` hit its
+2-minute timeout; a rerun of `prod/accounts.spec.ts` passed (2 of 2, 2.6 s). The cause of the timeout is not found. The production page shows the new label.
 The previous static files are `20261130-2303-5c8774b` (the "Lessons and examples" menu, the examples before the
 lessons); after them `make e2e-prod` gave 38 passed.
 The previous static files are `20261130-1720-69a5950` (board devices on the drawing, parts after the Sipeed photo,
