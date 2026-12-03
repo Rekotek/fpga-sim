@@ -37,7 +37,9 @@ public:
         reset();
     }
 
-    uint64_t finishAtCycle = 0;  // 0: the model never finishes
+    uint64_t finishAtCycle = 0;   // 0: the model never finishes
+    bool finishOnSettle = false;  // like `initial $finish`: the first evaluation finishes the model
+    uint32_t finishOnBtn = 0;     // like `always @* if (btn == N) $finish`; 0: never
     int resets = 0;
     int settles = 0;
     uint64_t halfSteps = 0;
@@ -67,9 +69,11 @@ public:
         btn_ = level ? (btn_ | (1u << bit)) : (btn_ & ~(1u << bit));
     }
 
-    void settle() override {
+    bool settle() override {
         ++settles;
         compare();
+        if (finishOnSettle || (finishOnBtn && btn_ == finishOnBtn)) finished_ = true;
+        return finished_;
     }
 
     RunResult run(uint64_t maxHalfSteps) override {

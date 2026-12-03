@@ -21,8 +21,9 @@ fix 14–15 and further"). Done: moving parts and wiring from pin terminals (dec
 waveform above 100,000 changes (decision 199), the testbench waveform's X and Z and its signals beyond 100
 (decision 200). Left in the interface list: the Surfer evaluation and a third visibility mode. The design work
 (a part dialog on a click, WS2812 size) is the designer's,
-the author did not name it. Whether the server and core items belong to "further" is to be asked when
-the interface items are done. Other open items are in the "Open" sections below. The postponed work of
+the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
+`$finish` without a clock is done (decision 201); the folder polling limits and `db restore` on the VPS are left.
+Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge: do not start without the author's command.
 
@@ -172,6 +173,11 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-12-03.** The testbench waveform shows X and Z (an X band, a Z line, x and z in the values), a `$dumpoff`
   span as X, and its "Signal" button adds any file signal beyond the first 100 (decision 200, the author chose four
   states and the button). Deployed on 2026-12-03.
+- **2026-12-03.** The author's task: the items of "Open: deferred → Server and core". `$finish` in a design without
+  a clock is noticed: `settle()` reports it, and the next run or step ends the model with `MODEL_FINISH`; an
+  input-driven `$finish` ends it at the press (decision 201). Core 0.2.3. Checked in a browser on `make dev`: the
+  `buttons` example with `initial $finish` ends at t = 0 on "Run", with `always @* if (btn1) $finish` at the S1 press.
+  Needs `make deploy-server`.
 
 ## Deployments
 
@@ -285,7 +291,6 @@ Server and core:
 
 - `fpgasim-admin db restore` is not checked on the VPS; the server tests check it on a local
   database.
-- `$finish` in a design without a clock is not noticed (decision 29).
 - The 2 MB limit is not checked when polling a folder; an IndexedDB failure during the walk is shown
   as an unavailable folder (decision 100).
 

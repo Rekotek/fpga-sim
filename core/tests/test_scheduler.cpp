@@ -308,6 +308,65 @@ TEST_CASE("$finish: замечание MODEL_FINISH, состояние finished
     CHECK(sim.frame().cycle == 100);
 }
 
+TEST_CASE("схема без такта: $finish из initial замечается при запуске и шаге", "[scheduler]") {
+    auto engine = std::make_unique<FakeEngine>();
+    engine->finishOnSettle = true;
+    Sim sim(std::move(engine));
+    Json cfg = defaultConfigure();
+    cfg["clock"] = nullptr;
+    cfg["nets"][0]["pull"] = "down";
+    sim.configure(cfg);
+    CHECK(sim.lastState()["run"] == "paused");
+    sim.cmd(Json{{"t", "run"}, {"speed", 1}});
+    sim.host.clear();
+    sim.tick(16);
+    CHECK(sim.host.noticeCodes() == std::vector<std::string>{"MODEL_FINISH"});
+    CHECK(sim.lastState()["run"] == "finished");
+    CHECK(sim.frameTime() == 0);
+    CHECK(errorCode(sim.cmd(Json{{"t", "run"}})) == "BAD_STATE");
+    // After reset the model runs `initial` again and finishes on the first step.
+    REQUIRE(isOk(sim.cmd(Json{{"t", "reset"}})));
+    CHECK(sim.lastState()["run"] == "paused");
+    sim.host.clear();
+    REQUIRE(isOk(sim.stepTime(1000)));
+    CHECK(sim.host.noticeCodes() == std::vector<std::string>{"MODEL_FINISH"});
+    CHECK(sim.lastState()["run"] == "finished");
+}
+
+TEST_CASE("схема с тактом: $finish из initial завершает модель до первого такта", "[scheduler]") {
+    auto engine = std::make_unique<FakeEngine>();
+    engine->finishOnSettle = true;
+    Sim sim(std::move(engine));
+    sim.configure();
+    sim.cmd(Json{{"t", "run"}, {"speed", 1}});
+    sim.host.clear();
+    sim.tick(16);
+    CHECK(sim.host.noticeCodes() == std::vector<std::string>{"MODEL_FINISH"});
+    CHECK(sim.lastState()["run"] == "finished");
+    CHECK(sim.lastState()["cycle"] == 0);
+    CHECK(sim.engine->halfSteps == 0);
+}
+
+TEST_CASE("схема без такта: $finish по изменению входа замечается", "[scheduler]") {
+    auto engine = std::make_unique<FakeEngine>();
+    engine->finishOnBtn = 1;
+    Sim sim(std::move(engine));
+    Json cfg = defaultConfigure();
+    cfg["clock"] = nullptr;
+    cfg["nets"][0]["pull"] = "down";
+    sim.configure(cfg);
+    sim.cmd(Json{{"t", "run"}, {"speed", 1}});
+    sim.tick(16);
+    CHECK(sim.host.noticeCodes().empty());
+    CHECK(sim.lastState()["run"] == "running");
+    REQUIRE(isOk(sim.part("s1", "press")));
+    sim.tick(16);
+    CHECK(sim.host.noticeCodes() == std::vector<std::string>{"MODEL_FINISH"});
+    CHECK(sim.lastState()["run"] == "finished");
+    sim.tick(16);
+    CHECK(sim.host.noticeCodes() == std::vector<std::string>{"MODEL_FINISH"});  // the notice comes once
+}
+
 TEST_CASE("порядок обмена раздела 4.7", "[scheduler]") {
     Sim sim(1u << 30);
     sim.rt.tick(0);  // no chunks before configure

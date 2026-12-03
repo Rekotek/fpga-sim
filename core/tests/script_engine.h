@@ -46,7 +46,10 @@ public:
     void setInputBit(int port, uint32_t, bool level) override {
         if (port == kRx) rx_ = level;
     }
-    void settle() override { compare(); }
+    bool settle() override {
+        compare();
+        return false;
+    }
 
     RunResult run(uint64_t maxHalfSteps) override {
         if (!clocked_) return {0, false, false};

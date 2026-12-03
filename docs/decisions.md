@@ -47,7 +47,7 @@ starts with a pointer to a later decision.
 - 26. Reference binary messages and checking core messages against the schemas
 - 27. Running examples in the ordinary build *(changed)*
 - 28. The `fs_*` boundary and the WebAssembly library are done at stage 3
-- 29. Fixes from the independent review of stage 2
+- 29. Fixes from the independent review of stage 2 *(changed)*
 
 **2026-11-18. Stage 3: build server**
 
@@ -267,6 +267,10 @@ starts with a pointer to a later decision.
 - 198. Waveform row radixes and collapsed tree groups are remembered in the browser
 - 199. A running recording is continued from the end of the waveform, without the 100,000-change limit
 - 200. Testbench waveform: X and Z states, `$dumpoff`, signals beyond the first 100
+
+**2026-12-03. Author's tasks**
+
+- 201. `$finish` outside the clock loop: `settle()` reports it, the run ends at the next advance
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -700,6 +704,8 @@ through `emcmake` were not part of it. They are done at stage 3 (decision 32): t
 (`core/include/fpgasim/runtime.h`).
 
 ### 29. Fixes from the independent review of stage 2
+
+> **Changed later.** Decision 201: `$finish` in a design without a clock is noticed.
 
 A second agent checked the core code against the spec. The confirmed defects are fixed, and each has a test.
 
@@ -3741,3 +3747,28 @@ The author chose on 2026-12-03: four states and a "Signal" button.
   `vcd.ts`; `view.ts`; `SignalPicker` and `AddVcdSignal` in `WavePanel.tsx`; `addVcdRow` in `actions.ts`. Tests:
   `web/src/wave/wave.test.ts` (parsing, extension, `$dumpoff`, export and back, the text in each radix), the
   stage 9 test "тестбенч со 120 копиями сигнала…" with a testbench run by Icarus.
+
+## 2026-12-03. Author's tasks
+
+### 201. `$finish` outside the clock loop: `settle()` reports it, the run ends at the next advance
+
+2026-12-03. The item of "Open: deferred → Server and core" (decision 29): in a design without a clock `$finish` was not
+noticed, because only the clock loop `run()` read `gotFinish()`. The model printed the line and went on. Decision 29
+said such `$finish` comes only from `initial`; it also comes from a block driven by an input
+(`always @* if (btn) $finish;`), so a button press can finish a design with or without a clock.
+
+- **Engine interface.** `settle()` returns `bool`: true when the model has called `$finish` (`$stop`, `$fatal`). Spec
+  section 7.1 is corrected. The Verilator engine returns `ctx_->gotFinish()`.
+- **Runtime.** `settleAll()` keeps the result in a flag; `restart()` clears it before the first evaluation. `advance()`
+  checks the flag first and ends the run with `MODEL_FINISH` and state `finished`, at the current moment. So the
+  finish is noticed by the next run or step, not inside `configure` or `reset`: these set state `paused` after the
+  evaluation and would overwrite `finished`.
+- **Visible behavior.** `initial $finish`: the design stays paused after the build, and "Run" or a step ends it at
+  time 0. A clocked design with `initial $finish` used to end after the first half cycle; now at time 0, cycle 0.
+  An input-driven `$finish` ends the run at the moment of the change; on pause, at the next run or step.
+- A second `$finish` after the first only prints the line: `vl_finish` in Verilator 5.050 sets the flag and does not
+  end the process, so evaluations after the finish (a button press in state `finished`) are safe.
+- No protocol, schema or message change: `MODEL_FINISH` and `finished` already exist. Core version 0.2.3.
+- **Tests:** "схема без такта: $finish из initial…" and "…по изменению входа…" in `core/tests/test_scheduler.cpp` on
+  the fake engine; the check designs `core/tests/designs/finishinitcheck` and `finishinputcheck` on the real Verilator.
+  Both fail without the change.
