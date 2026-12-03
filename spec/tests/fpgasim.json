@@ -180,6 +180,19 @@
           "synth": true
         }
       }
+    },
+    {
+      "name": "режим «выбранные сигналы»",
+      "data": {
+        "format": 1,
+        "design": {
+          "visibility": "selected",
+          "signals": [
+            "top.u1.cnt",
+            "top.g[0].r"
+          ]
+        }
+      }
     }
   ],
   "invalid": [
@@ -444,6 +457,19 @@
         "format": 1,
         "sim": {
           "speed": 0
+        }
+      }
+    },
+    {
+      "name": "путь выбранного сигнала",
+      "at": "/design/signals/0",
+      "data": {
+        "format": 1,
+        "design": {
+          "visibility": "selected",
+          "signals": [
+            "top.u1.*"
+          ]
         }
       }
     }
