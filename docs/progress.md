@@ -181,7 +181,8 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   Needs `make deploy-server`.
 - **2026-12-03.** Folder polling (decision 202): over 2 MB a strip warns at once that the server will not accept the
   build, the files stay in the project; a browser storage failure during a scan is shown in the strip and no longer
-  disconnects the folder. Needs `make deploy-web`.
+  disconnects the folder. Checked in a browser on `make dev` (a folder of 2.2 MB, an IndexedDB failure). Needs
+  `make deploy-web`.
 
 ## Deployments
 
