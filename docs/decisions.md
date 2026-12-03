@@ -3657,6 +3657,9 @@ were lost on every project opening (decision 82). The author chose the storage o
 - **What is kept:** the radix of each row the user changed (the others show `hex`) and the collapsed groups; groups
   are open by default, so an expanded group is simply absent from the list. A radix of a removed row stays in the
   value: the row may come back.
+- **Within a session too:** before, the collapsed groups were state of the tree component and were lost when the
+  "Signals" panel was built anew (a rebuild in another visibility mode). Now a collapsed group stays collapsed
+  after a build; the stage 8 tree test checks this and expands the group by hand.
 - **Code:** `web/src/wave/memory.ts`; the project opening fills `waves.radix` and the state field `treeClosed`;
   `setWaveRadix` and `setTreeClosed` in `actions.ts` save. `window.__fpgasim.waveView().radix` and
   `treeClosed()`. Tests: `web/src/wave/memory.test.ts`, the stage 8 test with page reloads.

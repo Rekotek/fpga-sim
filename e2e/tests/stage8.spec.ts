@@ -117,6 +117,11 @@ test("дерево сигналов blink3: только порты по умо�
   const signals = await sim(page, (api) => api.signals());
   expect(signals.map((s) => s.path)).toEqual(["top.clk", "top.led"]);
   expect(signals.every((s) => s.kind === "port")).toBe(true);
+  // The collapsed group stays collapsed after the build (decision 198).
+  const top = page.locator('[data-testid="signal-group"][data-name="top"]');
+  await expect(top).toHaveAttribute("aria-expanded", "false");
+  await expect(signalRow(page, "top.led")).toHaveCount(0);
+  await top.click();
   await expect(signalRow(page, "top.led")).toBeVisible();
   await expect(signalRow(page, "top.cnt_a")).toHaveCount(0);
   await expect(page.getByTestId("signals")).toContainText("только порты");
