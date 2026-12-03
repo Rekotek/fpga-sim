@@ -188,14 +188,20 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   rebuilds. The job marks the chosen variables readable through a `.vlt` file; speed stays within 2 % of `ports`.
   Checked in a browser on `make dev`: `lesson10_uart` in `all` mode, `top.level` and `top.led0.div` marked, the
   button wrote both paths, after the rebuild the strip says "2 selected" without missing paths.
-  Not deployed: the server goes first (`make deploy-server`), then `make deploy-web`.
+  Deployed on 2026-12-04 (server `20261203-2249-c75a48d`, static files `20261203-2257-c75a48d`).
 
 ## Deployments
 
-Now (2026-12-03): build server `20261203-2136-38e5d46` (core 0.2.3, `$finish` without a clock, decision 201) and
-static files `20261203-2158-38e5d46` (folder polling warnings, decision 202; the label is UTC time). After the server
-deployment `make e2e-prod` with the account variables gave 38 passed, after the static files again 38 passed. The
-previous server deployment, the rollback target, is now `20261130-1731-69a5950`.
+Now (2026-12-04): build server `20261203-2249-c75a48d` and static files `20261203-2257-c75a48d` (visibility mode
+`selected`, decision 203; the label is UTC time). After the server deployment a production build of
+`server/tests/projects/selected` gave the core signals `top.g[0].r`, `top.g[1].r`, `top.u1.nxt`, `top.u2.nxt` besides
+the ports, and `make e2e-prod` with the account variables gave 38 passed; after the static files again 38 passed. A
+Playwright run on the production URL: `lesson07_ped` in `all` mode, `top.div` marked, "Fast mode with selected" — after
+the rebuild `top.div` is the only internal signal, no missing paths. `e2e/prod` does not cover mode `selected`. The
+previous server deployment, the rollback target, is now `20261203-2136-38e5d46`.
+The previous ones are build server `20261203-2136-38e5d46` (core 0.2.3, `$finish` without a clock, decision 201) and
+static files `20261203-2158-38e5d46` (folder polling warnings, decision 202). After the server
+deployment `make e2e-prod` with the account variables gave 38 passed, after the static files again 38 passed.
 The previous static files are `20261203-1030-cd3e177` (decisions 197–200: byte codes in the terminal line, the
 waveform view remembered in the browser, the live waveform above 100,000 changes, X and Z and signals beyond 100 in
 the testbench waveform) with build server `20261130-1731-69a5950`; after them `make e2e-prod` with the account
