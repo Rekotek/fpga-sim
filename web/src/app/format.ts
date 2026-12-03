@@ -16,6 +16,7 @@ export function simSeconds(ps: bigint | string): string {
 export const formatInteger = (value: number | bigint): string => integer.format(value);
 export const formatRatio = (value: number): string => fixed2.format(value);
 export const formatSeconds = (ms: number): string => fixed1.format(ms / 1000);
+export const formatMegabytes = (bytes: number): string => fixed1.format(bytes / (1024 * 1024));
 // Frequency: hertz, kilohertz, megahertz with three significant digits.
 const significant3 = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 3 });
 export function formatHz(hz: number): string {

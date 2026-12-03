@@ -22,7 +22,8 @@ waveform above 100,000 changes (decision 199), the testbench waveform's X and Z 
 (decision 200). Left in the interface list: the Surfer evaluation and a third visibility mode. The design work
 (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
-`$finish` without a clock is done (decision 201); the folder polling limits and `db restore` on the VPS are left.
+`$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done; `db restore` on the
+VPS is left (the author chose the folder item over a check on a copy of the database).
 Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge: do not start without the author's command.
@@ -178,6 +179,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   input-driven `$finish` ends it at the press (decision 201). Core 0.2.3. Checked in a browser on `make dev`: the
   `buttons` example with `initial $finish` ends at t = 0 on "Run", with `always @* if (btn1) $finish` at the S1 press.
   Needs `make deploy-server`.
+- **2026-12-03.** Folder polling (decision 202): over 2 MB a strip warns at once that the server will not accept the
+  build, the files stay in the project; a browser storage failure during a scan is shown in the strip and no longer
+  disconnects the folder. Checked in a browser on `make dev` (a folder of 2.2 MB, an IndexedDB failure). Needs
+  `make deploy-web`.
 
 ## Deployments
 
@@ -291,8 +296,6 @@ Server and core:
 
 - `fpgasim-admin db restore` is not checked on the VPS; the server tests check it on a local
   database.
-- The 2 MB limit is not checked when polling a folder; an IndexedDB failure during the walk is shown
-  as an unavailable folder (decision 100).
 
 Tests that do not exist:
 

@@ -142,7 +142,7 @@ starts with a pointer to a later decision.
 - 97. Project in a folder: disk, copy in the browser, access, rebuild
 - 98. Changed files are counted from the content at project creation
 - 99. File upload and drag and drop
-- 100. Fixes from the independent review of stage 10
+- 100. Fixes from the independent review of stage 10 *(changed)*
 
 **2026-11-19. Stage 11: deployment and acceptance of version 1**
 
@@ -271,6 +271,7 @@ starts with a pointer to a later decision.
 **2026-12-03. Author's tasks**
 
 - 201. `$finish` outside the clock loop: `settle()` reports it, the run ends at the next advance
+- 202. Folder polling: a warning over 2 MB, a browser storage failure does not disconnect the folder
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -1980,6 +1981,8 @@ Deferred by decision 61 to stage 10.
   projects screen.
 
 ### 100. Fixes from the independent review of stage 10
+
+> **Changed later.** Decision 202: a folder over 2 MB and a storage failure during a traversal are shown by a strip; the folder stays connected.
 
 Review by a second agent over `git diff main...HEAD`, by reading code only. Fixed:
 
@@ -3772,3 +3775,22 @@ said such `$finish` comes only from `initial`; it also comes from a block driven
 - **Tests:** "схема без такта: $finish из initial…" and "…по изменению входа…" in `core/tests/test_scheduler.cpp` on
   the fake engine; the check designs `core/tests/designs/finishinitcheck` and `finishinputcheck` on the real Verilator.
   Both fail without the change.
+
+### 202. Folder polling: a warning over 2 MB, a browser storage failure does not disconnect the folder
+
+2026-12-03. The items of "Open: deferred → Server and core" that decision 100 accepted as is. The author chose on
+2026-12-03: warn at once over 2 MB without dropping files; show a storage failure on its own and keep the folder.
+
+- **Over 2 MB.** Polling takes every file that passes the rules of decision 96, as before: dropping a file the user
+  edits in VS Code would hide it from the project with no sign. After each scan the interface counts the size of the
+  project files in UTF-8 (`FolderState.bytes`). Over 2 MB a strip above the workspace names the size and says the
+  server will not accept the project for a build. It goes away when the folder fits again.
+- **Storage failure.** A failure of IndexedDB during a scan (`database.diskContent`, `deleteFile`, opening the store)
+  used to be caught together with folder failures and showed "Folder … is unavailable", and polling stopped. Now it
+  is `StorageFailure`: the folder stays connected, polling goes on, the strip shows the browser's text
+  (`FolderState.storageError`). The disk mark of a file that was not stored is dropped, and the mark of a deleted
+  file is dropped only after the store deletion, so the next scan repeats the work. The strip goes away after a scan
+  without a failure. Files taken before the failure are shown.
+- **Test API.** `folder()` adds `bytes` and `storageError`.
+- **Tests:** "папка больше 2 МБ: предупреждение сразу, файлы остаются в проекте" and "сбой хранилища браузера при опросе
+  папки не отключает папку" in `e2e/tests/stage10.spec.ts` (IndexedDB transactions are made to fail in the page).

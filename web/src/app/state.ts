@@ -98,6 +98,8 @@ export interface FolderState {
   error: string | null; // failure text when access = lost
   syncs: number; // number of folder scans since the project opened
   changes: number; // number of scans that found changes
+  bytes: number; // size of the project files after the last scan; over 2 MB the server refuses the build (decision 202)
+  storageError: string | null; // the browser store failed during the last scan; the folder stays connected
 }
 
 // Report on the last file transfer into the project: what was not taken and why; error — a refusal of everything.

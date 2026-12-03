@@ -34,6 +34,7 @@ import {
 } from "../project/config";
 import {
   downloadName,
+  encodeText,
   folderPathWanted,
   importFiles,
   readArchive,
@@ -1180,7 +1181,15 @@ export async function openProject(id: string, ask = false): Promise<void> {
     treeClosed: memory.closed,
     folder:
       project.kind === "folder"
-        ? { access: "checking", autoBuild: project.autoBuild ?? true, error: null, syncs: 0, changes: 0 }
+        ? {
+            access: "checking",
+            autoBuild: project.autoBuild ?? true,
+            error: null,
+            syncs: 0,
+            changes: 0,
+            bytes: 0,
+            storageError: null,
+          }
         : null,
   });
   history.replaceState(null, "", `${location.pathname}${location.search}#p=${id}`);
@@ -2858,6 +2867,26 @@ export async function setAutoBuild(on: boolean): Promise<void> {
   await (await db()).setAutoBuild(project.id, on);
 }
 
+// A failure of the browser store during a folder scan (decision 202), told apart from a folder failure.
+class StorageFailure extends Error {}
+
+// A store operation of the scan. On a failure the disk mark of the unread file is dropped, so the next scan reads it again.
+async function stored<T>(work: () => Promise<T>, unread?: string): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (unread !== undefined) diskStamps.delete(unread);
+    throw new StorageFailure(e instanceof Error ? e.message : String(e));
+  }
+}
+
+// Size of the project files in UTF-8, as the server counts it against the 2 MB limit.
+function projectBytes(): number {
+  let bytes = 0;
+  for (const file of sessionFiles.values()) bytes += encodeText(file.content).length;
+  return bytes;
+}
+
 function queueSync(initial: boolean): Promise<void> {
   syncing = true;
   return withDisk(() => syncFolder(initial)).finally(() => {
@@ -2874,10 +2903,11 @@ async function syncFolder(initial: boolean): Promise<void> {
   const seq = openSeq;
   if (!project || !dir || folderBlocked()) return;
   const changed: string[] = [];
+  let storageError: string | null = null;
   try {
     const disk = await scanFolder(dir);
     if (seq !== openSeq) return;
-    const database = await db();
+    const database = await stored(() => db());
     const seen = new Set<string>();
     for (const entry of disk) {
       if (filePathProblem(entry.path, []) !== null) continue;
@@ -2893,7 +2923,8 @@ async function syncFolder(initial: boolean): Promise<void> {
       // Not text or over the limit: such a file is not taken into the project (decision 96).
       if (text === null || file?.content === text) continue;
       if (!file && sessionFiles.size >= MAX_FILES) continue;
-      await database.diskContent(project.id, entry.path, text);
+      // A storage failure leaves the file unread: the next scan takes it again.
+      await stored(() => database.diskContent(project.id, entry.path, text), entry.path);
       if (seq !== openSeq) return;
       if (file) {
         file.content = text;
@@ -2907,22 +2938,33 @@ async function syncFolder(initial: boolean): Promise<void> {
     }
     for (const path of [...sessionFiles.keys()]) {
       if (seen.has(path) || (!initial && !diskStamps.has(path)) || pendingWrites.has(path)) continue;
-      diskStamps.delete(path);
       // A file with an unsaved edit stays in the project: saving will write it to the folder again.
-      if (sessionFiles.get(path)?.draft != null) continue;
+      if (sessionFiles.get(path)?.draft != null) {
+        diskStamps.delete(path);
+        continue;
+      }
+      // The mark goes after the store deletion: on a storage failure the next scan deletes the file again.
+      await stored(() => database.deleteFile(project.id, path));
+      // Another project opened meanwhile: its files are not touched.
+      if (seq !== openSeq) return;
+      diskStamps.delete(path);
       clearTimeout(draftTimers.get(path));
       draftTimers.delete(path);
       sessionFiles.delete(path);
-      await database.deleteFile(project.id, path);
-      if (seq !== openSeq) return;
       editor.close(path);
       changed.push(path);
     }
   } catch (e) {
-    if (seq === openSeq) folderLost(e);
-    return;
+    if (seq !== openSeq) return;
+    // The browser store failed, not the folder (decision 202): the folder stays connected, polling goes on,
+    // and the files taken before the failure are shown.
+    if (!(e instanceof StorageFailure)) {
+      folderLost(e);
+      return;
+    }
+    storageError = e.message;
   }
-  setFolder({ syncs: (get().folder?.syncs ?? 0) + 1 });
+  setFolder({ syncs: (get().folder?.syncs ?? 0) + 1, bytes: projectBytes(), storageError });
   if (changed.length === 0) return;
   const files = sortedEntries();
   const active = get().activePath;
