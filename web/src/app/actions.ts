@@ -1179,6 +1179,7 @@ export async function openProject(id: string, ask = false): Promise<void> {
     checks: 0,
     layout: loadLayout(id),
     treeClosed: memory.closed,
+    signalMarks: null,
     folder:
       project.kind === "folder"
         ? {
@@ -1271,6 +1272,7 @@ export async function closeProject(): Promise<void> {
     folder: null,
     transfer: null,
     treeClosed: [],
+    signalMarks: null,
   });
   // The session ended while the project was open: the projects screen shows the ordinary sign-in form.
   if (get().sessionExpired) set({ sessionExpired: false, access: { kind: "none" } });
@@ -2267,6 +2269,45 @@ export async function showInternalSignals(): Promise<void> {
     return undefined;
   });
   if (done) await build();
+}
+
+// ---- Mode "selected" (decision 203) ----
+
+// Signals that can be kept readable: wires and registers; ports are always readable, memories and parameters are
+// not watched or recorded.
+export const markable = (signal: { kind: string }): boolean => signal.kind === "wire" || signal.kind === "reg";
+
+// The marks of the "Signals" tab in mode "all": the user's marks, or by default the signals already kept, watched or
+// recorded that the core has.
+export function signalMarks(): string[] {
+  const { signalMarks: marks, signals, config } = get();
+  if (marks !== null) return marks;
+  const present = new Set(signals.filter(markable).map((s) => s.path));
+  const wanted = [
+    ...(config?.design?.signals ?? []),
+    ...watchItems(config).map((i) => i.signal),
+    ...recordSettings(config).signals,
+  ];
+  return [...new Set(wanted.filter((path) => present.has(path)))].sort();
+}
+
+export function toggleSignalMark(path: string): void {
+  const marks = new Set(signalMarks());
+  if (!marks.delete(path)) marks.add(path);
+  set({ signalMarks: [...marks].sort() });
+}
+
+// The "Fast mode with the selected signals" button: one write of the mode and the list, then a build.
+export async function keepSelectedSignals(): Promise<void> {
+  const marks = signalMarks();
+  if (marks.length === 0) return;
+  const done = await updateConfig((config) => {
+    config.design = { ...config.design, visibility: "selected", signals: marks };
+    return undefined;
+  });
+  if (!done) return;
+  set({ signalMarks: null });
+  await build();
 }
 
 // The saved content of a project file, for window.__fpgasim.

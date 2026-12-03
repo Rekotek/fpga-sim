@@ -4,6 +4,7 @@
 import { ActivityIcon, ChevronDownIcon, ChevronRightIcon, EyeIcon, XIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { t, tOr } from "../i18n";
 import { recordSettings, watchItems, MAX_RECORD_SIGNALS } from "../wave/config";
@@ -12,10 +13,14 @@ import { treeRows, type TreeRow } from "../wave/tree";
 import {
   addRecordSignal,
   addWatch,
+  keepSelectedSignals,
+  markable,
   removeWatch,
   setTreeClosed,
   setWatchRadix,
   showInternalSignals,
+  signalMarks,
+  toggleSignalMark,
   watchRows,
 } from "./actions";
 import { Choice, EmptyState, IconButton } from "./kit";
@@ -45,6 +50,11 @@ function Tree() {
     () => treeRows(signals, nets, search, closed, t("signals.pins")),
     [signals, nets, search, closed],
   );
+  useApp((s) => s.signalMarks); // the marks are read below: a change redraws the tree
+  const marks = visibility === "all" ? new Set(signalMarks()) : null;
+  const kept = config?.design?.signals ?? [];
+  const present = new Set(signals.map((s) => s.path));
+  const missing = visibility === "selected" ? kept.filter((path) => !present.has(path)) : [];
   const watched = new Set(watchItems(config).map((i) => i.signal));
   const recorded = recordSettings(config).signals;
   const toggle = (key: string): void => {
@@ -82,6 +92,49 @@ function Tree() {
           </Button>
         </div>
       )}
+      {marks !== null && (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted px-2 py-1.5">
+          <p className="min-w-0 flex-1 basis-64">{t("signals.allMode")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={marks.size === 0}
+            onClick={() => {
+              void keepSelectedSignals();
+            }}
+            data-testid="signals-keep-selected"
+          >
+            {t("signals.keepSelected", { count: marks.size })}
+          </Button>
+        </div>
+      )}
+      {visibility === "selected" && (
+        <div
+          className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted px-2 py-1.5"
+          data-testid="signals-selected-mode"
+        >
+          <p className="min-w-0 flex-1 basis-64">
+            {t("signals.selectedMode", { count: kept.length - missing.length })}
+            {missing.length > 0 && (
+              <span className="block text-warning" data-testid="signals-missing">
+                {t("signals.missing", { names: missing.join(", ") })}
+              </span>
+            )}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void showInternalSignals();
+            }}
+            data-testid="signals-change-selected"
+          >
+            {t("signals.changeSelected")}
+          </Button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-auto">
         <ul className="py-0.5" data-testid="signals-tree">
           {rows.slice(0, MAX_TREE_ROWS).map((row) => {
@@ -112,6 +165,17 @@ function Tree() {
                     data-testid="signal-row"
                     data-name={name}
                   >
+                    {marks !== null && row.signal && markable(row.signal) && (
+                      <Checkbox
+                        checked={marks.has(name)}
+                        aria-label={t("signals.keep", { name })}
+                        title={t("signals.keepHint")}
+                        onCheckedChange={() => {
+                          toggleSignalMark(name);
+                        }}
+                        data-testid="signal-keep"
+                      />
+                    )}
                     <span className="shrink-0 font-mono text-xs" title={name}>
                       {row.label}
                     </span>

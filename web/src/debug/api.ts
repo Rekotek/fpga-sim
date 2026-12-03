@@ -131,6 +131,9 @@ export interface DebugApi {
   };
   // Keys of the collapsed signal tree groups ("pin:" is the board pins group); remembered per project.
   treeClosed(): string[];
+  // Mode "selected" (decision 203): the marks of the signal tree in mode "all" (null in other modes) and the
+  // listed signals of fpgasim.json that the built core does not have.
+  selection(): { marks: string[] | null; missing: string[] };
   // Testbench: files by the server response (null means there was no response), the selected file and the last run.
   // status: "none", "running", "ok", "failed", "timeout", "error"; vcd is the waveform file path.
   testbench(): {

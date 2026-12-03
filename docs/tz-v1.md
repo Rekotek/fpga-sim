@@ -98,7 +98,8 @@ The full schema is `spec/fpgasim.schema.json` (JSON Schema 2020-12); stage 1 cre
 | `design.defines` | object | `{}` | Preprocessor macros: name → string or `true` |
 | `design.includeDirs` | array of paths | `["."]` | Folders for `` `include `` |
 | `design.constraints` | path, `null` or `false` | `null` | The `.cst` file. `null`: the only `.cst` in the project. `false`: do not use |
-| `design.visibility` | `"all"` or `"ports"` | `"ports"` | Whether internal signals are visible (section 7.3) |
+| `design.visibility` | `"all"`, `"ports"` or `"selected"` | `"ports"` | Whether internal signals are visible (section 7.3) |
+| `design.signals` | array of signal paths | `[]` | Mode `selected`: internal signals that stay visible, for example `"top.u1.cnt"`, `"top.g[0].r"` (section 7.3). At most 256 |
 | `pins` | object | `{}` | Binding without a `.cst`: port bit → `{ "pin": 15, "pull": "none" }` |
 | `boardParts` | object | `{}` | Changes to the board's built-in parts: identifier → `{ "enabled": true, "settings": {…} }` |
 | `parts` | array | `[]` | Parts on the breadboard (section 2.3) |
@@ -534,7 +535,7 @@ Order details. For a `hello` with an `id` field, the core replies `ready`, then 
 ] }
 ```
 
-The interface builds the tree from the dots in `path`. Values of `kind`: `port`, `wire`, `reg`, `memory`, `param`. In version 1 a memory is shown in the tree but is not watched or recorded. With `visibility: "ports"` the list contains only ports.
+The interface builds the tree from the dots in `path`. Values of `kind`: `port`, `wire`, `reg`, `memory`, `param`. In version 1 a memory is shown in the tree but is not watched or recorded. With `visibility: "ports"` the list contains only ports; with `visibility: "selected"` it contains the ports and the selected signals (section 7.3).
 
 ### 4.6. Binary messages
 
@@ -954,14 +955,29 @@ The rest (setting an input bit, reading ports through `portData` and the width, 
 
 **The clock port** is set at `configure`, not at build time: the common part takes a pointer to the one-bit port through `portData`. So the clock binding is not part of the cache key.
 
-### 7.3. Two visibility modes
+### 7.3. Visibility modes
 
 | Mode | Flag | What is visible | Purpose |
 |---|---|---|---|
 | `ports` | — | Ports only | Default |
 | `all` | `--public-flat-rw` | Ports and all internal signals | Debug mode: 1.3–2 times slower |
+| `selected` | a configuration file with `public_flat_rd` | Ports and the signals of `design.signals` | Debugging at the speed of `ports` (decision 203) |
 
 The default mode is `ports` (decision 108): in `all` mode, lessons 7, 9 and 10 run at the limit of real time or slower. `all` mode is turned on with the "Show internal signals and rebuild" button on the "Signals" tab or with the "Internal signals" field in the project settings; the choice is written to `design.visibility`.
+
+**Mode `selected`** (decision 203). In `all` mode the "Signals" tab has a mark next to each wire and register. The
+"Fast mode with selected" button writes `design.visibility: "selected"` and `design.signals` (the marked paths) in
+one change and rebuilds the project. The marks start from the current `design.signals`, the watch list and the
+recording list. In `selected` mode the tab names the count, lists the paths the built core does not have, and offers
+"Change the selection and rebuild" (back to `all` mode).
+
+The build runs Verilator once more with `--json-only` and walks the instance tree: each path becomes a pair (module,
+variable), and the configuration file gets the line `public_flat_rd -module "<module>" -var "<variable>"`. The mark
+belongs to the module, not to the instance: `top.u1.cnt` also makes `top.u2.cnt` visible, and `top.g[0].r` makes
+`top.g[1].r` visible. A module with other
+parameters keeps the source module name (`origName` in the tree). A path that is not in the design is skipped
+without an error. A path is checked by the schema (`spec/fpgasim.schema.json`, `$defs.signalPath`) before it goes
+into the file.
 
 ### 7.4. Verilator flags
 
@@ -970,7 +986,7 @@ verilator --cc --prefix Vtop --top-module <top> -Mdir obj \
     --x-assign 0 --x-initial 0 --no-timing \
     -Wall -Wno-fatal --error-limit 30 \
     -O3 --compiler clang \
-    [--public-flat-rw] \
+    [--public-flat-rw | select.vlt] \
     +1364-2005ext+v +1364-2005ext+V \
     -G<parameter>=<value> … -D<macro>[=<value>] … -I<folder> … \
     <design files>
@@ -983,6 +999,7 @@ verilator --cc --prefix Vtop --top-module <top> -Mdir obj \
 | `-Wall -Wno-fatal` | All warnings are on and do not stop the build |
 | `--error-limit 30` | A beginner does not need a long stream of errors |
 | `--public-flat-rw` | Only in `all` mode |
+| `select.vlt` | Only in `selected` mode: the configuration file before the design files (section 7.3) |
 | `+1364-2005ext+v +1364-2005ext+V` | A `.v` file is Verilog-2005 (IEEE 1364-2005): `inside`, `cross`, `before`, `after` are names, as in the course lessons. A `.sv` file is SystemVerilog. An include file is read in the language of the file that includes it. SystemVerilog syntax and tasks (`logic`, `always_ff`, `$fatal`, `$bits`) need a `.sv` file (decision 192) |
 
 The Verilator version is pinned in the image: a stable release on which all examples pass. The author's machine has 5.055; judging by the numbering, this is a build from the development branch, so the image takes the nearest stable release, and stage 0 records behavior differences in its report.
@@ -1209,7 +1226,7 @@ Request errors: 400 `BAD_REQUEST`, 401 `UNAUTHORIZED`, 401 `BAD_CREDENTIALS`, 40
 4. The job in the container: Verilator → parse `Vtop.h` → create `shim.cpp` → compile → link.
 5. Collect the messages, write to the cache, respond.
 
-The cache key: SHA-256 of canonical JSON with the fields `toolchain`, `runtime`, `visibility`, `top`, `files`, `dataFiles`, `parameters`, `defines`, `includeDirs`, `vStandard` (the language of `.v` files, `"1364-2005"`) and the list `sources` of pairs "path, SHA-256 of the content" for the design files, include files and data files. The binding, parts, watch and testbenches are not part of the key.
+The cache key: SHA-256 of canonical JSON with the fields `toolchain`, `runtime`, `visibility`, `top`, `files`, `dataFiles`, `parameters`, `defines`, `includeDirs`, `vStandard` (the language of `.v` files, `"1364-2005"`), `signals` (only in `selected` mode: the sorted list without repeats) and the list `sources` of pairs "path, SHA-256 of the content" for the design files, include files and data files. The binding, parts, watch and testbenches are not part of the key.
 
 Failed builds are cached too (messages without files), except for failures that depend on server load: `BUILD_TIMEOUT`, `BUILD_OOM`, `TOOLCHAIN_FAILED` (decision 36).
 

@@ -35,7 +35,7 @@ export interface Resolved {
   files?: string[];
   testbenches?: string[];
   constraints?: string | null;
-  visibility?: "all" | "ports";
+  visibility?: "all" | "ports" | "selected";
   ports?: ResolvedPort[];
   clock?: { port: string; pin: number; hz: number } | null;
   pins?: ResolvedPin[];
