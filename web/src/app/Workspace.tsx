@@ -28,6 +28,7 @@ import { WavePanel } from "./WavePanel";
 import { AssistantPanel } from "../assistant/AssistantPanel";
 import { diagnosticLevel } from "./diagnostics";
 import { FolderBanner } from "./FolderBanner";
+import { FolderNotice } from "./FolderNotice";
 import { SessionBanner } from "./SessionBanner";
 import { ConflictDialog, SyncNotice, ViewBanner } from "./SyncUi";
 
@@ -353,11 +354,13 @@ function Desk({ project }: { project: ProjectRecord }) {
       data-testid="workspace"
     >
       {/* The "Session ended" strip (accounts spec section 5.2, docs/tz-accounts.md), "Project deleted on another
-          device" (section 4.4) and "Copy for viewing" (section 5.6); without them the row is empty. */}
+          device" (section 4.4), "Copy for viewing" (section 5.6) and the folder warnings (decision 202); without them
+          the row is empty. */}
       <div>
         <SessionBanner />
         <SyncNotice where="workspace" />
         <ViewBanner />
+        <FolderNotice />
       </div>
       <TopBar project={project} />
       <div className="grid min-h-0" style={{ gridTemplateColumns: columns }}>

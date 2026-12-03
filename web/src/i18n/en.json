@@ -619,6 +619,8 @@
   "folder.prompt": "The browser asks to allow access to folder \"{name}\" again.",
   "folder.denied": "Access to folder \"{name}\" is not allowed.",
   "folder.lost": "Folder \"{name}\" is unavailable: {error}",
+  "folder.tooLarge": "Project files in the folder take {megabytes} MB, more than {limit} MB. The server will not accept such a project for a build: remove extra files from the folder.",
+  "folder.storageError": "The browser storage did not save changes from the folder: {error}. The folder stays connected; the files will be read again.",
   "folder.reopen": "Reopen folder",
   "folder.unreachable": "the browser does not answer about it; the folder was probably moved or deleted on disk. Choose its new place or remove the project from the list.",
   "folder.relink": "Choose folder",

@@ -220,6 +220,60 @@ test("после перезагрузки страницы доступ к па�
   await expect(page.getByTestId("project-row")).toHaveCount(1);
 });
 
+test("папка больше 2 МБ: предупреждение сразу, файлы остаются в проекте", async ({ page }) => {
+  await openLesson(page);
+  await expect(page.getByTestId("folder-notice")).toHaveCount(0);
+  // Five files of 450 KB each: every file fits the 512 KB limit, together they are over 2 MB (decision 202).
+  const big = `// ${"x".repeat(450 * 1024 - 4)}\n`;
+  for (let i = 1; i <= 5; i++) await writeDisk(page, `big${String(i)}.vh`, big);
+  await expect(page.getByTestId("folder-too-large")).toBeVisible();
+  await expect(page.getByTestId("folder-too-large")).toContainText("2,2 МБ, больше 2 МБ");
+  expect(await sim(page, (api) => api.folder()?.bytes ?? 0)).toBeGreaterThan(2 * 1024 * 1024);
+  expect(await paths(page)).toEqual([
+    "big1.vh",
+    "big2.vh",
+    "big3.vh",
+    "big4.vh",
+    "big5.vh",
+    "tb_top.v",
+    "top.cst",
+    "top.v",
+  ]);
+  expect(await sim(page, (api) => api.folder()?.access)).toBe("granted");
+  // One file less, and the project fits: the warning goes away.
+  await removeDisk(page, "big5.vh");
+  await expect(page.getByTestId("folder-notice")).toHaveCount(0);
+  expect(await sim(page, (api) => api.folder()?.bytes ?? 0)).toBeLessThan(2 * 1024 * 1024);
+});
+
+test("сбой хранилища браузера при опросе папки не отключает папку", async ({ page }) => {
+  await openLesson(page);
+  // Every IndexedDB transaction fails, as when the disk quota is exhausted.
+  await page.evaluate(() => {
+    const proto = IDBDatabase.prototype as unknown as Record<string, unknown>;
+    const original = proto.transaction as (...args: unknown[]) => IDBTransaction;
+    (window as unknown as Record<string, unknown>).__restoreStore = () => {
+      proto.transaction = original;
+    };
+    proto.transaction = () => {
+      throw new DOMException("хранилище переполнено", "QuotaExceededError");
+    };
+  });
+  const changed = `${BLINK["top.v"]}// правка снаружи при сбое\n`;
+  await writeDisk(page, "top.v", changed);
+  await expect(page.getByTestId("folder-storage-error")).toContainText("хранилище переполнено");
+  expect(await sim(page, (api) => api.folder()?.access)).toBe("granted");
+  await expect(page.getByTestId("folder-banner")).toHaveCount(0);
+  expect(await sim(page, (api) => api.file("top.v"))).toBe(BLINK["top.v"]);
+  // The store works again: the next scan takes the file, the warning goes away.
+  await page.evaluate(() => {
+    (window as unknown as { __restoreStore: () => void }).__restoreStore();
+  });
+  await expect.poll(() => sim(page, (api) => api.file("top.v"))).toBe(changed);
+  await expect(page.getByTestId("folder-notice")).toHaveCount(0);
+  expect(await sim(page, (api) => api.folder()?.storageError)).toBeNull();
+});
+
 // The folder of the project was moved on disk (decision 191): Chrome never answers queryPermission for its
 // stored handle. After a reload the stub hangs for the folder "lesson", and the picker returns "lesson2".
 async function moveLesson(page: Page): Promise<void> {

@@ -204,7 +204,15 @@ export interface DebugApi {
     lastBuild: number | null;
     projects: number;
   }[];
-  folder(): { access: string; autoBuild: boolean; syncs: number; changes: number; error: string | null } | null;
+  folder(): {
+    access: string;
+    autoBuild: boolean;
+    syncs: number;
+    changes: number;
+    error: string | null;
+    bytes: number;
+    storageError: string | null;
+  } | null;
   // A report of the last file transfer: files not taken, with the reason, and a whole-transfer rejection.
   transfer(): { skipped: { path: string; reason: string }[]; error: string | null } | null;
   // The VCD text that the "Export VCD" button writes; null if there is no waveform.
