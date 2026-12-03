@@ -374,6 +374,81 @@ test("кольцо на 1000 изменений после 10 000 изменен
   expect((await wave(page))?.changes).toBe(1000);
 });
 
+// The counter values of the shown model: each next one is greater by 1 (after 13 499 999 comes 0, top.v)
+// and later in time. A request from the end of the model that lost or doubled changes breaks this order
+// (decision 199).
+const counterBreaks = (page: Page) =>
+  sim(page, (api) => {
+    const all = api.wave()?.signals.find((s) => s.name === "top.cnt_a")?.changes ?? 0;
+    let breaks = 0;
+    let prev: { t: number; v: number } | null = null;
+    for (let from = 0; from < all; from += 50_000) {
+      for (const change of api.waveChanges("top.cnt_a", from, 50_000)) {
+        const next = { t: Number(change.t), v: Number(change.v) };
+        if (prev && (next.v !== (prev.v + 1) % 13_500_000 || next.t <= prev.t)) breaks += 1;
+        prev = next;
+      }
+    }
+    return breaks;
+  });
+
+test("запись больше 100 000 изменений обновляется во время работы, кольцо сдвигает начало", async ({ page }) => {
+  await openExample(page, "blink3");
+  await addToRecord(page, ["top.cnt_a"]);
+  await page.getByTestId("tab-waves").click();
+  await page.getByTestId("wave-depth").fill("150000");
+  await page.getByTestId("wave-depth").press("Enter");
+  await expect.poll(async () => (await savedConfig(page)).record).toMatchObject({ mode: "ring", depth: 150_000 });
+  // At 0.001 of real time the counter gives 27 000 changes a second: one update brings a part of the ring,
+  // and the next request continues the model instead of replacing it.
+  await choose(page.getByTestId("speed"), "0.001");
+  await page.getByTestId("wave-start").click();
+  await expect.poll(async () => (await record(page))?.state).toBe("recording");
+  await page.getByTestId("run").click();
+
+  // Every shown model while the simulation runs: its span and the change counts.
+  const seen: { fromPs: bigint; toPs: bigint; changes: number; status: number }[] = [];
+  const watchUntil = async (done: () => boolean): Promise<void> => {
+    await expect
+      .poll(
+        async () => {
+          const [got, rec] = [await wave(page), await record(page)];
+          const last = seen.at(-1);
+          if (got && rec && (!last || last.toPs !== BigInt(got.toPs)))
+            seen.push({
+              fromPs: BigInt(got.fromPs),
+              toPs: BigInt(got.toPs),
+              changes: got.changes,
+              status: rec.changes,
+            });
+          return done();
+        },
+        { timeout: 60_000, intervals: [200] },
+      )
+      .toBe(true);
+  };
+  // Past 100,000 changes, then until the ring is full and has moved its start three times.
+  await watchUntil(() => (seen.at(-1)?.changes ?? 0) > 100_000);
+  expect(await counterBreaks(page)).toBe(0);
+  await watchUntil(() => seen.filter((m) => m.fromPs > 0n).length >= 3);
+  expect(await sim(page, (api) => api.state().run)).toBe("running");
+  expect(await counterBreaks(page)).toBe(0);
+  // Each next model continues the previous one: its span starts no later than the previous one ends.
+  for (let i = 1; i < seen.length; i += 1) {
+    expect(seen[i]?.fromPs).toBeLessThanOrEqual(seen[i - 1]?.toPs ?? 0n);
+    expect(seen[i]?.toPs).toBeGreaterThan(seen[i - 1]?.toPs ?? 0n);
+  }
+  // The model drops what the ring pushed out; the status line does not count more than the ring holds.
+  for (const m of seen) expect(m.status).toBeLessThanOrEqual(150_000);
+
+  // After a pause the whole recording is requested: the same order, the count equals the core's.
+  await page.getByTestId("pause").click();
+  await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
+  await expect.poll(async () => (await wave(page))?.changes).toBe(150_000);
+  expect((await wave(page))?.toPs).toBe((await record(page))?.toPs);
+  expect(await counterBreaks(page)).toBe(0);
+});
+
 test("shift_chain: с «<=» значение сдвигается на разряд за такт, с «=» — на все разряды сразу", async ({ page }) => {
   await openExample(page, "shift_chain");
   await addToRecord(page, ["top.u_good.q", "top.u_bad.q"]);

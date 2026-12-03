@@ -121,7 +121,7 @@ starts with a pointer to a later decision.
 - 82. Signal tree and observation
 - 83. Waveform model
 - 84. VCD: export and parsing
-- 85. When the interface requests recording data
+- 85. When the interface requests recording data *(changed)*
 - 86. Waveform panel
 - 87. Additions to `window.__fpgasim` at stage 8
 - 88. Fixes from the independent review of stage 8 *(changed)*
@@ -265,6 +265,7 @@ starts with a pointer to a later decision.
 - 196. The projects-screen menu is named "Examples and lessons"; the examples stand before the lessons
 - 197. Byte codes in the terminal input line; the log is not kept between runs
 - 198. Waveform row radixes and collapsed tree groups are remembered in the browser
+- 199. A running recording is continued from the end of the waveform, without the 100,000-change limit
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -1654,6 +1655,9 @@ criteria. The core code and the protocol did not change, and `core/VERSION` stay
   runs `tools/wave/read_vcd.py` in this image.
 
 ### 85. When the interface requests record data
+
+*Changed on 2026-12-03: a running recording is requested from the end of the shown waveform, at every
+`recordState`, without the 100,000-change limit, decision 199.*
 
 - There is one record (decision 25). The data is requested whole with the `recordFetch` command:
   when the recording ends (`done`, `stopped`), when the simulation stops (pause, end of a step),
@@ -3663,3 +3667,34 @@ were lost on every project opening (decision 82). The author chose the storage o
 - **Code:** `web/src/wave/memory.ts`; the project opening fills `waves.radix` and the state field `treeClosed`;
   `setWaveRadix` and `setTreeClosed` in `actions.ts` save. `window.__fpgasim.waveView().radix` and
   `treeClosed()`. Tests: `web/src/wave/memory.test.ts`, the stage 8 test with page reloads.
+
+### 199. A running recording is continued from the end of the waveform, without the 100,000-change limit
+
+2026-12-03. The item of "Open: deferred → Interface": above 100,000 changes the waveform was shown only after a
+pause or a stop (decision 85).
+
+- **Request.** At every `recordState` of a running recording the interface asks `recordFetch` with `fromPs` equal
+  to the end of the waveform on screen (the protocol already has the field; the core and the formats do not
+  change). The reply starts at that moment with the values of all signals just before the changes at it; the
+  model entries from that moment on are replaced by the reply, so changes at exactly that moment are not doubled
+  and none are lost.
+- **Ring.** The start of the span kept by the core comes from `recordState.fromPs`; the model drops what is before
+  it. The value just before the start becomes the start value, and the changes at exactly that moment stay. The
+  core keeps only part of them if it pushed out the rest, so the model may hold more changes than the core: on
+  blink3 one change (the counter changes once per moment); the shown values are the same. The status line keeps
+  the core's count from `recordState` for a continued model. If the ring pushed out the end of the model, the reply
+  starts at the kept start and is used as the whole recording.
+- **Whole requests stay** for the first data of a recording, a pause, the end of a step and the end of the
+  recording: the model after them is exactly the core's, as before. The continued model belongs to one simulation,
+  one recording and the model on screen; anything else (a new recording, a reset, the testbench waveform, a reply
+  with other signals) leads to a whole request.
+- **Cost.** Measured on blink3 with `top.cnt_a` (a change every clock cycle) in a ring of 2,000,000 changes, where
+  the ring turns over completely between two `recordState`, so every request carries the whole ring: 0.159 of real
+  time against 0.173 without the live waveform (the old behaviour); without recording 1.0. At 0.001 of real time
+  (27,000 changes a second, a ring of 150,000) a request carries the changes of the second that passed.
+- **Code:** `extendModel` in `web/src/wave/model.ts`, `refreshWave(live)` in `actions.ts`, `fromPs` in
+  `Simulation.fetchRecord`. Tests: `web/src/wave/extend.test.ts` (a model of the core recorder, with a ring and
+  a two-word signal), the stage 8 test "запись больше 100 000 изменений…" at 0.001 of real time: it fails on the
+  old code (the waveform stays at the first data); it checks that each model continues the previous one, that the
+  counter values follow each other without gaps or doubles, and that the status line does not count more than the
+  ring holds. A signal wider than 32 bits is checked only by the unit test: the examples have none.

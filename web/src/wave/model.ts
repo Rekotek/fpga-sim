@@ -108,3 +108,69 @@ export function modelFromTraces(info: readonly TraceInfo[], traces: readonly Tra
   for (const builder of builders) if (builder.length === 0) builder.add(fromPs, [0]);
   return { source: "record", fromPs, toPs, signals: builders.map((b) => b.build()) };
 }
+
+// A running core record extended by a request from the end of the model (decision 199). The reply starts
+// at `cut` with the values of all signals just before the changes at `cut`; the model entries from `cut` on
+// are replaced by the reply, so changes at exactly `cut` are not doubled. `startPs` is the start of the span
+// the core still keeps: in the ring mode older changes are pushed out, and the model drops them too.
+// If the core no longer has `cut` (the ring pushed it out), the reply starts at the start of the kept span
+// and is the whole record. null: the reply has other signals, and the caller requests the whole record.
+export function extendModel(
+  model: WaveModel,
+  info: readonly TraceInfo[],
+  traces: readonly Trace[],
+  cut: number,
+  startPs: number,
+): WaveModel | null {
+  const first = traces[0];
+  const last = traces[traces.length - 1];
+  if (!first || !last || cut <= model.fromPs) return null;
+  if (Number(first.fromPs) > cut) return modelFromTraces(info, traces);
+  if (info.length !== model.signals.length) return null;
+  if (info.some((item, i) => item.name !== model.signals.at(i)?.name || item.width !== model.signals.at(i)?.width))
+    return null;
+  // The new entries of each signal: the start values of the first message unless they repeat the model,
+  // then every change; later messages start with values that are already known.
+  const added: { times: number[]; values: number[] }[] = info.map(() => ({ times: [], values: [] }));
+  traces.forEach((trace, n) => {
+    trace.changes.forEach((change, i) => {
+      if (n > 0 && i < info.length) return;
+      const entry = added[change.index];
+      if (entry) {
+        entry.times.push(Number(change.timePs));
+        for (const word of change.words) entry.values.push(word >>> 0);
+      }
+    });
+  });
+  const from = Math.max(model.fromPs, Math.min(startPs, cut));
+  const signals = model.signals.map((signal, s) => {
+    const entry = added[s] ?? { times: [], values: [] };
+    const words = signal.words;
+    // Entries before `cut` stay. When the ring moved the span start, the value just before `from` becomes the
+    // start, and the changes at exactly `from` follow it.
+    let keepFrom = 0;
+    if (from > model.fromPs)
+      while (keepFrom + 1 < signal.times.length && (signal.times[keepFrom + 1] ?? 0) < from) keepFrom += 1;
+    let keepTo = keepFrom + 1;
+    while (keepTo < signal.times.length && (signal.times[keepTo] ?? 0) < cut) keepTo += 1;
+    let skip = 0;
+    // The start value of the reply repeats the value in effect before `cut`.
+    if (entry.times.length > 0 && entry.times[0] === cut) {
+      let same = true;
+      for (let k = 0; k < words; k += 1)
+        if ((entry.values[k] ?? 0) !== signal.values[(keepTo - 1) * words + k]) same = false;
+      if (same) skip = 1;
+    }
+    const kept = keepTo - keepFrom;
+    const count = kept + entry.times.length - skip;
+    const times = new Float64Array(count);
+    const values = new Uint32Array(count * words);
+    times.set(signal.times.subarray(keepFrom, keepTo), 0);
+    times[0] = from;
+    values.set(signal.values.subarray(keepFrom * words, keepTo * words), 0);
+    for (let j = skip; j < entry.times.length; j += 1) times[kept + j - skip] = entry.times[j] ?? 0;
+    values.set(entry.values.slice(skip * words), kept * words);
+    return { ...signal, times, values };
+  });
+  return { source: "record", fromPs: from, toPs: Number(last.toPs), signals };
+}
