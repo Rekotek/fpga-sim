@@ -1,7 +1,7 @@
 // Waveform view window and Canvas drawing (spec section 9.6): one-bit signals as
 // a line, buses as hexagons with a value, frequent toggling as a filled span.
-import { formatValue, type Radix } from "./format";
-import { indexAt, valueAt, type WaveModel, type WaveSignal } from "./model";
+import type { Radix } from "./format";
+import { entryText, indexAt, unknownAt, valueAt, type WaveModel, type WaveSignal } from "./model";
 
 export interface WaveView {
   fromPs: number;
@@ -100,6 +100,8 @@ export interface WaveColors {
   axis: string;
   cursorA: string;
   cursorB: string;
+  unknown: string; // the line of a span in X (decision 200)
+  unknownFill: string; // its fill
 }
 
 export interface WaveRow {
@@ -119,9 +121,36 @@ export interface DrawOptions {
   formatTime: (ps: number) => string;
 }
 
+// The state of an entry: 0 and 1 only, all bits Z, or some bits X or Z (decision 200).
+type EntryState = "known" | "z" | "x";
+
+function entryState(signal: WaveSignal, index: number): EntryState {
+  if (!signal.unknown) return "known";
+  const unknown = unknownAt(signal, index);
+  if (unknown === 0n) return "known";
+  const all = (1n << BigInt(signal.width)) - 1n;
+  return (unknown & valueAt(signal, index) & all) === all ? "z" : "x";
+}
+
+// Spans in X: a filled band between the levels; their edges in the unknown color.
+function drawUnknown(ctx: CanvasRenderingContext2D, parts: Segment[], top: number, colors: WaveColors): void {
+  const high = top + 5;
+  const low = top + ROW_HEIGHT - 5;
+  ctx.fillStyle = colors.unknownFill;
+  ctx.strokeStyle = colors.unknown;
+  ctx.beginPath();
+  for (const part of parts) {
+    const width = Math.max(1, part.x1 - part.x0);
+    ctx.fillRect(part.x0, high, width, low - high);
+    ctx.rect(part.x0, high, width, low - high);
+  }
+  ctx.stroke();
+}
+
 function drawBit(ctx: CanvasRenderingContext2D, signal: WaveSignal, parts: Segment[], top: number): void {
   const high = top + 5;
   const low = top + ROW_HEIGHT - 5;
+  const middle = (high + low) / 2;
   ctx.beginPath();
   let previous: number | null = null;
   for (const part of parts) {
@@ -130,7 +159,13 @@ function drawBit(ctx: CanvasRenderingContext2D, signal: WaveSignal, parts: Segme
       previous = null;
       continue;
     }
-    const y = (signal.values[part.index * signal.words] ?? 0) & 1 ? high : low;
+    const state = entryState(signal, part.index);
+    // X is drawn by drawUnknown; Z is a line in the middle.
+    if (state === "x") {
+      previous = null;
+      continue;
+    }
+    const y = state === "z" ? middle : (signal.values[part.index * signal.words] ?? 0) & 1 ? high : low;
     if (previous !== null && previous !== y) {
       ctx.moveTo(part.x0, previous);
       ctx.lineTo(part.x0, y);
@@ -159,6 +194,13 @@ function drawBus(
       ctx.rect(part.x0, high, Math.max(1, part.x1 - part.x0), low - high);
       continue;
     }
+    const state = entryState(signal, part.index);
+    if (state === "x") continue;
+    if (state === "z") {
+      ctx.moveTo(part.x0, middle);
+      ctx.lineTo(part.x1, middle);
+      continue;
+    }
     // Hexagon: beveled edges at the value joints.
     const slant = Math.min(3, (part.x1 - part.x0) / 2);
     ctx.moveTo(part.x0, middle);
@@ -174,14 +216,14 @@ function drawBus(
   for (const part of parts) {
     const room = part.x1 - part.x0 - 8;
     if (part.dense || room < 8) continue;
-    let text = formatValue(valueAt(signal, part.index), signal.width, radix);
+    let text = entryText(signal, part.index, radix);
     if (ctx.measureText(text).width > room) {
       // The value does not fit: the start is shown with an ellipsis if there is room for at least one character.
       const fit = Math.floor(room / Math.max(1, ctx.measureText("0").width)) - 1;
       if (fit < 1) continue;
       text = `${text.slice(0, fit)}…`;
     }
-    ctx.fillText(text, Math.max(part.x0, 0) + 4, middle);
+    ctx.fillText(text, Math.max(part.x0, 0) + 4, entryState(signal, part.index) === "z" ? middle - 6 : middle);
   }
 }
 
@@ -213,6 +255,15 @@ export function drawWave(ctx: CanvasRenderingContext2D, options: DrawOptions): v
     const parts = segments(signal, view, model.toPs, width);
     ctx.strokeStyle = signal.width === 1 ? colors.line : colors.bus;
     ctx.fillStyle = colors.dense;
+    if (signal.unknown) {
+      drawUnknown(
+        ctx,
+        parts.filter((part) => !part.dense && entryState(signal, part.index) === "x"),
+        top,
+        colors,
+      );
+      ctx.strokeStyle = signal.width === 1 ? colors.line : colors.bus;
+    }
     if (signal.width === 1) drawBit(ctx, signal, parts, top);
     else drawBus(ctx, signal, parts, top, row.radix, colors);
     // Filled spans of frequent toggling.

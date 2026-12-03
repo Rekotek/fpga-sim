@@ -99,6 +99,88 @@ for (const [example, text, signals] of [
   });
 }
 
+test("тестбенч со 120 копиями сигнала, X, Z и $dumpoff: состояния видны, «+ Сигнал» добавляет строку из-за предела", async ({
+  page,
+}) => {
+  await openTestbench(page, "blink3");
+  await writeTestbench(
+    page,
+    [
+      "`timescale 1ns / 1ps",
+      "module tb_top;",
+      "    reg [3:0] u;",
+      "    wire [3:0] hz = 4'bz;",
+      "    reg m = 1'bx;",
+      "    genvar i;",
+      "    generate for (i = 0; i < 120; i = i + 1) begin : g",
+      "        reg b = 0;",
+      "    end endgenerate",
+      "    initial begin",
+      '        $dumpfile("dump.vcd");',
+      "        $dumpvars(0, tb_top);",
+      "        #10 m = 1;",
+      "        #10 $dumpoff;",
+      "        #10 $dumpon;",
+      "        #10 m = 0;",
+      '        #10 $display("PASS %b %b", u, hz);',
+      "        $finish;",
+      "    end",
+      "endmodule",
+      "",
+    ].join("\n"),
+  );
+  const result = await runTestbench(page);
+  expect([result.status, result.exitCode]).toEqual(["ok", 0]);
+  await page.getByTestId("testbench-wave").click();
+  await expect.poll(() => sim(page, (api) => api.bottomTab())).toBe("waves");
+  const names = ((await wave(page))?.signals ?? []).map((s) => s.name);
+  // Icarus writes each generate copy with its loop variable: well over 100 signals.
+  expect(names.length).toBeGreaterThan(200);
+  const beyond = names.length - 100;
+
+  // X and Z are kept (decision 200): u is never set, hz is driven by z, m is x until 10 ns.
+  const signal = async (name: string) => (await wave(page))?.signals.find((s) => s.name === name);
+  expect((await signal("tb_top.u"))?.initial).toBe("x");
+  expect((await signal("tb_top.hz"))?.initial).toBe("z");
+  expect((await signal("tb_top.m"))?.initial).toBe("x");
+  // $dumpoff at 20 ns shows every signal as x until $dumpon at 30 ns.
+  expect(await sim(page, (api) => api.waveChanges("tb_top.m"))).toEqual([
+    { t: "10000", v: "1" },
+    { t: "20000", v: "x", bits: "x" },
+    { t: "30000", v: "1" },
+    { t: "40000", v: "0" },
+  ]);
+  expect(await sim(page, (api) => api.waveChanges("tb_top.hz"))).toEqual([
+    { t: "20000", v: "x", bits: "xxxx" },
+    { t: "30000", v: "z", bits: "zzzz" },
+  ]);
+  // The value column shows x and z at the end of the span.
+  await expect(waveRow(page, "tb_top.u").getByTestId("wave-value")).toHaveText("x");
+  await expect(waveRow(page, "tb_top.hz").getByTestId("wave-value")).toHaveText("z");
+
+  // The panel holds the first 100 signals; "+ Signal" adds one from beyond them.
+  expect((await view(page)).rows).toEqual(names.slice(0, 100));
+  expect((await view(page)).vcdHidden).toBe(beyond);
+  await expect(page.getByTestId("wave-hidden")).toContainText(String(beyond));
+  const last = names[names.length - 1] ?? "";
+  await page.getByTestId("waves-add-signal").click();
+  await page.getByTestId("waves-add-search").fill(last);
+  const item = page.locator(`[data-testid="waves-add-item"][data-signal="${last}"]`);
+  await expect(item).toHaveAttribute("data-added", "false");
+  await item.click();
+  await expect(item).toHaveAttribute("data-added", "true");
+  await expect(item).toBeDisabled();
+  await page.keyboard.press("Escape");
+  expect((await view(page)).rows).toEqual([...names.slice(0, 100), last]);
+  expect((await view(page)).vcdHidden).toBe(beyond - 1);
+  await expect(waveRow(page, last)).toBeVisible();
+  // A signal already in the panel is marked and cannot be added twice.
+  await page.getByTestId("waves-add-signal").click();
+  await page.getByTestId("waves-add-search").fill("tb_top.u");
+  await expect(page.locator('[data-testid="waves-add-item"][data-signal="tb_top.u"]')).toBeDisabled();
+  await page.keyboard.press("Escape");
+});
+
 test("ошибка компиляции тестбенча показана с файлом и строкой", async ({ page }) => {
   await openTestbench(page, "blink3");
   await writeTestbench(

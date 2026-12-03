@@ -2652,7 +2652,7 @@ export async function showTestbenchWave(): Promise<void> {
   waves.cursorB = null;
   setWaveModel(model, null);
   set({
-    vcdWave: { file: ran, rows: names.slice(0, MAX_VCD_ROWS), hidden: Math.max(0, names.length - MAX_VCD_ROWS) },
+    vcdWave: { file: ran, rows: names.slice(0, MAX_VCD_ROWS), names },
     bottomTab: "waves",
   });
 }
@@ -2673,6 +2673,17 @@ export function closeTestbenchWave(): void {
 export function removeVcdRow(name: string): void {
   const shown = get().vcdWave;
   if (shown) set({ vcdWave: { ...shown, rows: shown.rows.filter((row) => row !== name) } });
+}
+
+// Testbench file signals outside the panel (decision 200).
+export const vcdHidden = (shown: { rows: string[]; names: string[] } | null): number =>
+  shown ? shown.names.length - shown.rows.length : 0;
+
+// "+ Signal" of the testbench waveform: a file signal outside the panel becomes its last row (decision 200).
+export function addVcdRow(name: string): void {
+  const shown = get().vcdWave;
+  if (shown && shown.names.includes(name) && !shown.rows.includes(name))
+    set({ vcdWave: { ...shown, rows: [...shown.rows, name] } });
 }
 
 export function moveVcdRow(name: string, delta: number): void {

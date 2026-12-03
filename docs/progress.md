@@ -18,7 +18,9 @@ shows a lost banner (decisions 189, 191); `tools/lessons/flatten.py` makes simul
 The author's task of 2026-11-28: the interface items of "Open: deferred → Interface", in order ("design,
 fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187), `devices` on the drawing
 (decision 195), byte codes in the terminal line (decision 197), the waveform view between sessions (decision 198), the live
-waveform above 100,000 changes (decision 199). Next: the VCD item. The design work (a part dialog on a click, WS2812 size) is the designer's,
+waveform above 100,000 changes (decision 199), the testbench waveform's X and Z and its signals beyond 100
+(decision 200). Left in the interface list: the Surfer evaluation and a third visibility mode. The design work
+(a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. Whether the server and core items belong to "further" is to be asked when
 the interface items are done. Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
@@ -167,6 +169,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 - **2026-12-03.** A running recording updates its waveform every second above 100,000 changes too: the interface
   asks only for the data after the end of the shown waveform, the ring start moves with the core's (decision 199).
   Not deployed.
+- **2026-12-03.** The testbench waveform shows X and Z (an X band, a Z line, x and z in the values), a `$dumpoff`
+  span as X, and its "Signal" button adds any file signal beyond the first 100 (decision 200, the author chose four
+  states and the button). Not deployed.
 
 ## Deployments
 
@@ -269,8 +274,6 @@ Interface:
 
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
-- The testbench VCD file's signals beyond the first 100; a `$dumpoff` block reads as zeros, and the
-  states X and Z are not shown (decision 84).
 - An evaluation of embedding Surfer (an optional task of stage 8).
 - A third visibility mode "ports and selected signals" (the author's idea, `docs/v1-report.md`,
   section 7).

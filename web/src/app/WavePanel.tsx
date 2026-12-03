@@ -20,8 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { t } from "../i18n";
 import { MAX_DEPTH, MAX_RECORD_SIGNALS, recordSettings, triggerEdges, type RecordEdge } from "../wave/config";
-import { RADIXES, formatValue, isRadix, type Radix } from "../wave/format";
-import { indexAt, valueAt, type WaveSignal } from "../wave/model";
+import { RADIXES, isRadix, type Radix } from "../wave/format";
+import { entryText, indexAt, type WaveSignal } from "../wave/model";
 import { WAVE_RADIX, setView, showAll, touchWaves, waves } from "../wave/session";
 import { pinOfName } from "../wave/tree";
 import {
@@ -42,6 +42,7 @@ import {
   moveVcdRow,
   removeRecordSignal,
   removeVcdRow,
+  addVcdRow,
   setRecordSettings,
   setWaveRadix,
   startRecord,
@@ -63,6 +64,8 @@ const waveColors = (): WaveColors => ({
   axis: themeColor("--muted-foreground"),
   cursorA: themeColor("--wave-cursor-a"),
   cursorB: themeColor("--wave-cursor-b"),
+  unknown: themeColor("--destructive"),
+  unknownFill: themeColor("--wave-unknown"),
 });
 const DRAG_PX = 3; // mouse shift from which a press counts as a drag
 const MS_PS = 1e9;
@@ -150,7 +153,8 @@ function ViewButtons() {
 }
 
 // The panel shows the testbench VCD file: there is no recording control, only a return to the core recording.
-function VcdControls({ file, hidden }: { file: string; hidden: number }) {
+function VcdControls({ file, names, rows }: { file: string; names: readonly string[]; rows: readonly string[] }) {
+  const hidden = names.length - rows.length;
   return (
     <Toolbar className="shrink-0">
       <span className="text-muted-foreground" data-testid="wave-source">
@@ -160,6 +164,7 @@ function VcdControls({ file, hidden }: { file: string; hidden: number }) {
         <Undo2Icon />
         {t("waves.vcd.close")}
       </Button>
+      <AddVcdSignal names={names} rows={rows} />
       <div className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-1">
         <ViewButtons />
         {hidden > 0 && (
@@ -173,20 +178,33 @@ function VcdControls({ file, hidden }: { file: string; hidden: number }) {
   );
 }
 
-// The "Signal" button: search over the signals of the loaded core and add to the recording list.
-// Memory does not go into the recording; signals already added are marked and disabled.
-function AddSignal() {
-  const signals = useApp((s) => s.signals);
-  const config = useApp((s) => s.config);
+interface PickItem {
+  name: string;
+  width: number;
+  added: boolean;
+}
+
+// The "Signal" button with a search list: added signals are marked and disabled.
+function SignalPicker({
+  items,
+  hint,
+  full,
+  empty,
+  onPick,
+}: {
+  items: readonly PickItem[];
+  hint: string;
+  full: string | null; // why nothing more can be added
+  empty: string; // the text when nothing matches
+  onPick: (name: string) => void;
+}) {
   const [search, setSearch] = useState("");
-  const recorded = recordSettings(config).signals;
-  const full = recorded.length >= MAX_RECORD_SIGNALS;
   const query = search.trim().toLowerCase();
-  const found = signals.filter((s) => s.kind !== "memory" && s.path.toLowerCase().includes(query));
+  const found = items.filter((item) => item.name.toLowerCase().includes(query));
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" title={t("waves.add.hint")} data-testid="waves-add-signal">
+        <Button type="button" variant="outline" size="sm" title={hint} data-testid="waves-add-signal">
           <PlusIcon />
           {t("waves.add")}
         </Button>
@@ -205,42 +223,37 @@ function AddSignal() {
             data-testid="waves-add-search"
           />
         </div>
-        {full && (
-          <p className="shrink-0 border-b bg-warning-soft px-2 py-1 text-xs">
-            {t("waves.add.full", { max: MAX_RECORD_SIGNALS })}
-          </p>
-        )}
+        {full !== null && <p className="shrink-0 border-b bg-warning-soft px-2 py-1 text-xs">{full}</p>}
         {found.length === 0 ? (
-          <p className="p-3 text-muted-foreground">{t(signals.length === 0 ? "waves.add.noCore" : "waves.add.none")}</p>
+          <p className="p-3 text-muted-foreground">{empty}</p>
         ) : (
           <ul className="min-h-0 flex-1 overflow-auto py-1">
-            {found.slice(0, MAX_ADD_ROWS).map((signal) => {
-              const added = recorded.includes(signal.path);
-              return (
-                <li key={signal.path}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-1.5 px-2 py-0.5 text-left font-mono text-xs outline-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
-                    disabled={added || full}
-                    title={added ? t("waves.add.added") : signal.path}
-                    onClick={() => {
-                      void addRecordSignal(signal.path);
-                    }}
-                    data-testid="waves-add-item"
-                    data-signal={signal.path}
-                    data-added={added}
-                  >
-                    <CheckIcon className={added ? "size-3.5 shrink-0 text-success" : "invisible size-3.5 shrink-0"} />
-                    <span className="min-w-0 flex-1 truncate">{signal.path}</span>
-                    {signal.width > 1 && (
-                      <span className="shrink-0 text-muted-foreground tabular-nums">
-                        {t("signals.width", { width: signal.width })}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
+            {found.slice(0, MAX_ADD_ROWS).map((item) => (
+              <li key={item.name}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-1.5 px-2 py-0.5 text-left font-mono text-xs outline-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                  disabled={item.added || full !== null}
+                  title={item.added ? t("waves.add.added") : item.name}
+                  onClick={() => {
+                    onPick(item.name);
+                  }}
+                  data-testid="waves-add-item"
+                  data-signal={item.name}
+                  data-added={item.added}
+                >
+                  <CheckIcon
+                    className={item.added ? "size-3.5 shrink-0 text-success" : "invisible size-3.5 shrink-0"}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                  {item.width > 1 && (
+                    <span className="shrink-0 text-muted-foreground tabular-nums">
+                      {t("signals.width", { width: item.width })}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
             {found.length > MAX_ADD_ROWS && (
               <li className="px-2 py-1 text-xs text-muted-foreground">
                 {t("signals.more", { shown: MAX_ADD_ROWS, total: found.length })}
@@ -250,6 +263,43 @@ function AddSignal() {
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+// "Signal" of the core recording: the signals of the loaded core go into the recording list.
+// Memory does not go into the recording.
+function AddSignal() {
+  const signals = useApp((s) => s.signals);
+  const config = useApp((s) => s.config);
+  const recorded = recordSettings(config).signals;
+  const full = recorded.length >= MAX_RECORD_SIGNALS;
+  return (
+    <SignalPicker
+      items={signals
+        .filter((s) => s.kind !== "memory")
+        .map((s) => ({ name: s.path, width: s.width, added: recorded.includes(s.path) }))}
+      hint={t("waves.add.hint")}
+      full={full ? t("waves.add.full", { max: MAX_RECORD_SIGNALS }) : null}
+      empty={t(signals.length === 0 ? "waves.add.noCore" : "waves.add.none")}
+      onPick={(name) => {
+        void addRecordSignal(name);
+      }}
+    />
+  );
+}
+
+// "Signal" of the testbench waveform: any signal of the file becomes a panel row (decision 200).
+function AddVcdSignal({ names, rows }: { names: readonly string[]; rows: readonly string[] }) {
+  const shown = new Set(rows);
+  const widths = new Map((waves.model?.signals ?? []).map((s) => [s.name, s.width]));
+  return (
+    <SignalPicker
+      items={names.map((name) => ({ name, width: widths.get(name) ?? 1, added: shown.has(name) }))}
+      hint={t("waves.vcd.add.hint")}
+      full={null}
+      empty={t("waves.add.none")}
+      onPick={addVcdRow}
+    />
   );
 }
 
@@ -416,7 +466,7 @@ function Names({ names, vcd }: { names: readonly string[]; vcd: boolean }) {
       const name = cell.dataset.value ?? "";
       const signal = signalOf(name);
       const text = signal
-        ? formatValue(valueAt(signal, indexAt(signal, at)), signal.width, radixOf(name))
+        ? entryText(signal, indexAt(signal, at), radixOf(name))
         : waves.model
           ? t("waves.missing")
           : "";
@@ -629,7 +679,7 @@ export function WavePanel() {
   const names = vcd ? vcd.rows : recordSettings(config).signals;
   return (
     <section className="flex min-h-0 flex-col" data-testid="waves">
-      {vcd ? <VcdControls file={vcd.file} hidden={vcd.hidden} /> : <Controls />}
+      {vcd ? <VcdControls file={vcd.file} names={vcd.names} rows={vcd.rows} /> : <Controls />}
       {names.length === 0 ? (
         <EmptyState
           action={

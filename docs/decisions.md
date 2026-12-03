@@ -120,7 +120,7 @@ starts with a pointer to a later decision.
 
 - 82. Signal tree and observation
 - 83. Waveform model
-- 84. VCD: export and parsing
+- 84. VCD: export and parsing *(changed)*
 - 85. When the interface requests recording data *(changed)*
 - 86. Waveform panel
 - 87. Additions to `window.__fpgasim` at stage 8
@@ -131,7 +131,7 @@ starts with a pointer to a later decision.
 - 89. The `testbench` operation: what is compiled and where it runs *(changed)*
 - 90. Icarus Verilog messages
 - 91. Time, output and the waveform file
-- 92. The "Testbench" tab and the waveform from VCD
+- 92. The "Testbench" tab and the waveform from VCD *(changed)*
 - 93. Example testbenches
 - 94. File list: icons and marks
 - 95. Fixes from the independent review of stage 9 *(changed)*
@@ -266,6 +266,7 @@ starts with a pointer to a later decision.
 - 197. Byte codes in the terminal input line; the log is not kept between runs
 - 198. Waveform row radixes and collapsed tree groups are remembered in the browser
 - 199. A running recording is continued from the end of the waveform, without the 100,000-change limit
+- 200. Testbench waveform: X and Z states, `$dumpoff`, signals beyond the first 100
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -1638,6 +1639,8 @@ criteria. The core code and the protocol did not change, and `core/VERSION` stay
 
 ### 84. VCD: export and parsing
 
+*Changed on 2026-12-03: bits X and Z are kept and shown, decision 200.*
+
 - Scopes are parts of the signal path (`top.u_good.q` gives scopes `top`, `u_good` and variable
   `q`). The board pin `pin:15` is written as variable `pin15` in scope `pins`: third-party
   programs read a colon in a variable name in different ways. Our own parser gives the name
@@ -1803,6 +1806,9 @@ Not fixed, accepted as is:
   `TB_OOM`, `status: "failed"`.
 
 ### 92. The "Testbench" tab and the waveform from VCD
+
+*Changed on 2026-12-03: the "Signal" button adds file signals beyond the first 100, X and Z and a `$dumpoff`
+span are shown, decision 200.*
 
 - **The file list** of the tab is `resolved.testbenches` of the last server response: the
   interface does not parse Verilog. When a project opens, the interface sends `/v1/check` and takes
@@ -3698,3 +3704,40 @@ pause or a stop (decision 85).
   old code (the waveform stays at the first data); it checks that each model continues the previous one, that the
   counter values follow each other without gaps or doubles, and that the status line does not count more than the
   ring holds. A signal wider than 32 bits is checked only by the unit test: the examples have none.
+
+### 200. Testbench waveform: X and Z states, `$dumpoff`, signals beyond the first 100
+
+2026-12-03. The item of "Open: deferred → Interface": the testbench VCD file's signals beyond the first 100 could
+not be shown, a `$dumpoff` span read as zeros, and X and Z read as 0 (decision 84), so a learner saw false values.
+The author chose on 2026-12-03: four states and a "Signal" button.
+
+- **Model.** A signal of a VCD file may carry `unknown`: a word array laid out like `values`. A set bit is X or Z;
+  its bit in `values` tells which (0: X, 1: Z). A core recording has no such array: the simulator has two states.
+  Repeating the previous value, X and Z included, is not a change.
+- **Parsing.** `x`, `z` and their capitals are read in scalar and vector values. A vector shorter than the
+  width is extended to the left with 0, or with x or z if its first character is one, as the VCD rule says.
+  `$dumpoff` needs no special case: the file lists every variable as x in it, so the span until `$dumpon`
+  shows X. Checked with Icarus in the stage 9 test.
+  A signal without a value at the file start is X until its first value; without any value, X all the time
+  (it was 0).
+- **Text.** Binary shows each bit as 0, 1, x or z. Hexadecimal shows x or z for a digit of only X or only Z
+  bits, X or Z for a digit with some of them (Z if all its unknown bits are Z). Decimal and signed decimal show z
+  if all bits are Z, otherwise x. A one-bit signal shows x or z.
+- **Drawing.** An entry with any X bit is a filled band in `--wave-unknown` with an edge in `--destructive`; an
+  entry with all bits Z is a line in the middle; the value text is drawn as for other values.
+- **Export.** The VCD export writes x and z bit by bit, so a testbench waveform exported and read back is the
+  same.
+- **More than 100 signals.** The panel still opens with the first 100 rows (decision 92). The "Signal" button of the
+  testbench view lists all signals of the file with a search; a signal already in the panel is marked and
+  disabled, another one becomes the last row. The rows live until the waveform closes, as before.
+  "Signals outside the panel" counts the file signals that are not rows, so a deleted row counts too.
+- **Speed.** A core recording has no `unknown` array: the builder creates it with the first X or Z bit, so the
+  recording requests of decision 199 do not pay for it.
+- **Strings.** The testbench "Signal" button has its own hint; the empty panel text names the button too. The
+  "Simulator limitations" line (two states) stays: it is about the simulator, not the file.
+- **Test API.** `wave()` gives `initial` and `last` as "x" or "z" for such values; `waveChanges` adds `bits`
+  (the binary text) to an entry with X or Z bits; `waveView().vcdHidden` is the count outside the panel.
+- **Code:** `formatState` in `web/src/wave/format.ts`; `unknown`, `entryText` and the builder in `model.ts`;
+  `vcd.ts`; `view.ts`; `SignalPicker` and `AddVcdSignal` in `WavePanel.tsx`; `addVcdRow` in `actions.ts`. Tests:
+  `web/src/wave/wave.test.ts` (parsing, extension, `$dumpoff`, export and back, the text in each radix), the
+  stage 9 test "тестбенч со 120 копиями сигнала…" with a testbench run by Icarus.
