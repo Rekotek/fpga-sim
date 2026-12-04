@@ -117,8 +117,9 @@ image reads the file (decision 159); the service may be stopped meanwhile. Check
 
 ### Restoring the database from a copy
 
-You need a restore when the database is corrupted or something needed was deleted from it. Not
-checked on the VPS.
+You need a restore when the database is corrupted or something needed was deleted from it. Checked on
+the VPS on 2026-12-04 on a copy of the database in a separate folder (`docs/progress.md`, entry of that
+day); the steps below with the production database, stopping and starting the service are not checked.
 
 1. Stop the service:
 
