@@ -22,8 +22,8 @@ waveform above 100,000 changes (decision 199), the testbench waveform's X and Z 
 (decision 200). Left in the interface list: the Surfer evaluation; the third visibility mode is done (decision 203). The design work
 (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
-`$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done and deployed; `db restore` on the
-VPS is left (the author chose the folder item over a check on a copy of the database).
+`$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done and deployed; on 2026-12-04
+the author chose the `db restore` check: it passed on the VPS on a copy of the database (entry of 2026-12-04).
 Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge: do not start without the author's command.
@@ -189,6 +189,17 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   Checked in a browser on `make dev`: `lesson10_uart` in `all` mode, `top.level` and `top.led0.div` marked, the
   button wrote both paths, after the rebuild the strip says "2 selected" without missing paths.
   Deployed on 2026-12-04 (server `20261203-2249-c75a48d`, static files `20261203-2257-c75a48d`).
+- **2026-12-04.** The author's task: check `fpgasim-admin db restore` on the VPS on a copy of the database. In the
+  folder `/var/lib/fpgasim/restore-check` (mode 700) the daily copy of 2026-11-21 played the current database, and the
+  copy of 2026-12-04 was restored into it with the command of `deploy/fpgasim-admin` (`docker compose run --rm --no-deps
+  -T api fpgasim-admin`) plus `--db` and `FPGASIM_ACCOUNTS` set to the folder. Result: the row counts equal the
+  source (3 users, 45 projects, 142 files), the 136 sessions are erased, the generation is new, `user_version` 1,
+  `quick_check` ok, the file belongs to `root` with mode 600, no `.accounts.db.restore` is left, the previous
+  database stays alongside as `accounts-before-restore-<time>.db` with the rows and the generation of the 2026-11-21
+  copy; `user list` reads the restored database. A database of another schema, a file that is not SQLite and a
+  missing file give code 1, and the database and the folder do not change. The production database kept its inode,
+  size and time; the folder was removed after the check. Not covered: the wrapper with the default path, stopping and
+  starting the service, the reaction of the service and the browsers to the new generation (item in "Open: deferred").
 
 ## Deployments
 
@@ -308,8 +319,10 @@ Interface:
 
 Server and core:
 
-- `fpgasim-admin db restore` is not checked on the VPS; the server tests check it on a local
-  database.
+- `fpgasim-admin db restore` on the VPS is checked on a copy of the database only (2026-12-04): the wrapper
+  `deploy/fpgasim-admin` with the default path, stopping and starting the service, and the reaction of the
+  running service and the browsers to the new generation are not checked there (the server tests check the
+  service answers with the new generation locally).
 
 Tests that do not exist:
 
