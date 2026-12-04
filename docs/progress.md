@@ -23,7 +23,8 @@ waveform above 100,000 changes (decision 199), the testbench waveform's X and Z 
 (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
 `$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done and deployed; on 2026-12-04
-the author chose the `db restore` check: it passed on the VPS on a copy of the database (entry of 2026-12-04).
+the author chose the `db restore` check: it passed on the VPS on a copy and then on the production database with a stop
+of the service (entries of 2026-12-04).
 Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge: do not start without the author's command.
@@ -200,6 +201,17 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   missing file give code 1, and the database and the folder do not change. The production database kept its inode,
   size and time; the folder was removed after the check. Not covered: the wrapper with the default path, stopping and
   starting the service, the reaction of the service and the browsers to the new generation (item in "Open: deferred").
+- **2026-12-04.** The author's task: the full `db restore` check on the production database, with a stop of the service.
+  The author ran a script on the VPS: `docker compose down`; a copy of the stopped database (`Connection.backup`, so
+  the check lost no changes, unlike a daily copy); `deploy/fpgasim-admin db restore <copy>` with the default path;
+  `docker compose up -d --remove-orphans`. The service was down about 2 seconds. Result: the rows equal the copy
+  (3 users, 46 projects, 145 files), the 138 sessions are erased, the generation is new, `quick_check` ok, `root` and
+  mode 600; the previous database stays as `accounts-before-restore-20261204-214934.db`, byte for byte the database
+  before the stop; the container is healthy on the same image, `/v1/health` answers 200. A browser profile of the
+  `e2e` account with the synced project `blink3`, made before the stop: after the restore the page shows the login
+  form, and after the login the project keeps its id, takes the new generation and is `synced` without conflicts.
+  `make e2e-prod` 38 of 38. The test project went to the trash. The file `accounts-before-restore-…` is the author's
+  to remove.
 
 ## Deployments
 
@@ -319,10 +331,7 @@ Interface:
 
 Server and core:
 
-- `fpgasim-admin db restore` on the VPS is checked on a copy of the database only (2026-12-04): the wrapper
-  `deploy/fpgasim-admin` with the default path, stopping and starting the service, and the reaction of the
-  running service and the browsers to the new generation are not checked there (the server tests check the
-  service answers with the new generation locally).
+- Nothing open (the `db restore` check is done, entries of 2026-12-04).
 
 Tests that do not exist:
 
