@@ -2,7 +2,8 @@
 """Run the examples in a native build. Runs inside the build image.
 
 For each example in examples/ that has an expect.json file:
-  1. Verilator with the flags of spec section 7.4, in modes all and ports;
+  1. Verilator with the flags of spec section 7.4, in modes all, ports and selected (mode selected gets up to two
+     wires or registers from the signal list of mode all and the .vlt file of the server job, decision 206);
   2. the shim tools/mkshim.py;
   3. compile the model and link it with libfpgasim_rt.a and the launcher
      (core/src/native/example_main.cpp);
@@ -31,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 VL_INC = Path("/opt/verilator/include")
-MODES = ["all", "ports"]
+MODES = ["all", "ports", "selected"]
 CXXFLAGS = [
     "-std=c++20", "-O2", "-fbracket-depth=4096", "-w", "-include", "cstdint",
     "-DVM_COVERAGE=0", "-DVM_SC=0", "-DVM_TIMING=0", "-DVM_TRACE=0",
@@ -117,7 +118,17 @@ def make_configure(
     return {"board": board["id"], "clock": clock, "nets": nets, "parts": parts, "watch": []}
 
 
-def build(example: Path, mode: str, out: Path, libs: Path, jobs: int) -> tuple[Path, list[dict], str]:
+def select_pairs(tree: dict, paths: list[str]) -> list[tuple[str, str]]:
+    """Signal paths → pairs (module, variable): the function of the server job (server/job/job.py)."""
+    sys.path.insert(0, str(ROOT / "server" / "job"))
+    import job  # noqa: PLC0415  the job module sits outside the tools package
+
+    return job.select_pairs(tree, "top", paths)
+
+
+def build(
+    example: Path, mode: str, out: Path, libs: Path, jobs: int, signals: list[str] | None = None
+) -> tuple[Path, list[dict], str]:
     """Build the example and return the program, the port list and the Verilator output."""
     obj = out / "obj"
     shutil.rmtree(out, ignore_errors=True)
@@ -132,7 +143,20 @@ def build(example: Path, mode: str, out: Path, libs: Path, jobs: int) -> tuple[P
     ]  # fmt: skip
     if mode == "all":
         verilator.append("--public-flat-rw")
-    log = run([*verilator, f"-I{example}", *sources])
+    config: list[str] = []
+    if mode == "selected" and signals:
+        # As the server job does: a pass with --json-only gives the module of each instance, the .vlt file marks them.
+        tree_dir = out / "select"
+        json_only = [str(tree_dir) if a == str(obj) else a for a in verilator]
+        json_only[json_only.index("--cc")] = "--json-only"
+        run([*json_only, f"-I{example}", *sources])
+        pairs = select_pairs(json.loads((tree_dir / "Vtop.tree.json").read_text(encoding="utf-8")), signals)
+        if pairs:
+            vlt = out / "select.vlt"
+            lines = ["`verilator_config"] + [f'public_flat_rd -module "{m}" -var "{v}"' for m, v in pairs]
+            vlt.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            config = [str(vlt)]
+    log = run([*verilator, f"-I{example}", *config, *sources])
     mkshim = [sys.executable, str(ROOT / "tools" / "mkshim.py"), str(obj / "Vtop.h"), "--top", "top"]
     ports = json.loads(run([*mkshim, "--json"]))
     (out / "shim.cpp").write_text(run([*mkshim, "--shim"]), encoding="utf-8")
@@ -251,6 +275,27 @@ def check_parts(expect: dict, parts: dict) -> list[str]:
     return problems
 
 
+def pick_signals(signals: list[dict]) -> list[str]:
+    """Signals for mode selected: the first and the last wire or register of mode all."""
+    paths = sorted(s["path"] for s in signals if s["kind"] in ("wire", "reg"))
+    return list(dict.fromkeys(paths[:1] + paths[-1:]))
+
+
+def check_selected(signals: list[dict], picked: list[str], all_signals: list[dict]) -> list[str]:
+    """Mode selected (spec section 4.5): the ports and the selected signals. The mark belongs to the module
+    (decision 203): another instance of the same module shows the variable too, so an extra signal is checked
+    by the variable name."""
+    problems: list[str] = []
+    paths = {s["path"] for s in signals}
+    problems += [f"режим selected: нет выбранного сигнала {p}" for p in picked if p not in paths]
+    names = {p.rsplit(".", 1)[-1] for p in picked}
+    known = {s["path"] for s in all_signals}
+    for s in signals:
+        if s["kind"] != "port" and (s["path"] not in known or s["path"].rsplit(".", 1)[-1] not in names):
+            problems.append(f"режим selected: лишний сигнал {s['path']} ({s['kind']})")
+    return problems
+
+
 def check(expect: dict, result: dict, log: str) -> list[str]:
     """Compare the run result with expect.json. Returns the list of mismatches."""
     problems: list[str] = []
@@ -311,10 +356,12 @@ def main() -> int:
             example / "expect.json",
             *sorted((ROOT / "core" / "tests" / "expect").glob(f"{example.name}.*.json")),
         ]
+        all_signals: list[dict] = []
         for mode in MODES:
             out = args.out / f"{example.name}-{mode}"
+            picked = pick_signals(all_signals) if mode == "selected" else []
             try:
-                sim, ports, log = build(example, mode, out, args.libs, args.jobs)
+                sim, ports, log = build(example, mode, out, args.libs, args.jobs, picked)
                 (out / "ready.json").write_text(json.dumps({"readyOnly": True, "configure": {}}), encoding="utf-8")
                 ready = sim_result(sim, out / "ready.json")["ready"]
                 csts = sorted(example.glob("*.cst"))
@@ -349,6 +396,10 @@ def main() -> int:
                         problems.append(f"режим ports: в списке сигналов есть не только порты: {sorted(kinds)}")
                     if mode == "all" and len(result["signals"]) <= len(ports) and example.name == "blink3":
                         problems.append("режим all: внутренних сигналов нет")
+                    if mode == "all":
+                        all_signals = result["signals"]
+                    if mode == "selected":
+                        problems += check_selected(result["signals"], picked, all_signals)
                     runs += 1
                     label = f"{example.name} [{mode}] {expect_path.name}"
                     if problems:

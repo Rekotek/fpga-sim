@@ -278,6 +278,7 @@ starts with a pointer to a later decision.
 **2026-12-06. Author's tasks**
 
 - 205. Lesson import reads the new course layout through `flatten.py`: `tools/lessons/import_lessons.py`
+- 206. Mode `selected` in the example runners and in `e2e/prod`
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3950,3 +3951,25 @@ Surfer is in the repository.
 - Tests: `tools/lessons/test_import_lessons.py` (a shared file by a README `cp` step, the shared folder is not a
   lesson, lessons 00 and 11 are skipped, old files removed, `expect.json` and `fpgasim.json` kept, a missing file
   changes nothing), run by `make test-tools`.
+
+### 206. Mode `selected` in the example runners and in `e2e/prod`
+
+2026-12-06. The author's task: test mode `selected` (decision 203, item "Not done") in `tools/headless/run.mjs`,
+`tools/native/run_examples.py` and `e2e/prod`.
+
+- **Which signals.** An example has no list of its own, so both runners take it from the signal list of mode `all` of
+  the same example: the first and the last `wire` or `reg` by path (the kinds the interface marks), at most two. An
+  example without internal signals builds `selected` with an empty list, which is mode `ports` plus nothing.
+- **What is checked.** Besides `expect.json`: every picked path is in the core's signal list, and every other non-port
+  signal is a signal of mode `all` with the same variable name as a picked one (the mark belongs to the module,
+  decision 203, so another instance of the module shows the variable too).
+- **headless.** The list goes into `config.design.signals` and the request gets `options.visibility: "selected"`, as
+  from the interface; the server does the `.vlt` pass.
+- **native.** The runner repeats the server job: a Verilator pass with `--json-only`, then `select_pairs` imported
+  from `server/job/job.py` (not a copy: the two must not drift), then the `.vlt` file before the sources. The build
+  image has `jinja2` for `shimgen`, which `job.py` imports.
+- **e2e/prod.** A test on `lesson07_ped`: mode `all` in the settings, `top.div` marked, "Fast mode with selected";
+  after the rebuild the core has the ports and `top.div`, `fpgasim.json` holds the mode and the list, the strip says
+  "1 selected", and the watched value of `top.div` changes while the design runs.
+- **Checked that the checks can fail:** the native runner without the `.vlt` file reports both picked signals of
+  `blink3` missing; the headless runner with an empty list does the same.
