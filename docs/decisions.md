@@ -3997,12 +3997,19 @@ Surfer is in the repository.
 - **Fix.** The job runs `iverilog -g2005` when neither the design nor the testbench has a `.sv` file, and
   `-g2012` with the keyword service files of decision 192 otherwise. A project with a `.sv` file keeps the gap for
   its `.v` files: Icarus 12 has no language per file. `-g2005` keeps `inside`, `cross`, `before` as names, as the
-  keyword files did.
+  keyword files did. Icarus in `-g2005` still takes the SystemVerilog syntax that is not a keyword (`i++`,
+  `for (integer i …)`, `$sformatf`, `$urandom`, `$error`); `'0` and `'1` compile with a new warning that asks for
+  `-g2005-sv`. Checked on single-file probes.
 - **Checked on the course** (241 testbenches of `~/fpga/sim`, local server, before and after): 175 with the same
-  output; 20 went from "ТЕСТ НЕ ПРОЙДЕН" or the 20 s limit to "ТЕСТ ПРОЙДЕН"; about 40 testbenches of the processor
-  lessons 27–35 changed from "unknown opcode xx" at the first instruction (the program memory read as `x`) to the
-  instruction trace of the course; none got worse. The 27 testbenches that hit the 20 s limit after the fix hit it
-  before too.
+  output; 19 went from "ТЕСТ НЕ ПРОЙДЕН" or the 20 s limit to "ТЕСТ ПРОЙДЕН"; none went the other way. 47 changed
+  their output without a pass or fail line: 38 of the processor lessons 28–35 and 9 others (`lesson11_sine`, four
+  `lesson14_*` and `lesson23_roll` that hit the 20 s limit both times, `lesson21_game`, `lesson21_wrap`,
+  `lesson27_edges/tb_fifo.v`). Read by sample: in `lesson28_fib`, `lesson29_hello`, `lesson32_copy`,
+  `lesson33_cnt`, `lesson34_echo` the processor stopped at the first instruction ("unknown opcode xx", the program
+  memory read as `x`) and now prints the instruction trace; `tb_fifo.v` went from "ОЧЕРЕДЬ ОШИБАЕТСЯ" to "ОЧЕРЕДЬ
+  НАДЁЖНА"; `lesson11_sine` prints `0` where it printed `x`; the snake of `lesson21_game` and `lesson21_wrap` now
+  moves. The main argument is that the server now uses the course's own flag. The 27 testbenches that hit the
+  20 s limit after the fix hit it before too.
 - **Tests:** "test_v_testbench_runs_initial_values_at_time_zero" (`server/tests/projects/tb_init`, fails without
   the fix with `state=x next=x`); the testbench runs of `make test-examples`.
 - **Deployment.** `server/job/` is in the build image, so the fix reaches production after `make deploy-server`.

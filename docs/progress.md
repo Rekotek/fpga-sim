@@ -240,8 +240,9 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   the server: 35 testbenches, 167 runs with the builds, 0 failed. The run found a server fault, also on production:
   seven lesson testbenches of lessons 8–10 printed "ТЕСТ НЕ ПРОЙДЕН" because the server ran `iverilog -g2012`, where
   an initial value in a declaration does not wake `always @(*)` at time 0. The author chose to fix it: without `.sv`
-  files the job runs `iverilog -g2005`, as the course does. On the 241 course testbenches: 175 unchanged, about 60
-  fixed (the processor lessons 27–35 now execute their programs), none worse. A server test covers the fix. The fix
+  files the job runs `iverilog -g2005`, as the course does. On the 241 course testbenches: 175 unchanged, 19 now
+  pass, 47 changed output (by sample: the processor lessons 28–35 now execute their programs), none worse. In the
+  browser on the local stand with the fix, the "Testbench" tab of `lesson08_breathe` prints "ТЕСТ ПРОЙДЕН". A server test covers the fix. The fix
   is in `server/job/`, so it reaches production after `make deploy-server`; until then the production testbenches
   of the seven lessons still fail (the runner against production shows it on `lesson08_breathe`).
 
@@ -365,6 +366,10 @@ Server and core:
   with and without the `-g2005` fix (decision 207). Not checked whether they finish later or wait for input.
 - A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
   `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
+- Not investigated (decision 207): 15 course testbenches of lessons 16–18, 24, 25 print a failure on the server
+  before and after the fix (`lesson17_neuron`, `lesson18_rx`, `lesson24_core` fail in a direct `-g2005` run too),
+  and `lesson35_ottens/tb_ottens.v` does not compile ("Unknown module type: cpu"). They may be course faults or the
+  way the probe chose the files.
 
 Tests that do not exist:
 
