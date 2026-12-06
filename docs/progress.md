@@ -244,11 +244,18 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   pass, 47 changed output (by sample: the processor lessons 28–35 now execute their programs), none worse. In the
   browser on the local stand with the fix, the "Testbench" tab of `lesson08_breathe` prints "ТЕСТ ПРОЙДЕН". A server test covers the fix. The fix
   is in `server/job/`, so it reaches production after `make deploy-server`; until then the production testbenches
-  of the seven lessons still fail (the runner against production shows it on `lesson08_breathe`).
+  of the seven lessons still fail (the runner against production shows it on `lesson08_breathe`). Deployed on
+  2026-12-06 (`20261206-2027-45d7a1f`, section "Deployments").
 
 ## Deployments
 
-Now (2026-12-04): build server `20261203-2249-c75a48d` and static files `20261203-2257-c75a48d` (visibility mode
+Now (2026-12-06): build server `20261206-2027-45d7a1f` (testbenches without `.sv` files run in `iverilog -g2005`,
+decision 207; the label is UTC time) and static files `20261203-2257-c75a48d`. After the server deployment
+`tools/headless/run.mjs` against production on the seven lessons whose testbenches failed before (`lesson08_breathe`,
+`lesson08_gamma`, `lesson08_pause`, `lesson09_hello`, `lesson10_breathe`, `lesson10_buttons`, `lesson10_rainbow`):
+28 runs, 0 failed; `make e2e-prod` with the account variables: 39 passed (the new test of mode `selected`, decision
+206, included). The previous server deployment, the rollback target, is now `20261203-2249-c75a48d`.
+Before (2026-12-04): build server `20261203-2249-c75a48d` and static files `20261203-2257-c75a48d` (visibility mode
 `selected`, decision 203; the label is UTC time). After the server deployment a production build of
 `server/tests/projects/selected` gave the core signals `top.g[0].r`, `top.g[1].r`, `top.u1.nxt`, `top.u2.nxt` besides
 the ports, and `make e2e-prod` with the account variables gave 38 passed; after the static files again 38 passed. A
