@@ -1508,6 +1508,7 @@ Each example has an `expect.json`:
 - `actions`: commands to parts at set moments: `{ "atPs": "1000000000", "part": "s1", "cmd": "press" }`; the optional field `args` holds the command arguments.
 - `nets`: exact or bound values (`toggles`, `togglesMin`, `level`, `dutyMin`, `dutyMax`).
 - `parts`: expectations for parts, part name → object. Fields: `text` (the bytes received by the UART terminal, as a string: one character per byte), `bytes` (the same bytes as an array of numbers), `colors` (WS2812 colors as `"#rrggbb"` strings), `errors` (the WS2812 error counter), `events` (part events: a name or `{ "event": "timingError", "data": { "highNs": { "min": 500, "max": 550 }, "bit": 0 } }`; a number in `data` is compared exactly, `min` and `max` set bounds). The set of part event names must match the list; without the `events` field there must be no events.
+- `testbenches`: testbench path → text that its output must contain, for example `{ "tb_top.v": "ТЕСТ ПРОЙДЕН" }`. The run without a browser sends each testbench to `/v1/testbench` (section 8.3) and expects `status: "ok"`, `exitCode: 0` and the text in `stdout`. A testbench that the server finds in the project (`resolved.testbenches`) and that the field does not list is a failure (decision 207).
 
 The same file is executed by both the run without a browser and the end-to-end test.
 

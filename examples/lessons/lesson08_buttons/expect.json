@@ -115,5 +115,6 @@
     }
   },
   "parts": {},
-  "notices": []
+  "notices": [],
+  "testbenches": { "tb_top.v": "ТЕСТ ПРОЙДЕН" }
 }

@@ -93,5 +93,6 @@
     }
   },
   "parts": {},
-  "notices": []
+  "notices": [],
+  "testbenches": { "tb_glitch.v": "помех 10, счёт 0", "tb_top.v": "ТЕСТ ПРОЙДЕН" }
 }
