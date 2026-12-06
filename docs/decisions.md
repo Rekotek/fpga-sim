@@ -275,6 +275,10 @@ starts with a pointer to a later decision.
 - 203. Visibility mode `selected`: ports and the signals marked in the tree, at the speed of `ports`
 - 204. Embedding Surfer: not in place of the waveform panel; a viewer for a finished VCD is possible, not done
 
+**2026-12-06. Author's tasks**
+
+- 205. Lesson import reads the new course layout through `flatten.py`: `tools/lessons/import_lessons.py`
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -2056,6 +2060,8 @@ Not fixed, accepted as is:
   design, binding and memory data: the same rule as for a folder project (decision 96). `Makefile`,
   `top.sdc` and the build output for the board are not copied. There are 32 lessons. The folders
   `lesson00_*` and `fpga_lesson04` are not in the set (spec section 12 names lessons 2–10).
+  *Changed on 2026-12-06: the course layout is `lessonNN/code/<practice>/`, the script is
+  `tools/lessons/import_lessons.py`, decision 205.*
 - `expect.json` files are composed from the comment at the start of `top.v` and from the design
   code. The numbers are derived by calculation, then checked by a run. The lessons have no
   `fpgasim.json` file. *Clarified on 2026-11-22: lessons 02, 03, 06, 07 have it, decision 169.*
@@ -3922,3 +3928,25 @@ Costs of the "Open in Surfer" option, if the author orders it:
 
 The test files (host page, server with the policies, measurement scripts) stayed outside the repository; nothing of
 Surfer is in the repository.
+
+### 205. Lesson import reads the new course layout through `flatten.py`: `tools/lessons/import_lessons.py`
+
+2026-12-06. The author's task: fix `tools/lessons/import.sh`.
+
+- The course moved to `~/fpga/lessonNN/code/<practice>/` (decision 190); `import.sh` looked for `~/fpga/lessonNN_*`
+  and found nothing. Lessons 02–10 are self-contained in the course today, but other lessons take files from
+  `code/common/` by README `cp` steps, so a plain copy of the practice folder is not a safe rule.
+- `tools/lessons/import_lessons.py [course] [examples]` (defaults `~/fpga` and `examples/lessons/`) replaces the
+  shell script. It finds the files of a practice by the rules of `flatten.py` (`Course.practice`), takes only
+  lessons 02–10 (decision 103), and names the example `lessonNN_<practice>`, as before. The rest of decision 103
+  holds: the old design files of the example are removed and the new ones copied; `expect.json` and
+  `fpgasim.json` of the example are not touched, so the `fpgasim.json` that `flatten.py` writes or that the course
+  holds (`lesson10/code/rainbow`) does not come in.
+- It does not read `~/fpga/sim/`: that copy may be old or absent. It does not call `flatten()`: that run covers all
+  lessons and downloads `picorv32.v` for lesson 20.
+- A missing, ambiguous or `make`-generated file in any practice of lessons 02–10 stops the script before it writes
+  anything: an example with a lost file would not build.
+- Checked on the real course on 2026-12-06: 32 lessons imported, `examples/lessons/` unchanged byte for byte.
+- Tests: `tools/lessons/test_import_lessons.py` (a shared file by a README `cp` step, the shared folder is not a
+  lesson, lessons 00 and 11 are skipped, old files removed, `expect.json` and `fpgasim.json` kept, a missing file
+  changes nothing), run by `make test-tools`.

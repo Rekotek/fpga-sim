@@ -222,6 +222,11 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   its fallback does). The "Open in Surfer" option for a finished waveform is postponed to the author's command: under
   our content security policy it needs its own headers for the Surfer path (`frame-ancestors`, four inline scripts,
   `blob:` in `connect-src` or `LoadFromData`), a pinned build of 15.7 MB and an answer on EUPL-1.2. No code changed.
+- **2026-12-06.** The author's task: fix the lesson import (decision 205). `tools/lessons/import.sh` looked for the
+  old course layout `~/fpga/lessonNN_*`; it is replaced by `tools/lessons/import_lessons.py`, which reads
+  `~/fpga/lessonNN/code/<practice>/` by the rules of `flatten.py`, takes lessons 02–10 and stops without writing when
+  a file is missing. On the real course: 32 lessons, `examples/lessons/` unchanged. No visible behavior changed, so
+  no browser check and no deployment are needed.
 
 ## Deployments
 
@@ -324,9 +329,6 @@ English language (decision 168):
 The 9K board:
 
 - There are no lessons for 9K: `~/fpga` holds only lessons for 20K.
-- The lessons moved to `~/fpga/lessonNN/code/<practice>/`; `tools/lessons/import.sh` still looks for
-  `~/fpga/lessonNN_*` and finds nothing. Self-contained copies of the practices are made by
-  `tools/lessons/flatten.py` into `~/fpga/sim/` (decision 190).
 - Lesson 20 has no `prog.hex`/`prog_sim.hex` in `~/fpga/sim/lesson20_*` until the course adds `make simfiles`
   (decision 194); the CPU starts with empty memory. Compiling `.c`/`.S` on the server is a separate task that
   changes the format and the protocol.
