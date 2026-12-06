@@ -1,7 +1,7 @@
 # Build server deployment
 
-The build server runs on a VPS (in the author's deployment, a host shared with the author's other
-services). Decisions are in `docs/decisions.md`, items 30, 31, 40, 41 and 173.
+The build server runs on a VPS (in the author's deployment, a dedicated host since 2026-11-30: 6 vCPU,
+11 GB; the host map is outside the repository, decision 173). Decisions are in `docs/decisions.md`, items 30, 31, 40, 41 and 173.
 
 ## Site settings
 
@@ -40,8 +40,8 @@ make deploy-server
 
 The script `deploy/deploy.sh` sends the `HEAD` state to the VPS, builds the images there, restarts
 the service and checks `/v1/health` first on the VPS, then at the external address. The first build
-of the tools image takes about half an hour (Verilator from source). Later deployments take about
-a minute.
+of the tools image (Verilator from source) took about 8 minutes on the current host (2026-11-30); this
+document gave about half an hour for the first host. Later deployments take about a minute.
 
 Roll back to the previous deployment:
 
@@ -84,21 +84,21 @@ Once a day, the cron job of the SSH user on the VPS sends the latest copy to Clo
 ```
 
 The bucket is `FPGASIM_BACKUP_BUCKET` from the site settings (`make deploy-server` puts it into
-`/var/lib/fpgasim/deploy/site.env`; in the author's deployment it is `hermes-backups`, shared with another
-service of the host). The token is the rclone profile `[backups]` in `~/.config/rclone/rclone.conf`, `rclone` in `~/bin`.
+`/var/lib/fpgasim/deploy/site.env`; in the author's deployment it is `fpgasim-backups`, a bucket of its own
+with a token limited to it). The token is the rclone profile `[backups]` in `~/.config/rclone/rclone.conf`, `rclone` in `~/bin`.
 The prefix is `fpgasim/`; the script deletes copies older than 30 days. It compares the object size
 in the bucket and exits with code 1 if the object is missing, the size does not match, or the
 latest copy on the VPS is not from today (UTC). Log:
 
 ```
 ssh fpga-build 'tail -5 /var/lib/fpgasim/deploy/offsite-r2.log'
-ssh fpga-build '~/bin/rclone lsf --format sp backups:hermes-backups/fpgasim/'
+ssh fpga-build '~/bin/rclone lsf --format sp backups:fpgasim-backups/fpgasim/'
 ```
 
 Restore from R2: fetch the copy to the VPS, then continue as with a daily copy (below):
 
 ```
-ssh fpga-build '~/bin/rclone copyto backups:hermes-backups/fpgasim/accounts-<YYYYMMDD>.db /var/lib/fpgasim/backup/accounts-<YYYYMMDD>.db'
+ssh fpga-build '~/bin/rclone copyto backups:fpgasim-backups/fpgasim/accounts-<YYYYMMDD>.db /var/lib/fpgasim/backup/accounts-<YYYYMMDD>.db'
 ```
 
 ### Copy on the Mac
@@ -162,11 +162,11 @@ Before the restore, put a copy from the Mac (`.fpgasim/backup/`) on the VPS in
 
 ## External address: nginx and certificate
 
-The system nginx holds ports 80 and 443 on the VPS. In the author's deployment, the owner installed the vhost
-`fpga-build.scriptorium.cc` and the certificate on 2026-11-18: a Cloudflare Origin certificate in
-`/etc/ssl/cloudflare/fpga-build.scriptorium.cc.pem` (the key is next to it, `.key`), and the DNS
-record in Proxied mode, like the host's two other sites. The vhost source is the example
-`deploy/nginx-build.conf.example`: replace `build.example.org` with the build server host.
+The system nginx holds ports 80 and 443 on the VPS. The vhost source is the example
+`deploy/nginx-build.conf.example`: replace `build.example.org` with the build server host. In the author's
+deployment the vhost is `fpga-build.scriptorium.cc` (on 2026-12-06 it matched the example exactly), with a
+Cloudflare Origin certificate in `/etc/ssl/cloudflare/fpga-build.scriptorium.cc.pem` (the key is next to it,
+`.key`; issued 2026-11-30, valid until 2041-11-26) and the DNS record in Proxied mode.
 
 Check:
 
@@ -176,20 +176,15 @@ curl https://fpga-build.scriptorium.cc/v1/health
 
 Expected response: `{"status":"ok"}`.
 
-Deployment does not update the vhost on the VPS. If the file in the repository changed, the owner
-installs it (root is required; on the VPS `sudo` asks for a password, so the command runs in a
-separate terminal):
+Deployment does not update the vhost on the VPS. If the file in the repository changed, install it
+(root is required):
 
 ```
 ssh -t fpga-build 'sed s/build.example.org/fpga-build.scriptorium.cc/g /opt/fpgasim/deploy/nginx-build.conf.example | sudo tee /etc/nginx/sites-available/fpga-build.scriptorium.cc > /dev/null && sudo nginx -t && sudo systemctl reload nginx'
 ```
 
-This command was written on 2026-11-22 when the vhost file became an example (decision 173) and was
-not run: the vhost on the VPS did not change.
-
 `nginx -t` is required before reloading the configuration: on an error the `reload` does not run,
-and the host's other sites keep working with the old configuration. The agent did not check this
-command: it has no root access.
+and nginx keeps working with the old configuration.
 
 In Proxied mode, Cloudflare waits for a response for at most 100 s. A build request that waited in
 the queue for the full 60 s may not fit; the client gets 524 and repeats the build. If this becomes
@@ -235,8 +230,8 @@ It goes through standard input, so it appears neither on the screen nor in the s
 security find-generic-password -s fpgasim-anthropic -w | ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant key'
 ```
 
-`/etc/fpgasim` belongs to root and the VPS user has no sudo without a password, so `config.toml` is written
-from inside the service container. On 2026-11-23 the file did not exist; it was created with:
+`/etc/fpgasim` belongs to root. `config.toml` is written from inside the service container, so the commands do not
+depend on `sudo` on the host (on the first host it asked for a password). Creating the file with the assistant on:
 
 ```
 ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml exec -T api sh -c "printf \"[assistant]\nenabled = true\n\" > /etc/fpgasim/config.toml"'

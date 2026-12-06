@@ -1,6 +1,7 @@
 # Moving breadboard parts and wiring parts with several pins
 
-Date: 2026-11-29. Items 14 and 15 of "Open: deferred → Interface" in `docs/progress.md`.
+Date: 2026-11-29. Items 14 and 15 of "Open: deferred → Interface" in `docs/progress.md`. Status: implemented and
+deployed (decision 187, commit `3722296`). An archive of the design: the current behavior is in decision 187.
 
 ## Intent
 
