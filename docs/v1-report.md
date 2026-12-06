@@ -148,7 +148,8 @@ stages:
 - selecting signals from the testbench VCD file beyond the first 100; X and Z states in the
   waveform;
 - a limit on simultaneous jobs per key; done on 2026-11-21 with a fair queue (decision 165);
-- an assessment of embedding Surfer (an optional task of stage 8);
+- an assessment of embedding Surfer (an optional task of stage 8); done on 2026-12-06: not in place of our panel
+  (decision 204);
 - an end-to-end check of dragging files onto the projects screen; done on 2026-11-22
   (`e2e/tests/stage10.spec.ts`);
 - the core test suite does not run the lessons (decision 103).

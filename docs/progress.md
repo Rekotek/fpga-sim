@@ -19,7 +19,8 @@ The author's task of 2026-11-28: the interface items of "Open: deferred → Inte
 fix 14–15 and further"). Done: moving parts and wiring from pin terminals (decision 187), `devices` on the drawing
 (decision 195), byte codes in the terminal line (decision 197), the waveform view between sessions (decision 198), the live
 waveform above 100,000 changes (decision 199), the testbench waveform's X and Z and its signals beyond 100
-(decision 200). Left in the interface list: the Surfer evaluation; the third visibility mode is done (decision 203). The design work
+(decision 200), the third visibility mode (decision 203), the Surfer evaluation (decision 204, 2026-12-06): the
+interface list is done. The design work
 (a part dialog on a click, WS2812 size) is the designer's,
 the author did not name it. On 2026-12-03 the author chose the items of "Open: deferred → Server and core" next:
 `$finish` without a clock (decision 201) and the folder polling limits (decision 202) are done and deployed; on 2026-12-04
@@ -212,6 +213,15 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   form, and after the login the project keeps its id, takes the new generation and is `synced` without conflicts.
   `make e2e-prod` 38 of 38. The test project went to the trash. The file `accounts-before-restore-…` is the author's
   to remove.
+- **2026-12-06.** The author's task: the evaluation of embedding Surfer (decision 204). A copy of the hosted Surfer
+  web build ran in an `iframe` of a local page in Chromium: our export file and the Icarus file load by URL in about
+  100 ms, an 11.6 MB file of 1.02 million changes in 0.5–1.3 s (Surfer's own parse 123 ms). Surfer cannot replace the
+  waveform panel: files load whole, the only live path is the CXXRTL debug protocol, which our core does not serve;
+  Surfer sends no event on cursor, row or radix edits, the cursor is readable only through an unstable encoded state,
+  and its interface is English only. Our panel stays the main one (assumption 12 of spec section 15.1 does not hold,
+  its fallback does). The "Open in Surfer" option for a finished waveform is postponed to the author's command: under
+  our content security policy it needs its own headers for the Surfer path (`frame-ancestors`, four inline scripts,
+  `blob:` in `connect-src` or `LoadFromData`), a pinned build of 15.7 MB and an answer on EUPL-1.2. No code changed.
 
 ## Deployments
 
@@ -327,7 +337,8 @@ Interface:
 
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
-- An evaluation of embedding Surfer (an optional task of stage 8).
+- An "Open in Surfer" viewer for a finished waveform (decision 204): possible, not done; costs a separate content
+  security policy for the Surfer path, a pinned Surfer build of 15.7 MB and an answer on the EUPL-1.2 license.
 
 Server and core:
 
