@@ -1,7 +1,7 @@
 # Build server deployment
 
 The build server runs on a VPS (in the author's deployment, a dedicated host since 2026-11-30: 6 vCPU,
-11 GB, passwordless `sudo` for the SSH user; the host map is outside the repository, decision 173). Decisions are in `docs/decisions.md`, items 30, 31, 40, 41 and 173.
+11 GB; the host map is outside the repository, decision 173). Decisions are in `docs/decisions.md`, items 30, 31, 40, 41 and 173.
 
 ## Site settings
 
@@ -40,8 +40,8 @@ make deploy-server
 
 The script `deploy/deploy.sh` sends the `HEAD` state to the VPS, builds the images there, restarts
 the service and checks `/v1/health` first on the VPS, then at the external address. The first build
-of the tools image takes about 8 minutes on 6 vCPU (2026-11-30; about half an hour on the earlier 2 vCPU
-hosts: Verilator from source). Later deployments take about a minute.
+of the tools image (Verilator from source) took about 8 minutes on the current host (2026-11-30); this
+document gave about half an hour for the first host. Later deployments take about a minute.
 
 Roll back to the previous deployment:
 

@@ -280,6 +280,7 @@ starts with a pointer to a later decision.
 - 205. Lesson import reads the new course layout through `flatten.py`: `tools/lessons/import_lessons.py`
 - 206. Mode `selected` in the example runners and in `e2e/prod`
 - 207. `make test-examples` runs the testbenches; without `.sv` files Icarus runs in `-g2005`
+- 208. A staging build server on a second host, with its own site settings file
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4014,3 +4015,23 @@ Surfer is in the repository.
   the fix with `state=x next=x`); the testbench runs of `make test-examples`.
 - **Deployment.** `server/job/` is in the build image, so the fix reaches production after `make deploy-server`.
   `core/VERSION` is not changed: the core did not change, and testbench results are not cached.
+
+### 208. A staging build server on a second host, with its own site settings file
+
+2026-12-06, the author's decision.
+
+- **What.** The host that served as the build server from 2026-11-30 to 2026-12-01 becomes a staging build server
+  for the hackathon work (guest builds, `/v1/llm`, the lab and the bridge are tried there before production). It
+  has its own DNS name (Proxied), its own Cloudflare Origin certificate and the vhost from
+  `deploy/nginx-build.conf.example`.
+- **Site settings.** A second file, `~/.config/fpgasim/site-stage.env`, read through `FPGASIM_SITE_ENV`
+  (`deploy/site.sh`, decision 173): no code change. `FPGASIM_WEB_URL` stays the production interface (it only goes
+  to CORS); `FPGASIM_PAGES_PROJECT` is empty so that `make deploy-web` with this file cannot reach the production
+  Pages project; `FPGASIM_BACKUP_BUCKET` is empty: staging has no off-site copy.
+- **Data.** Own access keys, test accounts only, no copy of the production accounts database.
+- **Why.** Guest limits, the queue and a load run should not be tried first on the server the students use. The
+  host was already paid for and prepared. It is not a hot standby: production has no rollback host since
+  2026-12-06.
+- **Postponed.** The first deployment there waits for the first server change of the hackathon work (the author:
+  "later, when we are ready"). Deploy with `FPGASIM_SITE_ENV=~/.config/fpgasim/site-stage.env make deploy-server`.
+

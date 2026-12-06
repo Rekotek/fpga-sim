@@ -15,7 +15,7 @@ example runners and `e2e/prod` cover visibility mode `selected` (decision 206).
 Hosting: the build server runs on a dedicated host since 2026-11-30 (moved twice; the current host since
 2026-12-01; the earlier hosts were cleaned on 2026-12-06, so there is no rollback host). A second host is prepared
 as a staging build server for the hackathon work (DNS name, certificate, nginx, site settings
-`~/.config/fpgasim/site-stage.env`); nothing is deployed there yet, by the author's decision of 2026-12-06. Host
+`~/.config/fpgasim/site-stage.env`); nothing is deployed there yet, by the author's decision of 2026-12-06 (decision 208). Host
 names and addresses are in the author's host map, not here (decision 173). The move plan is in the Git history:
 `git show f048ea6:docs/plans/2026-11-30-own-host.md`.
 
@@ -252,6 +252,16 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   is in `server/job/`, so it reaches production after `make deploy-server`; until then the production testbenches
   of the seven lessons still fail (the runner against production shows it on `lesson08_breathe`). Deployed on
   2026-12-06 (`20261206-2027-45d7a1f`, section "Deployments").
+- **2026-12-06.** The author's task: check the build server after the host moves and clean the earlier hosts.
+  On the current host: `/v1/health` ok, `make e2e-prod` 39 passed with every request in its nginx log and none on
+  the previous host, the R2 copy of the day matched. The fpga-sim leftovers on both earlier hosts were removed
+  (containers, images, folders, vhosts, cron lines; the root part on the first host by the author, who also revoked
+  its old Origin certificate). The second earlier host becomes the staging build server (decision 208): DNS name,
+  Origin certificate, nginx and site settings are ready; the first deployment there is postponed until the first
+  server change of the hackathon work exists, by the author's decision. Documents: `docs/deploy-server.md` and
+  section "Deployments" checked against the live host (R2 bucket name, build time, sudo notes), the finished move
+  plan removed. Left for the author: 11 old database copies under `fpgasim/` in the bucket of the first host,
+  which nothing prunes any more.
 
 ## Deployments
 
@@ -290,6 +300,8 @@ the Cloudflare panel. What was found on earlier deployments:
 
 - The first `make e2e-prod` run right after the deployment of 2026-11-20 gave 33 of 35, the repeat
   35 of 35. The cause is not established: the error log was not saved.
+- After the static files of 2026-11-30 (`20261130-2357-f048ea6`) `prod/accounts.spec.ts:44` hit its 2-minute
+  timeout; a rerun passed (2 of 2, 2.6 s). The cause is not found.
 
 ## Open: for the author
 
@@ -366,8 +378,8 @@ Tests that do not exist:
 
 ## Working notes
 
-- The VPS has no `make`. Since 2026-12-01 the SSH user has passwordless `sudo` (the earlier host asked for a
-  password). `/etc/fpgasim` belongs to root.
+- The VPS has no `make` (checked 2026-12-06). `/etc/fpgasim` belongs to root; the documented commands write it
+  from inside the service container.
 - The directory `bench/out/` (the rig's built cores) is not stored in Git. To open `bench.html`,
   first run `make bench-mac`.
 - Widgets read a part's state from `Simulation.live.parts` (bytes from the frame) and nets from
