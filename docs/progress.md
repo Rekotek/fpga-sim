@@ -268,6 +268,11 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   with data the course makes with Python in `make` and pass when it is made; `lesson35_ottens` needs the core the
   course downloads. Checked by runs through the local server; `lesson35_ottens` only by reading. Only documents
   changed, no deployment. Postponed to the author: refreshing `~/fpga/sim` and making `make` data in `flatten.py`.
+- **2026-12-07.** The author's task: refresh `~/fpga/sim` and keep the course's testbench reference data in its Git
+  (decision 209). `flatten.py` refreshed `~/fpga/sim`; the 9 testbenches of lesson 17 and `lesson18_rx` pass on it. The
+  course got 17 reference `.hex` files of lessons 16, 24–26 made by its own `make` rules (course commit `34840c9`,
+  its CLAUDE.md rule changed by the author's decision); the 5 testbenches of lessons 16, `lesson24_core`,
+  `lesson25_quad` pass. No change in fpga-sim code, no deployment.
 
 ## Deployments
 
@@ -373,12 +378,11 @@ Server and core:
   they finish later or wait for input.
 - A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
   `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
-- `~/fpga/sim` dates from 2026-11-30 and lacks 53 `.hex` files the course added on 2026-12-01 (decision 209): a
-  rerun of `tools/lessons/flatten.py` refreshes it. It empties and refills each output folder, so the author runs it.
-- Course testbenches that compare with data made by `make` from Python (lessons 16, 24, 25: `positions.hex`,
-  `vectors.hex`, `ref.hex`) print a failure in the simulator; `lesson35_ottens` lacks the downloaded Ottens core, and
-  lessons 34–35 lack `test.hex` (decision 209). Making them in `flatten.py` would change decision 190: the
-  author's call.
+- Course testbenches that still lack files in the simulator (decision 209): `lesson35_ottens` (the downloaded Ottens
+  core) and lessons 34–35 (`test.hex`, made from the GPL Dormann test, which the course does not keep);
+  `lesson24_dive` (`dive_all.hex`, 900 KB, above the 512 KB file limit of the server); `lesson26_deep` (`stepN.hex`
+  are in the course, but the testbench builds their names with `$sformat`, so `flatten.py` does not see them). The
+  last two hit the 20 s limit anyway.
 
 Tests that do not exist:
 

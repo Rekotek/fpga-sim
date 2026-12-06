@@ -4067,3 +4067,7 @@ the probe of decision 207 (15 and 1).
 - **Left to the author.** Refresh `~/fpga/sim` with `flatten.py` (it empties and refills each output folder, and the
   author may have them open as projects). Whether `flatten.py` should run the Python rules of the Makefile changes
   decision 190.
+  *Changed on 2026-12-07: the author chose to keep this data in the course Git rather than make it in `flatten.py`,
+  so decision 190 stays. `~/fpga/sim` is refreshed; the course added 17 reference files of lessons 16, 24–26 (course
+  commit `34840c9`), and all 14 failures above pass. `dive_all.hex` of `lesson24_dive` (900 KB) stays out: the
+  server refuses a file over 512 KB, and the project would no longer build.*
