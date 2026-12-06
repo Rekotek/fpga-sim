@@ -262,6 +262,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   section "Deployments" checked against the live host (R2 bucket name, build time, sudo notes), the finished move
   plan removed. Left for the author: 11 old database copies under `fpgasim/` in the bucket of the first host,
   which nothing prunes any more.
+- **2026-12-06.** The author's task: the failing course testbenches of decision 207 (decision 209). None fails
+  because of the server: 9 (lessons 17 and `lesson18_rx`) read `.hex` files that the stale `~/fpga/sim` of
+  2026-11-30 lacks and pass on a fresh `flatten.py` copy; 5 (lessons 16, `lesson24_core`, `lesson25_quad`) compare
+  with data the course makes with Python in `make` and pass when it is made; `lesson35_ottens` needs the core the
+  course downloads. Checked by runs through the local server; `lesson35_ottens` only by reading. Only documents
+  changed, no deployment. Postponed to the author: refreshing `~/fpga/sim` and making `make` data in `flatten.py`.
 
 ## Deployments
 
@@ -362,14 +368,17 @@ Interface:
 
 Server and core:
 
-- 27 course testbenches of lessons 13–26 (video, games, `lesson18_hdmi`) hit the 20 s testbench limit on the server,
-  with and without the `-g2005` fix (decision 207). Not checked whether they finish later or wait for input.
+- 36 course testbenches of lessons 13–26 (video, games, `lesson18_hdmi`) hit the 20 s testbench limit on the server
+  (decision 209, fresh copy; 27 in the probe of decision 207, the count varies between runs). Not checked whether
+  they finish later or wait for input.
 - A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
   `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
-- Not investigated (decision 207): 15 course testbenches of lessons 16–18, 24, 25 print a failure on the server
-  before and after the fix (`lesson17_neuron`, `lesson18_rx`, `lesson24_core` fail in a direct `-g2005` run too),
-  and `lesson35_ottens/tb_ottens.v` does not compile ("Unknown module type: cpu"). They may be course faults or the
-  way the probe chose the files.
+- `~/fpga/sim` dates from 2026-11-30 and lacks 53 `.hex` files the course added on 2026-12-01 (decision 209): a
+  rerun of `tools/lessons/flatten.py` refreshes it. It empties and refills each output folder, so the author runs it.
+- Course testbenches that compare with data made by `make` from Python (lessons 16, 24, 25: `positions.hex`,
+  `vectors.hex`, `ref.hex`) print a failure in the simulator; `lesson35_ottens` lacks the downloaded Ottens core, and
+  lessons 34–35 lack `test.hex` (decision 209). Making them in `flatten.py` would change decision 190: the
+  author's call.
 
 Tests that do not exist:
 

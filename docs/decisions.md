@@ -281,6 +281,7 @@ starts with a pointer to a later decision.
 - 206. Mode `selected` in the example runners and in `e2e/prod`
 - 207. `make test-examples` runs the testbenches; without `.sv` files Icarus runs in `-g2005`
 - 208. A staging build server on a second host, with its own site settings file
+- 209. The failing course testbenches: a stale `~/fpga/sim` and data files made by `make`, no server fault
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4011,6 +4012,8 @@ Surfer is in the repository.
   НАДЁЖНА"; `lesson11_sine` prints `0` where it printed `x`; the snake of `lesson21_game` and `lesson21_wrap` now
   moves. The main argument is that the server now uses the course's own flag. The 27 testbenches that hit the
   20 s limit after the fix hit it before too.
+  *Changed on 2026-12-06: the probe ran on a stale `~/fpga/sim`, and the count at the 20 s limit varies between
+  runs (36 and 37 in the reruns); the failures are explained in decision 209.*
 - **Tests:** "test_v_testbench_runs_initial_values_at_time_zero" (`server/tests/projects/tb_init`, fails without
   the fix with `state=x next=x`); the testbench runs of `make test-examples`.
 - **Deployment.** `server/job/` is in the build image, so the fix reaches production after `make deploy-server`.
@@ -4035,3 +4038,32 @@ Surfer is in the repository.
 - **Postponed.** The first deployment there waits for the first server change of the hackathon work (the author:
   "later, when we are ready"). Deploy with `FPGASIM_SITE_ENV=~/.config/fpgasim/site-stage.env make deploy-server`.
 
+### 209. The failing course testbenches: a stale `~/fpga/sim` and data files made by `make`, no server fault
+
+2026-12-06. The author's task: find the cause of the course testbenches that printed a failure or did not compile in
+the probe of decision 207 (15 and 1).
+
+- **Reproduced.** A rerun of the old copy `~/fpga/sim` (lessons 13–35, 194 testbenches, local server) gives 14
+  failures and `lesson35_ottens/tb_ottens.v` that does not compile. The fifteenth failure of decision 207 did not
+  repeat; the 20 s limit is wall-clock time, and the runs differ near it (`lesson15_block/tb_top.v` hit the limit
+  in one run and passed in another), so it was likely a testbench near the limit.
+- **9 testbenches: a stale copy.** `lesson17_layer`, `lesson17_mac2`, `lesson17_net`, `lesson17_neuron` (two
+  each) and `lesson18_rx` read memory files the old copy does not have. `~/fpga/sim` was made on 2026-11-30 at
+  23:15; the course added the `.hex` files of lessons 17–19 and 25–26 to Git on 2026-12-01 at 00:43–00:45 (course
+  commits `a4d44c0`, `76d59c2`). `flatten.py` run now copies 53 more files, and the 9 testbenches pass.
+- **5 testbenches: data files made by `make`.** `lesson16_ai`, `lesson16_level`, `lesson16_text` (`tb_ai.v`,
+  `positions.hex`, `moves.hex` from `make_tests.py`), `lesson24_core` (`vectors.hex` from `mandel_ref.py vectors`)
+  and `lesson25_quad` (`ref.hex` from `mandel_ref.py frame`) compare with reference data that the course Makefile
+  makes with Python and does not keep. `flatten.py` reports them as made by make and does not make them (decision
+  190). With the files made by the course's own commands in a copy, all 8 testbenches of these folders pass.
+- **`lesson35_ottens/tb_ottens.v`: files the course does not keep.** The course Makefile downloads Arlet Ottens's
+  `cpu.v` and `ALU.v` by a pinned commit, renames the module `ALU` to `ALU_ot` with `sed`, and assembles `test.hex`
+  from the Dormann test with `ca65`. Found by reading the Makefile and the lesson notes; not run. The other
+  testbenches of lessons 34–35 that read `test.hex` (`tb_dormann.v`) print "ОСТАНОВ ЯДРА: код xx" without it; the
+  probe counts only "ТЕСТ НЕ ПРОЙДЕН", so they were not in the list.
+- **Result.** No testbench fails because of the server or the core; nothing in the code changes. The probe on a
+  fresh copy (241 testbenches): 85 print a pass, 114 print neither line, 36 hit the 20 s limit, 5 fail (the files
+  made by `make`), 1 does not compile.
+- **Left to the author.** Refresh `~/fpga/sim` with `flatten.py` (it empties and refills each output folder, and the
+  author may have them open as projects). Whether `flatten.py` should run the Python rules of the Makefile changes
+  decision 190.
