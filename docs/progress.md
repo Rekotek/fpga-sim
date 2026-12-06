@@ -3,15 +3,21 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-11-30)
+## Where we are now (2026-12-06)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work (2026-11-30, deployed): `.v` files are Verilog-2005 (decision 192); a project whose folder was moved
-shows a lost banner (decisions 189, 191); `tools/lessons/flatten.py` makes simulator folders from the course
-(decision 190).
+Latest work (2026-12-06, deployed): testbenches without `.sv` files run in `iverilog -g2005` (decision 207); the
+example runners and `e2e/prod` cover visibility mode `selected` (decision 206).
+
+Hosting: the build server runs on a dedicated host since 2026-11-30 (moved twice; the current host since
+2026-12-01; the earlier hosts were cleaned on 2026-12-06, so there is no rollback host). A second host is prepared
+as a staging build server for the hackathon work (DNS name, certificate, nginx, site settings
+`~/.config/fpgasim/site-stage.env`); nothing is deployed there yet, by the author's decision of 2026-12-06. Host
+names and addresses are in the author's host map, not here (decision 173). The move plan is in the Git history:
+`git show f048ea6:docs/plans/2026-11-30-own-host.md`.
 
 ## Next tasks
 
@@ -255,32 +261,8 @@ decision 207; the label is UTC time) and static files `20261203-2257-c75a48d`. A
 `lesson08_gamma`, `lesson08_pause`, `lesson09_hello`, `lesson10_breathe`, `lesson10_buttons`, `lesson10_rainbow`):
 28 runs, 0 failed; `make e2e-prod` with the account variables: 39 passed (the new test of mode `selected`, decision
 206, included). The previous server deployment, the rollback target, is now `20261203-2249-c75a48d`.
-Before (2026-12-04): build server `20261203-2249-c75a48d` and static files `20261203-2257-c75a48d` (visibility mode
-`selected`, decision 203; the label is UTC time). After the server deployment a production build of
-`server/tests/projects/selected` gave the core signals `top.g[0].r`, `top.g[1].r`, `top.u1.nxt`, `top.u2.nxt` besides
-the ports, and `make e2e-prod` with the account variables gave 38 passed; after the static files again 38 passed. A
-Playwright run on the production URL: `lesson07_ped` in `all` mode, `top.div` marked, "Fast mode with selected" — after
-the rebuild `top.div` is the only internal signal, no missing paths. `e2e/prod` does not cover mode `selected`. The
-previous server deployment, the rollback target, is now `20261203-2136-38e5d46`.
-The previous ones are build server `20261203-2136-38e5d46` (core 0.2.3, `$finish` without a clock, decision 201) and
-static files `20261203-2158-38e5d46` (folder polling warnings, decision 202). After the server
-deployment `make e2e-prod` with the account variables gave 38 passed, after the static files again 38 passed.
-The previous static files are `20261203-1030-cd3e177` (decisions 197–200: byte codes in the terminal line, the
-waveform view remembered in the browser, the live waveform above 100,000 changes, X and Z and signals beyond 100 in
-the testbench waveform) with build server `20261130-1731-69a5950`; after them `make e2e-prod` with the account
-variables gave 38 passed.
-The previous static files are `20261130-2357-f048ea6` (the button "Examples and lessons", decision 196); after
-them `make e2e-prod` with the account variables gave 37 passed and 1 failed: `prod/accounts.spec.ts:44` hit its
-2-minute timeout; a rerun of `prod/accounts.spec.ts` passed (2 of 2, 2.6 s). The cause of the timeout is not found. The production page shows the new label.
-The previous static files are `20261130-2303-5c8774b` (the "Lessons and examples" menu, the examples before the
-lessons); after them `make e2e-prod` gave 38 passed.
-The previous static files are `20261130-1720-69a5950` (board devices on the drawing, parts after the Sipeed photo,
-decision 195; the server of the same deployment reads the board files); after that deployment
-`make e2e-prod` gave 36 passed and 2 skipped without the account variables, and the two `accounts.spec.ts` tests
-passed in a separate run with `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` set: 38 of 38. The previous ones are
-build server `20261130-1429-88adf89` (`.v` files are Verilog-2005, decision 192) and static files
-`20261130-1430-88adf89` (the lost-folder banner, decision 191). The previous server deployment, the rollback
-target, is now `20261130-1429-88adf89`, which starts with `guard = "jev"`.
+Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on the VPS, and this section in the Git history
+(`git log -p -- docs/progress.md`).
 
 The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true` and
 `guard = "jev"`; the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is
@@ -291,8 +273,9 @@ model's answer. Without `FPGASIM_USER_LOGIN` and
 `FPGASIM_USER_PASSWORD` in the environment the two `accounts.spec.ts` tests skip; the login is `e2e`, the
 password is the keychain service `fpgasim-e2e-prod-user`.
 
-The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC; on 2026-11-29 the log
-(`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261129.db`, matches, "сбоев: 0".
+The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC into the bucket `fpgasim-backups`; on
+2026-12-06 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261206.db`, matches,
+"сбоев: 0".
 Restore from R2 was checked on 2026-11-20 (`docs/deploy-server.md`, section "Copy in R2").
 
 Accounts on the production server: `taras` (administrator), `e2e` (acceptance tests) and user
@@ -305,8 +288,6 @@ accounts. The passwords of `taras` and `e2e` are in the macOS keychain, services
 The list of server deployments is `/var/lib/fpgasim/deploy/releases` on the VPS; of static files,
 the Cloudflare panel. What was found on earlier deployments:
 
-- A server deployment without the tools-image cache on the VPS takes about 13 minutes (2026-11-20,
-  the cause of the cache loss is not established).
 - The first `make e2e-prod` run right after the deployment of 2026-11-20 gave 33 of 35, the repeat
   35 of 35. The cause is not established: the error log was not saved.
 
@@ -385,8 +366,8 @@ Tests that do not exist:
 
 ## Working notes
 
-- The VPS has no `make` and no passwordless sudo: the author runs the root steps in his own
-  terminal (`ssh -t fpga-build …`). `/etc/fpgasim` belongs to root.
+- The VPS has no `make`. Since 2026-12-01 the SSH user has passwordless `sudo` (the earlier host asked for a
+  password). `/etc/fpgasim` belongs to root.
 - The directory `bench/out/` (the rig's built cores) is not stored in Git. To open `bench.html`,
   first run `make bench-mac`.
 - Widgets read a part's state from `Simulation.live.parts` (bytes from the frame) and nets from
