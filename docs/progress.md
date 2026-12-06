@@ -227,6 +227,14 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `~/fpga/lessonNN/code/<practice>/` by the rules of `flatten.py`, takes lessons 02–10 and stops without writing when
   a file is missing. On the real course: 32 lessons, `examples/lessons/` unchanged. No visible behavior changed, so
   no browser check and no deployment are needed.
+- **2026-12-06.** The author's task: tests of mode `selected` (decision 206). `tools/headless/run.mjs` and
+  `tools/native/run_examples.py` build every example in a third mode, `selected`, with up to two wires or registers
+  taken from mode `all` of the same example, and check that the core lists the ports and the picked signals only.
+  The native runner repeats the server's `.vlt` pass with `select_pairs` from `server/job/job.py`. `make test-examples`:
+  132 runs (was 88), 0 failed, 42 `selected` builds with two signals, 2 examples without internal signals;
+  `make test-core`: 51 example runs (was 34), 0 failed. Both checks were seen failing without the list. `e2e/prod`
+  has a test of mode `selected` on `lesson07_ped`; it passed on the production URL on 2026-12-06. Only tests and
+  documents changed, so no deployment is needed.
 
 ## Deployments
 

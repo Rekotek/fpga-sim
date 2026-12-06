@@ -7,14 +7,15 @@
 // The address and the key come from the parameters or from the variables FPGASIM_SERVER and FPGASIM_KEY
 // (tools/dev/server.sh with ... sets them). Without a folder list it runs all examples
 // from examples/, lessons from examples/lessons/ and projects from server/tests/projects/ that have an expect.json.
-// Each example is built and run in the visibility modes all and ports.
+// Each example is built and run in the visibility modes all, ports and selected. Mode selected gets up to two
+// wires or registers from the signal list of mode all (decision 206).
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROTOCOL, loadCore, makeConfigure } from "./core.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const MODES = ["all", "ports"];
+const MODES = ["all", "ports", "selected"];
 
 function parseArgs(argv) {
   const args = {
@@ -74,12 +75,17 @@ async function request(url, init) {
   }
 }
 
-async function build(args, project, visibility) {
+async function build(args, project, visibility, signals = []) {
   const headers = { Authorization: `Bearer ${args.key}`, "Content-Type": "application/json" };
+  // Mode selected takes the list from design.signals of fpgasim.json, as the interface writes it.
+  const config =
+    visibility === "selected"
+      ? { ...(project.config ?? { format: 1 }), design: { ...(project.config?.design ?? {}), signals } }
+      : project.config;
   const response = await request(`${args.server}/v1/build`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ ...project, options: { visibility } }),
+    body: JSON.stringify({ ...project, config, options: { visibility } }),
   });
   if (!response.ok) throw new Error(`сервер ответил ${response.status}: ${await response.text()}`);
   const body = await response.json();
@@ -163,6 +169,31 @@ function matches(want, got) {
 }
 
 const hex = (n) => n.toString(16).padStart(2, "0");
+
+// Signals for mode selected: the first and the last wire or register of mode all (the interface marks only these kinds).
+function pickSignals(signals) {
+  const paths = signals
+    .filter((s) => s.kind === "wire" || s.kind === "reg")
+    .map((s) => s.path)
+    .sort();
+  return [...new Set([paths[0], paths[paths.length - 1]])].filter(Boolean);
+}
+
+// Mode selected (spec section 4.5): the ports and the selected signals. The mark belongs to the module (decision 203):
+// another instance of the same module shows the variable too, so an extra signal is checked by the variable name.
+function checkSelected(signals, picked, allSignals) {
+  const problems = [];
+  const paths = new Set(signals.map((s) => s.path));
+  for (const path of picked) if (!paths.has(path)) problems.push(`режим selected: нет выбранного сигнала ${path}`);
+  const names = new Set(picked.map((p) => p.split(".").pop()));
+  const known = new Set(allSignals.map((s) => s.path));
+  for (const s of signals) {
+    if (s.kind === "port") continue;
+    if (!known.has(s.path) || !names.has(s.path.split(".").pop()))
+      problems.push(`режим selected: лишний сигнал ${s.path} (${s.kind})`);
+  }
+  return problems;
+}
 
 // Expectations for parts (spec section 11.2): terminal text and bytes, colors and WS2812 error counter,
 // events. The same check is in tools/native/run_examples.py and in e2e/tests/stage7.spec.ts.
@@ -254,11 +285,13 @@ async function main() {
     const name = relative(ROOT, dir);
     const expect = JSON.parse(await readFile(join(dir, "expect.json"), "utf8"));
     const project = await loadProject(dir);
+    let allSignals = [];
     for (const mode of MODES) {
       runs += 1;
       const label = `${name} [${mode}]`;
       try {
-        const { body, artifacts } = await build(args, project, mode);
+        const picked = mode === "selected" ? pickSignals(allSignals) : [];
+        const { body, artifacts } = await build(args, project, mode, picked);
         const wantStatus = expect.build?.status ?? "ok";
         let problems = [];
         let result = null;
@@ -275,6 +308,8 @@ async function main() {
           const kinds = [...new Set(result.signals.map((s) => s.kind))];
           if (mode === "ports" && JSON.stringify(kinds) !== '["port"]')
             problems.push(`режим ports: в списке сигналов есть не только порты: ${kinds.join(", ")}`);
+          if (mode === "all") allSignals = result.signals;
+          if (mode === "selected") problems.push(...checkSelected(result.signals, picked, allSignals));
           if (
             JSON.stringify(result.ports.map((p) => p.name).sort()) !==
             JSON.stringify(body.resolved.ports.map((p) => p.name).sort())
@@ -289,7 +324,10 @@ async function main() {
         } else {
           const speed = result?.cycle ? `, ${(result.cycle / result.realMs / 1000).toFixed(1)} млн тактов/с` : "";
           const how = body.cached ? "из кеша" : `сборка ${body.durationMs} мс`;
-          console.log(`ок    ${label}: ${how}${result ? `, прогон ${result.realMs.toFixed(0)} мс${speed}` : ""}`);
+          const chosen = mode === "selected" ? `, выбрано ${picked.length}` : "";
+          console.log(
+            `ок    ${label}: ${how}${chosen}${result ? `, прогон ${result.realMs.toFixed(0)} мс${speed}` : ""}`,
+          );
         }
       } catch (e) {
         failed += 1;

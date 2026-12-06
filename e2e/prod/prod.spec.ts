@@ -1,11 +1,11 @@
 // Acceptance of version 1 on the production URLs (stage 11, spec section 12): static files and their headers, build,
-// testbench, four sessions, all lessons 2-10 with build time and speed measurement.
+// testbench, mode selected, four sessions, all lessons 2-10 with build time and speed measurement.
 // The measurement goes to .fpgasim/prod-lessons.json: the table of the report docs/v1-report.md comes from it.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { checkExpect, readExpect, runLesson } from "../tests/expect";
 import { parallelSessions, watchProblems } from "../tests/sessions";
-import { KEY, build, choose, createFromExample, openWithKey, sim, simWith } from "../tests/stand";
+import { KEY, build, choose, createFromExample, openSettings, openWithKey, sim, simWith } from "../tests/stand";
 
 const SERVER = (process.env.FPGASIM_SERVER ?? process.env.FPGASIM_BUILD_URL ?? "").replace(/\/+$/, "");
 const LESSONS_DIR = new URL("../../examples/lessons/", import.meta.url);
@@ -81,6 +81,44 @@ test("buttons_9k: плата 9K, сборка, expect.json и кнопка S2 н
   await expect.poll(level).toBe(0);
   await page.keyboard.up("2");
   await expect.poll(level).toBe(1);
+  expect(problems).toEqual([]);
+});
+
+// Mode selected (decision 203): the server image builds with the .vlt pass, the interface writes the mode and the list.
+test("lesson07_ped: режим selected оставляет видимым отмеченный сигнал на рабочем сервере", async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watchProblems(page);
+  const row = (name: string) => page.locator(`[data-testid="signal-row"][data-name="${name}"]`);
+  await openWithKey(page);
+  await createFromExample(page, "lesson07_ped");
+  await openSettings(page);
+  await choose(page.getByTestId("settings-visibility"), "all");
+  await page.getByTestId("settings-save").click();
+  await expect(page.getByTestId("settings")).toHaveCount(0);
+  expect(await build(page)).toBe("ok");
+  await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
+  const ports = (await sim(page, (api) => api.signals()))
+    .filter((s) => s.kind === "port")
+    .map((s) => s.path)
+    .sort();
+  await page.getByTestId("tab-signals").click();
+  await row("top.div").getByTestId("signal-keep").click();
+  await page.getByTestId("signals-keep-selected").click();
+  await expect.poll(() => sim(page, (api) => api.signals().length), { timeout: 90_000 }).toBe(ports.length + 1);
+  await expect.poll(() => sim(page, (api) => api.state().run)).toBe("paused");
+  expect((await sim(page, (api) => api.signals())).map((s) => s.path).sort()).toEqual([...ports, "top.div"].sort());
+  const config = JSON.parse((await sim(page, (api) => api.file("fpgasim.json"))) ?? "{}") as Record<string, unknown>;
+  expect(config).toMatchObject({ design: { visibility: "selected", signals: ["top.div"] } });
+  await expect(page.getByTestId("signals-selected-mode")).toContainText("выбрано 1");
+  await expect(page.getByTestId("signals-missing")).toHaveCount(0);
+  // The selected signal is readable: its watched value changes while the design runs.
+  await row("top.div").getByTestId("signal-watch").click();
+  const value = () => sim(page, (api) => api.watch()[0]?.value ?? "");
+  await expect.poll(value).not.toBe("");
+  const before = await value();
+  await page.getByTestId("run").click();
+  await expect.poll(value, { timeout: 30_000 }).not.toBe(before);
+  await page.getByTestId("pause").click();
   expect(problems).toEqual([]);
 });
 
