@@ -394,8 +394,15 @@ def iverilog_sources(req: dict) -> list[str]:
 
 
 def iverilog_cmd(req: dict, target: Path) -> list[str]:
-    """Spec section 8.3: iverilog -g2012 -s <module>. Paths start with ./ so they do not read as flags."""
-    cmd = ["iverilog", "-g2012", "-o", str(target)]
+    """Spec section 8.3: iverilog -g2005 or -g2012, -s <module>. Paths start with ./ so they do not read as flags.
+
+    Without .sv files the whole compilation is Verilog-2005 (decision 207): in -g2012 an initial value in a declaration
+    does not wake always @(*) at time 0, and the course testbenches, written for -g2005, fail. A .sv file needs -g2012.
+    """
+    generation = "-g2012"
+    if req.get("vStandard") == "1364-2005" and not any(p.lower().endswith(".sv") for p in req["files"]):
+        generation = "-g2005"
+    cmd = ["iverilog", generation, "-o", str(target)]
     for root in req["roots"]:
         cmd += ["-s", root]
     for name, value in req.get("defines", {}).items():
