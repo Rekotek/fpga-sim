@@ -11,5 +11,6 @@
     "20": { "toggles": 1, "level": 0 }
   },
   "parts": {},
-  "notices": []
+  "notices": [],
+  "testbenches": { "tb_top.v": "PASS: 6 checks" }
 }

@@ -89,6 +89,16 @@ def test_v_testbench_is_verilog_2005(env: Env) -> None:
     assert errors(body) == [] and body["stdout"].startswith("after=4\n")
 
 
+def test_v_testbench_runs_initial_values_at_time_zero(env: Env) -> None:
+    """Without .sv files Icarus runs in -g2005: an initial value in a declaration wakes always @(*) at time 0.
+
+    In -g2012 next stayed x and seven lesson testbenches of the course failed (decision 207).
+    """
+    body = run(env, "tb_init")
+    assert body["status"] == "ok" and body["exitCode"] == 0, body
+    assert body["stdout"].startswith("state=0 next=1\n"), body["stdout"]
+
+
 def test_sv_testbench_stays_systemverilog(env: Env) -> None:
     """A .sv testbench keeps SystemVerilog (logic, int, always_ff, '0) next to the .v design."""
     body = run(env, "tb_v2005", testbench="tb_sv.sv")

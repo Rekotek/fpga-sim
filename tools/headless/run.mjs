@@ -8,7 +8,8 @@
 // (tools/dev/server.sh with ... sets them). Without a folder list it runs all examples
 // from examples/, lessons from examples/lessons/ and projects from server/tests/projects/ that have an expect.json.
 // Each example is built and run in the visibility modes all, ports and selected. Mode selected gets up to two
-// wires or registers from the signal list of mode all (decision 206).
+// wires or registers from the signal list of mode all (decision 206). Each testbench of the project then runs through
+// the server, and its output must contain the text given in the testbenches field of expect.json (decision 207).
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,6 +74,37 @@ async function request(url, init) {
   } catch {
     return fetch(url, init);
   }
+}
+
+// A testbench run (spec section 8.3). Testbenches have a per-minute limit of their own; a 429 waits and repeats.
+async function testbench(args, project, path) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await request(`${args.server}/v1/testbench`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${args.key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...project, testbench: path }),
+    });
+    if (response.status === 429 && attempt < 20) {
+      await new Promise((done) => setTimeout(done, 5000));
+      continue;
+    }
+    if (!response.ok) throw new Error(`сервер ответил ${response.status}: ${await response.text()}`);
+    return response.json();
+  }
+}
+
+// The expected testbench output: the run took place, vvp ended with code 0, the output contains the text.
+function checkTestbench(want, body) {
+  const problems = [];
+  if (body.status !== "ok") {
+    const errors = body.diagnostics.filter((d) => d.severity === "error").map((d) => `${d.code}: ${d.original}`);
+    problems.push(`тестбенч: состояние ${body.status}; ${errors.join("; ")}`);
+  } else if (body.exitCode !== 0) problems.push(`тестбенч: код выхода vvp ${body.exitCode}`);
+  if (!body.stdout.includes(want)) {
+    const tail = body.stdout.trim().split("\n").slice(-3).join(" / ");
+    problems.push(`тестбенч: в выводе нет ${JSON.stringify(want)}; конец вывода: ${tail}`);
+  }
+  return problems;
 }
 
 async function build(args, project, visibility, signals = []) {
@@ -286,6 +318,7 @@ async function main() {
     const expect = JSON.parse(await readFile(join(dir, "expect.json"), "utf8"));
     const project = await loadProject(dir);
     let allSignals = [];
+    let detected = []; // testbenches the server found in the project (spec section 2.5)
     for (const mode of MODES) {
       runs += 1;
       const label = `${name} [${mode}]`;
@@ -309,6 +342,7 @@ async function main() {
           if (mode === "ports" && JSON.stringify(kinds) !== '["port"]')
             problems.push(`режим ports: в списке сигналов есть не только порты: ${kinds.join(", ")}`);
           if (mode === "all") allSignals = result.signals;
+          detected = body.resolved.testbenches ?? [];
           if (mode === "selected") problems.push(...checkSelected(result.signals, picked, allSignals));
           if (
             JSON.stringify(result.ports.map((p) => p.name).sort()) !==
@@ -334,8 +368,32 @@ async function main() {
         console.log(`СБОЙ  ${label}\n      ${e.message}`);
       }
     }
+    // Every testbench the server found must be described: a new lesson testbench is not skipped silently.
+    const wanted = expect.testbenches ?? {};
+    for (const path of [...new Set([...detected, ...Object.keys(wanted)])].sort()) {
+      runs += 1;
+      const label = `${name} [${path}]`;
+      try {
+        const problems = [];
+        if (!(path in wanted)) problems.push("тестбенча нет в поле testbenches файла expect.json");
+        else if (!detected.includes(path)) problems.push("сервер не нашёл этот тестбенч в проекте");
+        else {
+          const body = await testbench(args, project, path);
+          problems.push(...checkTestbench(wanted[path], body));
+          if (!problems.length) console.log(`ок    ${label}: ${body.durationMs} мс`);
+        }
+        if (problems.length) {
+          failed += 1;
+          console.log(`СБОЙ  ${label}`);
+          for (const p of problems) console.log(`      ${p}`);
+        }
+      } catch (e) {
+        failed += 1;
+        console.log(`СБОЙ  ${label}\n      ${e.message}`);
+      }
+    }
   }
-  console.log(`примеры: прогонов ${runs}, сбоев ${failed}`);
+  console.log(`примеры и тестбенчи: прогонов ${runs}, сбоев ${failed}`);
   process.exit(failed || runs === 0 ? 1 : 0);
 }
 

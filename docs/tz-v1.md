@@ -1189,7 +1189,7 @@ Response (code 200 even for a failed build):
 
 **`POST /v1/testbench`**
 
-Request: `files`, `config`, `testbench` (the path of a `.v` or `.sv` file from `files`; otherwise 400 `BAD_REQUEST`). The server compiles all design files (`resolved.files`) and the chosen testbench (`iverilog -g2012 -s <module>`), runs `vvp -n` and returns. Each group of `.v` files is preceded by a service file with `` `begin_keywords "1364-2005" ``, each `.sv` file after them by one with `` `end_keywords ``: a `.v` file has the Verilog-2005 keywords and a `.sv` file the SystemVerilog ones, as in the build (section 7.4, decision 192). The service files hold no code; messages name the project files and lines.
+Request: `files`, `config`, `testbench` (the path of a `.v` or `.sv` file from `files`; otherwise 400 `BAD_REQUEST`). The server compiles all design files (`resolved.files`) and the chosen testbench (`iverilog -g2005 -s <module>`, or `-g2012` when the design or the testbench has a `.sv` file), runs `vvp -n` and returns. In `-g2012` an initial value in a declaration does not wake `always @(*)` at time 0, so a project without `.sv` files is compiled as Verilog-2005 throughout (decision 207). In both modes each group of `.v` files is preceded by a service file with `` `begin_keywords "1364-2005" ``, each `.sv` file after them by one with `` `end_keywords ``: a `.v` file has the Verilog-2005 keywords and a `.sv` file the SystemVerilog ones, as in the build (section 7.4, decision 192). The service files hold no code; messages name the project files and lines.
 
 ```json
 {
@@ -1508,6 +1508,7 @@ Each example has an `expect.json`:
 - `actions`: commands to parts at set moments: `{ "atPs": "1000000000", "part": "s1", "cmd": "press" }`; the optional field `args` holds the command arguments.
 - `nets`: exact or bound values (`toggles`, `togglesMin`, `level`, `dutyMin`, `dutyMax`).
 - `parts`: expectations for parts, part name → object. Fields: `text` (the bytes received by the UART terminal, as a string: one character per byte), `bytes` (the same bytes as an array of numbers), `colors` (WS2812 colors as `"#rrggbb"` strings), `errors` (the WS2812 error counter), `events` (part events: a name or `{ "event": "timingError", "data": { "highNs": { "min": 500, "max": 550 }, "bit": 0 } }`; a number in `data` is compared exactly, `min` and `max` set bounds). The set of part event names must match the list; without the `events` field there must be no events.
+- `testbenches`: testbench path → text that its output must contain, for example `{ "tb_top.v": "ТЕСТ ПРОЙДЕН" }`. The run without a browser sends each testbench to `/v1/testbench` (section 8.3) and expects `status: "ok"`, `exitCode: 0` and the text in `stdout`. A testbench that the server finds in the project (`resolved.testbenches`) and that the field does not list is a failure (decision 207).
 
 The same file is executed by both the run without a browser and the end-to-end test.
 

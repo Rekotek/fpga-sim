@@ -235,6 +235,16 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `make test-core`: 51 example runs (was 34), 0 failed. Both checks were seen failing without the list. `e2e/prod`
   has a test of mode `selected` on `lesson07_ped`; it passed on the production URL on 2026-12-06. Only tests and
   documents changed, so no deployment is needed.
+- **2026-12-06.** The author's task: run the lesson testbenches (decision 207). `expect.json` has the field
+  `testbenches` (spec section 11.2), and `make test-examples` runs every testbench of the examples and lessons through
+  the server: 35 testbenches, 167 runs with the builds, 0 failed. The run found a server fault, also on production:
+  seven lesson testbenches of lessons 8–10 printed "ТЕСТ НЕ ПРОЙДЕН" because the server ran `iverilog -g2012`, where
+  an initial value in a declaration does not wake `always @(*)` at time 0. The author chose to fix it: without `.sv`
+  files the job runs `iverilog -g2005`, as the course does. On the 241 course testbenches: 175 unchanged, 19 now
+  pass, 47 changed output (by sample: the processor lessons 28–35 now execute their programs), none worse. In the
+  browser on the local stand with the fix, the "Testbench" tab of `lesson08_breathe` prints "ТЕСТ ПРОЙДЕН". A server test covers the fix. The fix
+  is in `server/job/`, so it reaches production after `make deploy-server`; until then the production testbenches
+  of the seven lessons still fail (the runner against production shows it on `lesson08_breathe`).
 
 ## Deployments
 
@@ -352,11 +362,19 @@ Interface:
 
 Server and core:
 
-- Nothing open (the `db restore` check is done, entries of 2026-12-04).
+- 27 course testbenches of lessons 13–26 (video, games, `lesson18_hdmi`) hit the 20 s testbench limit on the server,
+  with and without the `-g2005` fix (decision 207). Not checked whether they finish later or wait for input.
+- A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
+  `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
+- Not investigated (decision 207): 15 course testbenches of lessons 16–18, 24, 25 print a failure on the server
+  before and after the fix (`lesson17_neuron`, `lesson18_rx`, `lesson24_core` fail in a direct `-g2005` run too),
+  and `lesson35_ottens/tb_ottens.v` does not compile ("Unknown module type: cpu"). They may be course faults or the
+  way the probe chose the files.
 
 Tests that do not exist:
 
-- The lessons' testbenches and the core's test set do not run the lessons (decision 103).
+- The core's test set does not run the lessons (decision 103); `make test-examples` runs their testbenches since
+  2026-12-06 (decision 207).
 
 ## Working notes
 

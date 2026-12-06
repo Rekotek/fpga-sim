@@ -279,6 +279,7 @@ starts with a pointer to a later decision.
 
 - 205. Lesson import reads the new course layout through `flatten.py`: `tools/lessons/import_lessons.py`
 - 206. Mode `selected` in the example runners and in `e2e/prod`
+- 207. `make test-examples` runs the testbenches; without `.sv` files Icarus runs in `-g2005`
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -2084,6 +2085,7 @@ Not fixed, accepted as is:
     `fpgasim.json`, there are no "LED" parts on the breadboard.
   - The lesson testbenches (`tb_top.v`) are not part of the checks: the stage criterion is
     `expect.json`.
+    *Changed on 2026-12-06: `make test-examples` runs them, decision 207.*
 
 ### 104. Quick help
 
@@ -3550,6 +3552,7 @@ delete the project.
 - Testbench: Icarus 12 has no language per file, and `-g2005-sv` also reserves `inside`. The command stays
   `iverilog -g2012`; service files with `` `begin_keywords "1364-2005" `` and `` `end_keywords `` around the
   groups of `.v` and `.sv` files set the keywords (spec section 8.3).
+  *Changed on 2026-12-06: without `.sv` files the command is `iverilog -g2005`, decision 207.*
 - Cache: the job has the field `vStandard`; the key is built from the job, so builds cached with the old reading
   are not served (spec section 8.4). `core/VERSION` is not changed: the core did not change. Without the field
   the build job behaves as before, so a rollback of the server is safe.
@@ -3973,3 +3976,41 @@ Surfer is in the repository.
   "1 selected", and the watched value of `top.div` changes while the design runs.
 - **Checked that the checks can fail:** the native runner without the `.vlt` file reports both picked signals of
   `blink3` missing; the headless runner with an empty list does the same.
+
+### 207. `make test-examples` runs the testbenches; without `.sv` files Icarus runs in `-g2005`
+
+2026-12-06. The author's task: run the lesson testbenches (no suite ran them, decision 103).
+
+- **Runner.** `expect.json` gets the field `testbenches`: path → text the output must contain (spec section 11.2).
+  `tools/headless/run.mjs` sends each one to `/v1/testbench` after the three builds and expects `status: "ok"`,
+  `exitCode: 0` and the text. A testbench the server finds in the project (`resolved.testbenches`) but the field does
+  not list is a failure, so a new lesson testbench is not skipped. Testbenches have a limit of 30 a minute per key of
+  their own; the runner waits 5 s on a 429 and repeats. The 32 lessons expect "ТЕСТ ПРОЙДЕН", `blink3` and
+  `shift_chain` "PASS: 8 checks" and "PASS: 6 checks", and `lesson06_stable/tb_glitch.v` "помех 10, счёт 0" (its
+  comment: no presses, the count stays 0).
+- **The run found a server fault.** Seven lesson testbenches printed "ТЕСТ НЕ ПРОЙДЕН" on the local and on the
+  production server: `lesson08_breathe`, `lesson08_gamma`, `lesson08_pause`, `lesson09_hello`, `lesson10_breathe`,
+  `lesson10_buttons`, `lesson10_rainbow`. The course runs them with `iverilog -g2005`, and they pass there; the
+  server ran `iverilog -g2012` (decision 192). In `-g2012` an initial value in a declaration (`reg state = S_UP;`)
+  is set before the processes start and is not an event, so `always @(*)` does not run at time 0 and `next` stays
+  `x`. Checked: with `initial state = S_UP;` the lesson passes in `-g2012` too.
+- **Fix.** The job runs `iverilog -g2005` when neither the design nor the testbench has a `.sv` file, and
+  `-g2012` with the keyword service files of decision 192 otherwise. A project with a `.sv` file keeps the gap for
+  its `.v` files: Icarus 12 has no language per file. `-g2005` keeps `inside`, `cross`, `before` as names, as the
+  keyword files did. Icarus in `-g2005` still takes the SystemVerilog syntax that is not a keyword (`i++`,
+  `for (integer i …)`, `$sformatf`, `$urandom`, `$error`); `'0` and `'1` compile with a new warning that asks for
+  `-g2005-sv`. Checked on single-file probes.
+- **Checked on the course** (241 testbenches of `~/fpga/sim`, local server, before and after): 175 with the same
+  output; 19 went from "ТЕСТ НЕ ПРОЙДЕН" or the 20 s limit to "ТЕСТ ПРОЙДЕН"; none went the other way. 47 changed
+  their output without a pass or fail line: 38 of the processor lessons 28–35 and 9 others (`lesson11_sine`, four
+  `lesson14_*` and `lesson23_roll` that hit the 20 s limit both times, `lesson21_game`, `lesson21_wrap`,
+  `lesson27_edges/tb_fifo.v`). Read by sample: in `lesson28_fib`, `lesson29_hello`, `lesson32_copy`,
+  `lesson33_cnt`, `lesson34_echo` the processor stopped at the first instruction ("unknown opcode xx", the program
+  memory read as `x`) and now prints the instruction trace; `tb_fifo.v` went from "ОЧЕРЕДЬ ОШИБАЕТСЯ" to "ОЧЕРЕДЬ
+  НАДЁЖНА"; `lesson11_sine` prints `0` where it printed `x`; the snake of `lesson21_game` and `lesson21_wrap` now
+  moves. The main argument is that the server now uses the course's own flag. The 27 testbenches that hit the
+  20 s limit after the fix hit it before too.
+- **Tests:** "test_v_testbench_runs_initial_values_at_time_zero" (`server/tests/projects/tb_init`, fails without
+  the fix with `state=x next=x`); the testbench runs of `make test-examples`.
+- **Deployment.** `server/job/` is in the build image, so the fix reaches production after `make deploy-server`.
+  `core/VERSION` is not changed: the core did not change, and testbench results are not cached.
