@@ -273,6 +273,7 @@ starts with a pointer to a later decision.
 - 201. `$finish` outside the clock loop: `settle()` reports it, the run ends at the next advance
 - 202. Folder polling: a warning over 2 MB, a browser storage failure does not disconnect the folder
 - 203. Visibility mode `selected`: ports and the signals marked in the tree, at the speed of `ports`
+- 204. Embedding Surfer: not in place of the waveform panel; a viewer for a finished VCD is possible, not done
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -1707,7 +1708,7 @@ criteria. The core code and the protocol did not change, and `core/VERSION` stay
   most twice the Canvas width, so the drawing speed does not depend on the record length.
 - The hint about slowdown when recording a fast signal (spec section 5.5) stands at the record
   status line.
-- The evaluation of embedding Surfer (an optional task of the stage) was not done.
+- The evaluation of embedding Surfer (an optional task of the stage) was not done. *Done on 2026-12-06, decision 204.*
 
 ### 87. Additions to `window.__fpgasim` in stage 8
 
@@ -3835,3 +3836,89 @@ section 7). The author chose on 2026-12-03: the signals are marked in the "Signa
   "test_selected_signal_path_is_checked_by_the_schema", "test_selected_build" (a real build of
   `server/tests/projects/selected` with two instances, a generate block and a missing path); the e2e test
   "режим selected: отмеченные в дереве сигналы остаются видны в быстром режиме" in `e2e/tests/stage8.spec.ts`.
+
+### 204. Embedding Surfer: not in place of the waveform panel; a viewer for a finished VCD is possible, not done
+
+2026-12-06. The item "an evaluation of embedding Surfer" of "Open: deferred → Interface" (optional task of stage 8,
+assumption 12 of spec section 15.1). The author chose it on 2026-12-06. Nothing in `web/` changed.
+
+**Conclusion.** Assumption 12 does not hold: the web version of Surfer cannot replace our panel. The fallback of the
+assumption stays: our own panel is the main one. A second option, an "Open in Surfer" viewer for a finished waveform
+next to our panel, works technically; it is not done, because it adds little to the VCD export (the help already
+names Surfer) and costs the items below. It is a new task only on the author's command.
+
+**Sources.** Each item says its source: *measured* (a run in Chromium), *source* (Surfer source code at commit
+`c2d17a6457bba6204143f3c6f7fd3c58cf893837`, committed 2026-11-19 10:22 UTC), *docs* (the Surfer book at
+`docs.surfer-project.org`), *not checked*. Context7 has no Surfer entry; the facts come from the Surfer repository on
+GitLab. The build used is a copy of `app.surfer-project.org` (`index.html`, `surfer.js`, `surfer_bg.wasm`,
+`integration.js`, `Last-Modified` 2026-11-19 16:09 UTC). That this build comes from the commit above is an inference
+from the dates, not checked. The documented artifact `jobs/artifacts/main/download?job=pages_build` answers 404, and
+releases up to v0.7.0 have no web build. The copy was served from `127.0.0.1` with the analytics script removed; no
+project data went to the Surfer site. A host page drove Surfer in an `iframe` of the same origin through
+`postMessage`; Playwright with Chromium headless, Mac M2 Max; a fresh page for each case.
+
+Why not in place of our panel:
+
+- **Live waveform** (*source*, *docs*). Waveform files load whole: `LoadWaveformFileFromUrl`, `LoadFromData`
+  (`Message` in `libsurfer/src/message.rs`); there is no message that appends changes, and the book says `reload` does
+  not work in a web browser. The only live source in the web build is a CXXRTL "mailbox" (`start_cxxrtl`,
+  `cxxrtl_cs_message`, `on_cxxrtl_sc_message` in `libsurfer/src/wasm_api.rs`): Surfer is a client of the CXXRTL debug
+  protocol, and the host would have to be its server (`list_scopes`, `list_items`, `query_interval`,
+  `run_simulation`, `pause_simulation`, … in `libsurfer/src/cxxrtl/command.rs`). Our core keeps one record of the
+  selected signals (decision 25), not a history that answers `query_interval` over any span, and run and pause belong
+  to our own controls. Decision 199 updates a running recording once a second; without the protocol server the
+  interface would write and send the whole VCD each second, and Surfer would parse it again.
+- **Test access** (*source*). Spec section 9.7 and `CLAUDE.md` read the state through `window.__fpgasim`. Through WCP
+  (`surfer-wcp/src/proto.rs`) the host can ask for the shown rows (`get_item_list`, `get_item_info`), but Surfer sends
+  no event when the user changes something: its events are `waveforms_loaded`, `goto_declaration`, `add_drivers`,
+  `add_loads`. Cursor and view range can be read only with `get_state()`, an encoded state that the source calls not
+  stable across versions. A test would poll.
+- **Project file** (*source*). The panel rows are `record.signals` of `fpgasim.json`; the trigger condition and row
+  edits are written there (decision 86). Surfer sends no event for these edits, so the file would not follow them.
+- **Interface strings** (*source*). The Surfer interface is English only: the strings are in the code
+  (`ui.button("Go to declaration")`), there is no translation layer. Our rule puts every interface string into
+  `ru.json` and `en.json` (decision 168).
+- **Recording controls** stay ours in any case: mode, depth, trigger condition, "Record" (spec section 9.6).
+
+What works (*measured*). "Body" is the time Surfer itself logs ("Loaded the body of … in N ms"); "to body" is the
+time from the host's command to that log line (it includes the download and, for `LoadFromData`, the JSON).
+
+| Check | Result |
+|---|---|
+| WebAssembly ready after the `iframe` starts | 191–264 ms (local server, no cache) |
+| Our export file (decision 84) by URL | to body 103 ms; `pins.pin15`, x and z in a bus and x in a bit are shown |
+| Icarus file `icarus_blink3.vcd` by URL | to body 91–104 ms; the scope `tb_top` is drawn with its signals |
+| Our export by a `blob:` URL made by the parent page | to body 117 ms (without a content security policy) |
+| Our export by `LoadFromData` through `InjectMessage` | to body 51 ms; the bytes go as a JSON array of numbers |
+| 11.6 MB VCD, 32 signals of 8 bits, 1.02 million changes | body 122–124 ms in every case; to body: URL 637 ms, `blob:` 526 ms, `LoadFromData` 1,304 ms (a JSON string of 34.9 MB) |
+| Theme | `theme_select light+` / `dark+` through `LoadCommandFromData` changes the theme; the default is dark |
+
+- **A relative URL fails**: `LoadUrl` with `/export.vcd` gives "relative URL without a base"; the URL must be
+  absolute (`location.origin + …`).
+- **Threads**: the web build logs "failed to create thread pool" and parses in one thread; the page has no
+  `COOP`/`COEP` headers. The times above are with one thread.
+- **Size**: `surfer_bg.wasm` 15,714,082 bytes, 5,196,057 with gzip -9, 3,498,132 with brotli; `surfer.js` 101,166
+  bytes. For comparison, our interface script `index-*.js` is 1,567,020 bytes (418,892 with gzip). The viewer would
+  load only on demand.
+
+Costs of the "Open in Surfer" option, if the author orders it:
+
+- **Content security policy** (*measured*, the policy of `web/public/_headers` on the host page and on the Surfer
+  page). `frame-ancestors 'none'` blocks the `iframe` even of our own origin. With `frame-ancestors 'self'` the policy
+  blocks the four inline scripts of the Surfer `index.html`, and Surfer does not start. With `frame-ancestors 'self'`
+  and the four scripts allowed by their `sha256` hashes Surfer starts and loads by URL and by `LoadFromData`, but
+  `connect-src 'self'` blocks a `blob:` URL ("Refused to connect"). So the Surfer path needs its own headers (or the
+  scripts moved to files), and a waveform from memory goes by `LoadFromData` or needs `blob:` in `connect-src`. The
+  Surfer page also registers a service worker `sw.js`; the copy had none, and Surfer worked.
+- **Version pinning** (*source*). Only `LoadUrl` and `ToggleMenu` are documented commands; everything else goes through
+  `InjectMessage` with the `Message` enum, which `integration.js` calls unstable. A Surfer update needs a check of
+  every message the interface sends. The build must be pinned (a commit and its files in our static site).
+- **Hosting** (*not checked*): the per-file size limit of Cloudflare Pages against a 15.7 MB file.
+- **License** (*source*: `LICENSE-EUPL-1.2.txt` in the Surfer repository). Surfer is under EUPL-1.2; this repository is
+  under MIT and public. EUPL-1.2 article 5 asks a distributor of the work to keep the copyright and license notices and
+  to provide the source code or name a repository where it is freely available. Whether serving the unmodified Surfer
+  build in an `iframe` next to an MIT interface makes a derivative work is *not checked*: a legal question for the
+  author.
+
+The test files (host page, server with the policies, measurement scripts) stayed outside the repository; nothing of
+Surfer is in the repository.
