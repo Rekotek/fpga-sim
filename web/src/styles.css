@@ -273,3 +273,126 @@
 [data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"]) {
   pointer-events: none;
 }
+
+/* The agent lab's chat (decision 219): the runtime reads the --ns-* variables; they follow the theme. */
+#agent-app {
+  --ns-font: inherit;
+  --ns-bg: var(--background);
+  --ns-fg: var(--foreground);
+  --ns-primary: var(--primary);
+  --ns-accent: var(--primary);
+  --ns-border: var(--border);
+  --ns-panelbg: var(--card);
+  --ns-msgbg: var(--muted);
+  --ns-muted: var(--muted-foreground);
+}
+.lab-chat {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+.lab-chat-status {
+  padding: 4px 12px;
+  color: var(--muted-foreground);
+}
+#agent-app {
+  min-height: 0;
+  overflow: auto;
+}
+#agent-app .ns-chat {
+  background: var(--ns-bg);
+}
+#agent-app input[type="checkbox"],
+#agent-app input[type="radio"] {
+  width: auto;
+}
+#agent-app .ns-msg {
+  overflow-wrap: break-word;
+}
+#agent-app .ns-consent-actions {
+  flex-wrap: wrap;
+}
+body > dialog h2 {
+  margin: 0 0 12px;
+  font-weight: 700;
+  font-size: 1.15em;
+}
+body > dialog button {
+  margin-right: 8px;
+}
+.assistant-review {
+  margin: auto; /* the base styles reset a dialog's margin, which centers it */
+  max-width: 640px;
+  width: 85%;
+  max-height: 85vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+.assistant-review::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.assistant-review dl {
+  display: grid;
+  grid-template-columns: fit-content(40%) 1fr;
+  gap: 4px 16px;
+  margin: 12px 0;
+}
+.assistant-review dt {
+  font-weight: 600;
+}
+.assistant-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: var(--font-mono, monospace);
+}
+.assistant-review details {
+  margin: 12px 0;
+}
+.assistant-review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-review button {
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.assistant-review .assistant-decline {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+/* The runtime's own light backgrounds, set to the theme so that the dark theme keeps its text readable. */
+#agent-app .ns-anode,
+#agent-app .ns-modal-card,
+#agent-app .ns-tbox,
+#agent-app .ns-row pre {
+  background: var(--card);
+  color: var(--card-foreground);
+}
+#agent-app .ns-mact,
+#agent-app .ns-row,
+#agent-app .ns-w-choice,
+#agent-app .ns-modal-card pre {
+  background: var(--muted);
+  color: var(--foreground);
+}
+#agent-app .ns-w-choice:hover:not(:disabled) {
+  background: var(--accent);
+}
+#agent-app .ns-consent,
+#agent-app .ns-node.origin {
+  background: var(--warning-soft);
+  color: var(--foreground);
+}
+#agent-app .ns-linker {
+  background: var(--selected);
+  color: var(--foreground);
+}

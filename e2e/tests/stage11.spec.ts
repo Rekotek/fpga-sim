@@ -13,7 +13,17 @@ test("статика отдаёт политику безопасности со
   const policy = response.headers()["content-security-policy"] ?? "";
   expect(policy).toContain("default-src 'self'");
   expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval' blob:");
-  expect(policy).toMatch(/connect-src 'self' http\S+;/);
+  // Its own address, the build server, then exactly the AI providers of the agent lab's settings (decision 219).
+  const providers = [
+    "https://openrouter.ai",
+    "https://api.otari.ai",
+    "https://eu.api.otari.ai",
+    "https://api.anthropic.com",
+    "https://api.openai.com",
+    "https://api.groq.com",
+    "https://generativelanguage.googleapis.com",
+  ];
+  expect(policy).toMatch(new RegExp(`connect-src 'self' http\\S+ ${providers.join(" ").replaceAll(".", "\\.")};`));
   expect(policy).not.toContain("'unsafe-eval'");
   expect(policy).toContain("worker-src 'self';");
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");

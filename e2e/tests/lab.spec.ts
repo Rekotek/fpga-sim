@@ -54,6 +54,25 @@ test("лаборатория: пример, сборка, прогон, выхо
     ok: true,
   });
 
+  // record: the signals of the built design over simulated time; the recording settings do not make the build stale.
+  const signals = (await lab(page, "list_signals")).signals as { path: string; width: number }[];
+  const wanted = signals
+    .filter((x) => x.width === 1)
+    .slice(0, 2)
+    .map((x) => x.path);
+  expect(wanted.length).toBeGreaterThan(0);
+  const recorded = await lab(page, "record", { signals: wanted, ms: 300 });
+  expect(recorded.ok).toBe(true);
+  expect(Object.keys(recorded).filter((k) => k !== "ok")).toEqual(wanted);
+  expect(await lab(page, "lab_state")).toMatchObject({ simulation: { stale: false } });
+  const sent = await lab(page, "uart_send", { text: "hi", ms: 10 });
+  expect(sent).toMatchObject({ ok: true });
+  const uart = (sent.outputs as { type: string; sent: number }[]).find((o) => o.type === "uart");
+  expect(uart?.sent).toBe(2);
+  const bench = await lab(page, "run_testbench", { file: "tb_top.v" });
+  expect(bench).toMatchObject({ ok: true, file: "tb_top.v" });
+  expect(["ok", "failed"]).toContain(bench.status);
+
   // apply_edit: the check refuses stale text without a change; a broken line makes the build fail with errors.
   const check = await page.evaluate(() =>
     window.fpgasimLab?.check({
@@ -94,6 +113,11 @@ test("лаборатория: пример, сборка, прогон, выхо
     "build:true",
     "run:true",
     "press:true",
+    "list_signals:true",
+    "record:true",
+    "lab_state:true",
+    "uart_send:true",
+    "run_testbench:true",
     "apply_edit:true",
     "run:false",
     "build:false",

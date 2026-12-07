@@ -226,6 +226,9 @@ export interface DebugApi {
   // The agent lab's operation calls through window.fpgasimLab (decision 217), oldest first, at most 200:
   // the operation, whether it succeeded, the refusal reason and the duration in milliseconds.
   lab(): { name: string; ok: boolean; reason: string | null; ms: number }[];
+  // The agent lab's chat (decision 219): state "idle", "booting", "ready" or "failed"; served means /v1/llm
+  // serves this visitor; error is the boot failure.
+  labChat(): { state: string; served: boolean; error: string | null };
   // The open file, the cursor position (from one) and message markers in that file.
   editor(): {
     path: string | null;

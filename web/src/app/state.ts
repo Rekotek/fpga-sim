@@ -57,7 +57,8 @@ export type DialogState = { kind: "binding" } | { kind: "settings" } | { kind: "
 
 // Bottom panel tab: messages, nets, signals, waveforms, testbench or the terminal
 // of the UART part with this name.
-export type BottomTab = "messages" | "nets" | "signals" | "waves" | "testbench" | "assistant" | `terminal:${string}`;
+export type BottomTab =
+  "messages" | "nets" | "signals" | "waves" | "testbench" | "assistant" | "lab" | `terminal:${string}`;
 
 // The last testbench run (spec section 8.3). status: running — the request is in progress; ok, failed, timeout —
 // the server's answer; error — the server did not answer or refused.

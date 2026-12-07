@@ -196,9 +196,34 @@ class FakeLabModel:
     A question calls the first tool with no arguments; tool results get a text answer that counts them;
     "#fail" in a question is a failure of the model service. The reply names the requested model, as the real
     service does, so that the counts use its price.
+
+    Markers in the newest user text that has one script the lab's end-to-end test (decision 219); each runs one
+    tool, then answers with the start of its result:
+    "#state" calls website_lab_state; "#bench" asks the agent bench with the request "#state";
+    "#edit <path>|<old>|<new>" calls website_apply_edit.
     """
 
     name = "fake"
+
+    @staticmethod
+    def scripted(request: LabRequest) -> tuple[str, dict[str, Any]] | None:
+        texts = [
+            str(b.get("text", ""))
+            for turn in request.messages
+            if turn["role"] == "user"
+            for b in turn["content"]
+            if b.get("type") == "text"
+        ]
+        first = next((t for t in reversed(texts) if any(m in t for m in ("#state", "#bench", "#edit "))), "")
+        if "#state" in first:
+            return "website_lab_state", {}
+        if "#bench" in first:
+            return "bench", {"request": "#state"}
+        if "#edit " in first:
+            path, _, rest = first.split("#edit ", 1)[1].partition("|")
+            old, _, new = rest.partition("|")
+            return "website_apply_edit", {"path": path.strip(), "old_text": old, "new_text": new.strip()}
+        return None
 
     def call(self, request: LabRequest) -> Reply:
         last = request.messages[-1]["content"]
@@ -207,6 +232,13 @@ class FakeLabModel:
         question = " ".join(str(b.get("text", "")) for b in last if b.get("type") == "text")
         if "#fail" in question:
             raise ModelFailed("test failure")
+        script = self.scripted(request)
+        if script is not None:
+            if not results:
+                call = [{"type": "tool_use", "id": "fake_1", "name": script[0], "input": script[1]}]
+                return Reply(call, "tool_use", usage, request.model)
+            text = f"Scripted {script[0]}: {str(results[0].get('content', ''))[:300]}"
+            return Reply([{"type": "text", "text": text}], "end_turn", usage, request.model)
         if not results and request.tools:
             tool = request.tools[0]["name"]
             call = [{"type": "tool_use", "id": "fake_1", "name": tool, "input": {}}]
@@ -268,6 +300,8 @@ def make_lab_model(settings: LlmSettings) -> LabModel | None:
     """The model in effect; None when the relay is off or has no key."""
     if not settings.enabled:
         return None
+    if settings.model == "fake":
+        return FakeLabModel()
     try:
         key = settings.key_file.read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError):

@@ -89,6 +89,8 @@ case "${MODE}" in
         ensure_users "${DIR}"
         # The assistant runs on the scripted test model and check (decisions 177, 188): no keys and no paid calls.
         printf '[assistant]\nenabled = true\nmodel = "fake"\nguard = "fake"\n' > "${DIR}/config.toml"
+        # The agent lab's /v1/llm runs on its scripted model for the development key (decision 219).
+        printf '[llm]\nenabled = true\nmodel = "fake"\nprincipals = ["key:dev"]\n' >> "${DIR}/config.toml"
         # End-to-end tests start the interface on a free port: the server must allow its address in CORS.
         if [ -n "${FPGASIM_CORS_ORIGIN:-}" ]; then
             printf '[server]\ncors_origins = ["%s"]\n' "${FPGASIM_CORS_ORIGIN}" >> "${DIR}/config.toml"

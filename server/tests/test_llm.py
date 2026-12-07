@@ -153,9 +153,37 @@ def test_настройки_llm(tmp_path: Path) -> None:
     llm = load_settings(env).llm
     assert llm.enabled and llm.principals == ("key:judges",) and llm.models == ("claude-haiku-5-5",)
     assert llm.key_file == Path("/etc/fpgasim/anthropic-lab.key")
+    config.write_text('[llm]\nmodel = "fake"\n')
+    assert load_settings(env).llm.model == "fake"
+    config.write_text('[llm]\nmodel = "gpt"\n')
+    with pytest.raises(ValueError, match="llm.model"):
+        load_settings(env)
     config.write_text("[llm]\ncolour = 1\n")
     with pytest.raises(ValueError, match="colour"):
         load_settings(env)
+
+
+def test_скриптованная_модель_лаборатории() -> None:
+    model = FakeLabModel()
+
+    def ask(question: str, *more: dict[str, Any]) -> Reply:
+        body = {"model": "claude-haiku-5-5", "messages": [{"role": "user", "content": question}, *more], "tools": TOOLS}
+        return model.call(to_anthropic(body))
+
+    state = ask("#state please")
+    assert state.content == [{"type": "tool_use", "id": "fake_1", "name": "website_lab_state", "input": {}}]
+    assert ask("#bench").content[0]["input"] == {"request": "#state"}
+    edit = ask("#edit top.v|1'b0|1'b1")
+    assert edit.content[0]["name"] == "website_apply_edit"
+    assert edit.content[0]["input"] == {"path": "top.v", "old_text": "1'b0", "new_text": "1'b1"}
+    calls = [{"id": "fake_1", "type": "function", "function": {"name": "website_lab_state", "arguments": "{}"}}]
+    answer = ask(
+        "#state",
+        {"role": "assistant", "content": None, "tool_calls": calls},
+        {"role": "tool", "tool_call_id": "fake_1", "content": '{"ok": true}'},
+    )
+    assert answer.content == [{"type": "text", "text": 'Scripted website_lab_state: {"ok": true}'}]
+    assert answer.model == "claude-haiku-5-5"
 
 
 def test_расход_в_долларах(tmp_path: Path) -> None:

@@ -7,11 +7,33 @@
 #                which the Worker loads from memory;
 #   worker-src   the core Worker (created from its own file, so it does not need blob:);
 #   style-src    own styles; 'unsafe-inline' for styles that the CodeMirror editor creates on the fly;
-#   connect-src  own origin and the build server;
+#   connect-src  own origin and the build server; the AI providers of the agent lab's settings (decision 219);
 #   img-src      own images and data: (icons of editor message markers from CodeMirror).
 # Strict-Transport-Security: the access key arrives in the link and is stored in the browser, so the page needs HTTPS only.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __BUILD_URL__; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __BUILD_URL__ https://openrouter.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Strict-Transport-Security: max-age=31536000
+
+# The agent lab's public files (decision 219, agentify-website skill, references/bundle_and_hosting.md): other agent
+# sites and tools read them; the runtime's sandbox worker gets its own policy; the action bridge loads in other
+# sites' hidden frames, so it has no frame-ancestors policy.
+/agent-manifest.json
+  Access-Control-Allow-Origin: *
+/fpga_lab.network.json
+  Access-Control-Allow-Origin: *
+/links.json
+  Access-Control-Allow-Origin: *
+/agent-mcp.json
+  Access-Control-Allow-Origin: *
+/.well-known/nsdeploy.json
+  Access-Control-Allow-Origin: *
+/.well-known/nsdeploy-agent.json
+  Access-Control-Allow-Origin: *
+/runtime/sandbox-worker.js
+  ! Content-Security-Policy
+/runtime/sandbox-worker.js
+  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
+/bridge/*
+  ! Content-Security-Policy

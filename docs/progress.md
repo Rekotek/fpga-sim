@@ -37,8 +37,8 @@ version 2 is spec section 15.2: do not start it without the author's command. Th
 Web Challenge started on 2026-12-07 by the author's command: the author's plan
 `docs/plans/hackathon/plan.md` (not in Git), decisions 210–215;
 steps 1 (vendor the skill) and 2 (`/v1/llm`, decision 216) are done;
-step 3 (`window.fpgasimLab`, decision 217) is done; step 4 (the network and the site actions, decision 218) is done; the next step is plan step 5 (the lab
-tab).
+step 3 (`window.fpgasimLab`, decision 217) is done; step 4 (the network and the site actions, decision 218) is done; step 5 (the lab tab, decision 219) is done;
+the next step is plan step 6 (staging: guest principal, headless lab, shared reads).
 
 ## Stages
 
@@ -307,6 +307,17 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   the `apply_edit` dialog, the manifest's actions, the bridge the build writes (shares no actions);
   `agentic/tests/lab.test.mjs` (4 tests) in `make check-agentic`. Not in a browser yet: nothing loads these files
   before the lab tab (step 5).
+- **2026-12-07.** Hackathon plan step 5 (decision 219): the "Agent lab" tab (`web/src/lab/chat.ts`,
+  `LabPanel.tsx`), the lab's files at the site root (`web/vite.config.ts`), `_headers` for them, `byok_router`
+  OpenRouter, the scripted lab model on the local bench, `__fpgasim.labChat()`, spec sections 9.3, 9.7, 10.1.
+  Checked: `e2e/tests/lab-chat.spec.ts` (the runtime in Chromium against `/v1/llm`: actions, a delegation, the edit
+  dialog's confirm, decline and refusal, a model failure, an account that is not allowed) and `lab.spec.ts` with
+  `record`, `uart_send`, `run_testbench` on the real page; screenshots of the tab and the dialog in the light and
+  dark themes (the runtime's white agent cards were unreadable in the dark theme, and the edit dialog sat in a
+  corner; fixed). The first full run failed two e2e tests: the lab chat test left a project in the permanent bench
+  account `user`, which `sync.spec.ts` expects empty (the test now makes its own account), and `stage11.spec.ts`
+  expected nothing after the build server in `connect-src` (it now checks the exact provider list). Not checked: a real model
+  (staging, step 6) and Cloudflare Pages' handling of `_headers` (first deployment).
 
 ## Deployments
 

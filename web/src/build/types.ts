@@ -81,6 +81,7 @@ export interface InfoResponse {
   auth?: "session" | "key"; // accounts spec section 3.1 (docs/tz-accounts.md); no field means a server from before accounts
   user?: Account | null;
   assistant?: { enabled: boolean; model: string | null }; // decision 175; no field means an older server
+  llm?: { enabled: boolean; allowed: boolean }; // the agent lab's model relay /v1/llm (decision 216)
 }
 
 // The assistant (decision 175): a conversation in the Messages API format, passed through the server unchanged.
