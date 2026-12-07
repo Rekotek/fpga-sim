@@ -290,6 +290,7 @@ starts with a pointer to a later decision.
 - 212. The generated agent network files are committed and checked by `build_network.mjs --check`
 - 213. Calls from other sites: the demo caller first, `"*"` after the load run; the demo caller on Pages
 - 214. `apply_edit` may change any project of the user, with a dialog
+- 215. The skill vendored in `third_party/agentic-web/`; the lab's published files in `agentic/site/`
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4165,4 +4166,27 @@ everyone to spend it.
   it. The copy does not record its source, and no new mark is added (that would change the project format).
 - `apply_edit` is `irreversible`: the runtime shows the confirmation dialog with the diff, and the action checks
   that the old text still matches before it writes.
+
+### 215. The skill vendored in `third_party/agentic-web/`; the lab's published files in `agentic/site/`
+
+2026-12-07. Plan step 1.
+
+- `tools/agentic/update.sh` copies `skills/agentify-website` of `cognizant-ai-labs/agentic-web` at the pinned commit
+  `90d561d` into `third_party/agentic-web/` (runtime, scripts, templates, references, `SKILL.md`, the repository's
+  `LICENSE`, `UPSTREAM.md` with the full commit). The folder keeps the skill's layout: `check_partner.mjs` imports
+  `../runtime/*` and the build reads `../templates/network.hocon`. The copy is never edited by hand; ESLint and
+  Prettier do not read it (they read `tools/` and `e2e/`).
+- `build_network.mjs` writes the network file next to the `.hocon` and the discovery files and the bridge next to the
+  manifest, so every published file of the lab lives in one folder, `agentic/site/`, with its sources. The
+  manifest's router is `__BUILD_URL__/v1/llm`; the build accepts the mark and copies it into no generated file,
+  so only the manifest needs the replacement at deployment.
+- Nothing goes to `web/public/` before the "Agent lab" tab (plan step 5): any `make deploy-web` publishes that
+  folder, and a published manifest before `/v1/llm` and the tab exist would announce an agent site that does not
+  work. Step 5 serves `agentic/site/` and `third_party/agentic-web/runtime/` at the site root through the Vite
+  config, which already replaces `__BUILD_URL__` in `_headers`; the runtime is not copied a second time.
+- Until step 4 the network is a seed: the front agent `fpga_lab` on `claude-sonnet-5-5`, no site actions, no
+  specialists. `make check-agentic` (in `make check`) runs the build with `--check`: a committed generated file
+  that differs from a fresh build fails (checked by changing one word of the `.hocon`: exit 1). The skill's Node
+  tests (`templates/tests/`) check the actions, the dialogs and the page; they come with the actions in step 4.
+- The skill needs Node 22 or newer.
 

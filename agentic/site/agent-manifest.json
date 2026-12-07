@@ -1,0 +1,66 @@
+{
+  "brand": "FPGA SIM Agent lab",
+  "networks": [
+    {
+      "name": "fpga_lab",
+      "front_man": "fpga_lab",
+      "hocon": "./fpga_lab.network.json",
+      "description": "Ask about FPGA SIM, a browser simulator of Verilog designs for the Tang Nano 20K and 9K boards.",
+      "tags": [
+        "agentified-website",
+        "fpga",
+        "verilog"
+      ],
+      "sample_queries": [
+        "What can I do in FPGA SIM?",
+        "Can FPGA SIM check the timing of my design?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "__BUILD_URL__/v1/llm",
+    "mock": false,
+    "byok_router": "__BUILD_URL__/v1/llm"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "fpga_lab",
+    "front_man": "fpga_lab",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2563eb"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "fpga_lab",
+        "front_man": "fpga_lab",
+        "aliases": [
+          "fpga_lab"
+        ],
+        "url": "fpga_lab"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

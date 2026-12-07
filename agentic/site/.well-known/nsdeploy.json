@@ -1,0 +1,17 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "fpga_lab",
+      "front_man": "fpga_lab",
+      "aliases": [
+        "fpga_lab"
+      ],
+      "url": "fpga_lab"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

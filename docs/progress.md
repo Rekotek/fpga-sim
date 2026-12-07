@@ -35,8 +35,8 @@ of the service (entries of 2026-12-04).
 Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge started on 2026-12-07 by the author's command: the author's plan
-`docs/plans/hackathon/plan.md` (not in Git), decisions 210–214;
-the next step is plan step 1 (vendor the skill).
+`docs/plans/hackathon/plan.md` (not in Git), decisions 210–215;
+step 1 (vendor the skill) is done; the next step is plan step 2 (`/v1/llm`).
 
 ## Stages
 
@@ -281,6 +281,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   caller on Pages, `apply_edit` on any project of the user. The plan, the submission texts and the gallery stay
   out of Git in `docs/plans/hackathon/` (ignored), by the author's decision: the repository is public. The demo
   caller's host name is chosen; it goes into the site settings (decision 173). No code change, no deployment.
+- **2026-12-07.** Hackathon plan step 1: the agentify-website skill vendored at `90d561d` in `third_party/agentic-web/`
+  by `tools/agentic/update.sh`; a seed network `fpga_lab` (one agent, no actions) in `agentic/site/` with its
+  generated files; `make agentic` and `make check-agentic` (in `make check`) (decision 215). Checked: the build
+  passes with no warning, `--check` fails with exit 1 after one changed word of the `.hocon`, `make lint-scripts`
+  passes. Not run: the full `make check` (the change touches no code it tests) and a browser check (nothing visible
+  changes; nothing is served before step 5). Postponed to step 4: the skill's Node tests, which need the actions.
 
 ## Deployments
 
