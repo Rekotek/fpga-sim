@@ -84,7 +84,9 @@
       "uart_send",
       "record",
       "run_testbench",
-      "apply_edit"
+      "apply_edit",
+      "read_example",
+      "check_design"
     ]
   }
 }

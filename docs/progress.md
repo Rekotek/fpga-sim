@@ -324,6 +324,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   test_guest.py` and the queue test of `test_units.py`. Postponed: the interface's guest entry (the page still shows
   the sign-in screen without a credential), pre-building the examples and lessons after a deployment, and a daily
   summary of guest builds in the deploy log; turning guests on (staging first, after the nginx change).
+- **2026-12-07.** Hackathon plan step 6, second part (decision 221): the lab's bridge shares `list_examples`,
+  `read_example` and `check_design` (`agentic/site/bridge/bridge-actions.js`, `web/src/lab/headless.ts` built at
+  `bridge/headless.js`, site setting `FPGASIM_LAB_CALLERS`); the local bench turns guests on. Checked:
+  `e2e/tests/bridge.spec.ts` (another site calls the bridge; guest builds without `Authorization`), the node and
+  vitest tests. Fixed: `deploy/deploy-web.sh` rejected the build since decision 219. Postponed: the interface's guest
+  entry (a question to the author), staging, and Cloudflare Pages' handling of the bridge's headers.
 
 ## Deployments
 

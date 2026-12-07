@@ -12,6 +12,9 @@ const port = Number(process.env.FPGASIM_WEB_PORT ?? 5173);
 // The build server address in public/_headers (decision 173). The default matches web/src/build/client.ts.
 const BUILD_URL_MARK = "__BUILD_URL__";
 const buildUrl = (process.env.VITE_BUILD_URL ?? "http://localhost:8080").replace(/\/+$/, "");
+// The sites that may call check_design (decision 221): FPGASIM_LAB_CALLERS of the site settings.
+const LAB_CALLERS_MARK = "__LAB_CALLERS__";
+const labCallers = process.env.VITE_LAB_CALLERS ?? "";
 
 // Headers from public/_headers for vite preview: the end-to-end test setup serves the interface with the same
 // headers as Cloudflare Pages. A block applies to its path ("/x/*" is a prefix, "/*" every path), blocks apply in
@@ -81,11 +84,14 @@ function labFiles(): Map<string, string> {
       const file = new URL(entry, folder);
       if (!(extension in LAB_TYPES) || statSync(file).isDirectory()) continue;
       const text = readFileSync(file, "utf8");
-      files.set(prefix + entry, entry === "agent-manifest.json" ? text.replaceAll(BUILD_URL_MARK, buildUrl) : text);
+      files.set(prefix + entry, text.replaceAll(BUILD_URL_MARK, buildUrl).replaceAll(LAB_CALLERS_MARK, labCallers));
     }
   }
   return files;
 }
+
+// The agent lab without a page (decision 221): bridge/bridge-actions.js imports it from this fixed path.
+const HEADLESS_PATH = "/bridge/headless.js";
 
 function labSite(): Plugin {
   let outDir = "";
@@ -97,6 +103,13 @@ function labSite(): Plugin {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const path = (request.url ?? "/").split("?")[0] ?? "/";
+        if (path === HEADLESS_PATH) {
+          // The development server serves the module from its source; the build writes it at this fixed path.
+          response.statusCode = 302;
+          response.setHeader("Location", "/src/lab/headless.ts");
+          response.end();
+          return;
+        }
         const text = labFiles().get(path);
         if (text === undefined) {
           next();
@@ -143,6 +156,18 @@ export default defineConfig({
   worker: { format: "es" },
   // Small font files are not inlined into styles as data: the content policy allows fonts
   // only from the own origin.
-  build: { target: "es2022", assetsInlineLimit: 0 },
+  build: {
+    target: "es2022",
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      input: { main: new URL("index.html", import.meta.url).pathname, headless: "src/lab/headless.ts" },
+      // An application build drops the exports of its entries; bridge-actions.js calls the headless module's.
+      preserveEntrySignatures: "exports-only",
+      // The page's own files keep their hashed names; the bridge's module has a fixed one.
+      output: {
+        entryFileNames: (chunk) => (chunk.name === "headless" ? HEADLESS_PATH.slice(1) : "assets/[name]-[hash].js"),
+      },
+    },
+  },
   test: { include: ["src/**/*.test.ts"], environment: "node", setupFiles: ["src/test-setup.ts"] },
 });

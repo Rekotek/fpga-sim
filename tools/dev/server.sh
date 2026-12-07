@@ -91,6 +91,8 @@ case "${MODE}" in
         printf '[assistant]\nenabled = true\nmodel = "fake"\nguard = "fake"\n' > "${DIR}/config.toml"
         # The agent lab's /v1/llm runs on its scripted model for the development key (decision 219).
         printf '[llm]\nenabled = true\nmodel = "fake"\nprincipals = ["key:dev"]\n' >> "${DIR}/config.toml"
+        # Builds without an account for the lab's bridge (decisions 220, 221).
+        printf '[guest]\nenabled = true\n' >> "${DIR}/config.toml"
         # End-to-end tests start the interface on a free port: the server must allow its address in CORS.
         if [ -n "${FPGASIM_CORS_ORIGIN:-}" ]; then
             printf '[server]\ncors_origins = ["%s"]\n' "${FPGASIM_CORS_ORIGIN}" >> "${DIR}/config.toml"

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { BridgeActions } from "../site/bridge/bridge-actions.js";
 import { SiteActions } from "../site/site-actions.js";
 import { AssistantMount } from "../site/site.js";
 
@@ -32,7 +33,8 @@ function fakeLab(answer = { ok: true }) {
 
 test("действия совпадают с манифестом и с операциями страницы", () => {
   const actions = SiteActions.DEFINITIONS.map((d) => d.name);
-  assert.deepEqual(actions, manifest.actions.agentTools);
+  // The manifest also lists the bridge's actions that the page lacks (decision 221).
+  assert.deepEqual(manifest.actions.agentTools, [...actions, "read_example", "check_design"]);
   assert.deepEqual(actions, [...names("READS"), ...names("WRITES"), ...names("IRREVERSIBLE")]);
   const effects = Object.fromEntries(SiteActions.DEFINITIONS.map((d) => [d.name, d.effect]));
   for (const name of names("READS")) assert.equal(effects[name], "read", name);
@@ -56,6 +58,46 @@ test("схемы действий — только из подмножества
     }
   };
   for (const d of SiteActions.DEFINITIONS) check(d.inputSchema, d.name);
+  for (const d of bridgeDefinitions(["https://caller.example"])) check(d.inputSchema, `bridge ${d.name}`);
+});
+
+function bridgeDefinitions(callers) {
+  const saved = BridgeActions.CALLERS;
+  BridgeActions.CALLERS = callers;
+  const out = [];
+  try {
+    BridgeActions.registerActions({ register: (d) => out.push(d) });
+  } finally {
+    BridgeActions.CALLERS = saved;
+  }
+  return out;
+}
+
+test("мост: примеры — всем сайтам, check_design — только сайтам из настроек", () => {
+  assert.deepEqual(BridgeActions.origins("__LAB_CALLERS__"), []);
+  assert.deepEqual(BridgeActions.origins(""), []);
+  assert.deepEqual(BridgeActions.origins(" https://a.example/x , http://127.0.0.1:5173 "), [
+    "https://a.example",
+    "http://127.0.0.1:5173",
+  ]);
+  assert.deepEqual(BridgeActions.CALLERS, []); // the repository's file has no site: nobody gets check_design
+  assert.deepEqual(
+    bridgeDefinitions([]).map((d) => d.name),
+    ["list_examples", "read_example"],
+  );
+  const shared = bridgeDefinitions(["https://caller.example"]);
+  assert.deepEqual(
+    shared.map((d) => [d.name, d.effect, d.callerOrigins]),
+    [
+      ["list_examples", "read", ["*"]],
+      ["read_example", "read", ["*"]],
+      ["check_design", "read", ["https://caller.example"]],
+    ],
+  );
+  for (const d of shared) assert.ok(d.timeoutMs >= 100 && d.timeoutMs <= 300000, d.name);
+  // The page's own list_examples and the bridge's have the same name and input, so one instruction fits both.
+  const page = SiteActions.DEFINITIONS.find((d) => d.name === "list_examples");
+  assert.deepEqual(page.inputSchema, shared[0].inputSchema);
 });
 
 test("каждое действие вызывает операцию страницы с теми же аргументами", async () => {
