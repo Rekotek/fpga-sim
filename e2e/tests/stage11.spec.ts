@@ -13,7 +13,9 @@ test("статика отдаёт политику безопасности со
   const policy = response.headers()["content-security-policy"] ?? "";
   expect(policy).toContain("default-src 'self'");
   expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval' blob:");
-  expect(policy).toMatch(/connect-src 'self' http\S+;/);
+  // Its own address, the build server, then the AI providers of the agent lab's settings (decision 219).
+  expect(policy).toMatch(/connect-src 'self' http\S+( https:\/\/[a-z0-9.-]+)+;/);
+  expect(policy).toContain(" https://openrouter.ai ");
   expect(policy).not.toContain("'unsafe-eval'");
   expect(policy).toContain("worker-src 'self';");
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");

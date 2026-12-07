@@ -3,7 +3,8 @@
 // make the agents call one site action each: "#state" reads the lab, "#bench" asks the bench agent,
 // "#edit path|old|new" changes a file through the confirmation dialog, "#fail" fails the model call.
 import { expect, test, type Page } from "@playwright/test";
-import { USER, createFromExample, openAs, openWithKey, sim } from "./stand";
+import { freshUser } from "./devices";
+import { ADMIN, createFromExample, openAs, openWithKey, sim } from "./stand";
 
 async function ask(page: Page, text: string): Promise<void> {
   const before = await page.locator("#ns-msgs .ns-msg.bot").count();
@@ -69,13 +70,15 @@ test("лаборатория агентов: чат через /v1/llm, дейс
   await expect(page.locator("#ns-msgs")).toContainText("The lab's model did not answer", { timeout: 30_000 });
 });
 
-test("лаборатория без допуска: свой ключ посетителя, к /v1/llm запросов нет", async ({ page }) => {
-  test.skip(!USER.login, "нет учётной записи стенда");
+test("лаборатория без допуска: свой ключ посетителя, к /v1/llm запросов нет", async ({ page, request }) => {
+  // A fresh account of its own: a project left in the permanent bench account breaks sync.spec.ts.
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  const user = await freshUser(request, "lab");
   const relayed: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/v1/llm")) relayed.push(request.url());
   });
-  await openAs(page, USER);
+  await openAs(page, user);
   await createFromExample(page, "blink3");
   await openLab(page);
   expect(await sim(page, (api) => api.labChat())).toEqual({ state: "ready", served: false, error: null });
