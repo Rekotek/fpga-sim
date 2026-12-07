@@ -15,25 +15,14 @@ declare global {
   }
 }
 
-function lab(
-  page: Page,
-  name: string,
-  args: Record<string, unknown> = {},
-): Promise<Answer> {
-  return page.evaluate(
-    ([n, a]) => window.fpgasimLab?.call(n, a) as Promise<Answer>,
-    [name, args] as const,
-  );
+function lab(page: Page, name: string, args: Record<string, unknown> = {}): Promise<Answer> {
+  return page.evaluate(([n, a]) => window.fpgasimLab?.call(n, a) as Promise<Answer>, [name, args] as const);
 }
 
-test("лаборатория: пример, сборка, прогон, выходы, правка и отказы", async ({
-  page,
-}) => {
+test("лаборатория: пример, сборка, прогон, выходы, правка и отказы", async ({ page }) => {
   test.setTimeout(120_000);
   await openWithKey(page);
-  expect(await page.evaluate(() => window.fpgasimLab?.operations.length)).toBe(
-    17,
-  );
+  expect(await page.evaluate(() => window.fpgasimLab?.operations.length)).toBe(17);
   expect(await lab(page, "build")).toEqual({
     ok: false,
     reason: "No project is open; call open_example first",
@@ -58,9 +47,7 @@ test("лаборатория: пример, сборка, прогон, выхо
   // blink3: led[0] at 1 Hz, led[2] at 4 Hz (the comment at the top of top.v).
   const ran = await lab(page, "run", { action: "run_for", ms: 1000 });
   expect(ran.ok).toBe(true);
-  const leds = (
-    ran.outputs as { id: string; frequency_hz: number | null }[]
-  ).filter((o) => o.id.startsWith("led"));
+  const leds = (ran.outputs as { id: string; frequency_hz: number | null }[]).filter((o) => o.id.startsWith("led"));
   expect(leds.find((l) => l.id === "led0")?.frequency_hz).toBeCloseTo(1, 0);
   expect(leds.find((l) => l.id === "led2")?.frequency_hz).toBeCloseTo(4, 0);
   expect(await lab(page, "press", { button: "s1", ms: 50 })).toMatchObject({
@@ -86,9 +73,7 @@ test("лаборатория: пример, сборка, прогон, выхо
     path: "top.v",
     stale: true,
   });
-  expect(await sim(page, (api) => api.file("top.v"))).toContain(
-    "reg [2:0]  q = 0\n",
-  );
+  expect(await sim(page, (api) => api.file("top.v"))).toContain("reg [2:0]  q = 0\n");
   expect(await lab(page, "run", { action: "run" })).toMatchObject({
     ok: false,
     reason: "The files changed after the last build; call build first",
@@ -101,9 +86,7 @@ test("лаборатория: пример, сборка, прогон, выхо
     ok: false,
     reason: "Unknown operation nope",
   });
-  const calls = await sim(page, (api) =>
-    api.lab().map((c) => `${c.name}:${String(c.ok)}`),
-  );
+  const calls = await sim(page, (api) => api.lab().map((c) => `${c.name}:${String(c.ok)}`));
   expect(calls).toEqual([
     "build:false",
     "open_example:true",
