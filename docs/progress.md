@@ -19,7 +19,7 @@ plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision: th
 the lab network and site actions, the "Agent lab" tab, builds without an account, the lab's bridge). The server part
 went to production with the deployment `20261207-1845-cea2431`, switched off: `/v1/health` answers `"guest": false`
 and `/v1/info` answers `"llm": {"enabled": false}`. The interface part is not deployed: the static files are still
-`20261203-2257-c75a48d`. Open: the author's answer on a guest entry in the interface, the staging deployment and the
+`20261203-2257-c75a48d` (on 2026-12-07 `/site-actions.js` of the production URL answers the index page). Open: the author's answer on a guest entry in the interface, the staging deployment and the
 live checks (section "Open: deferred → Hackathon").
 
 Hosting: the build server runs on a dedicated host since 2026-12-01; the earlier hosts were cleaned on 2026-12-06, so
@@ -57,7 +57,7 @@ author did not name it. The hackathon work continues by its plan. The postponed 
 
 One line per piece of work: what changed and where its reasons are. The full entries (test counts,
 live checks, what was checked against a breakage) are in Git history: `git show 5fc1666:docs/progress.md`;
-the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1) and
+the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1) and
 `git show c593f96:docs/progress.md` (accounts).
 
 - **2026-11-19.** Speed with a numeric multiplier (decision 107, `a2b64ba`); the default visibility mode
@@ -137,8 +137,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `lesson25_dance` and `lesson25_remote` pass; the five practices of lesson 26 stop with `TB_TIMEOUT` (they need
   140–255 s). The author refreshed `~/fpga/sim`.
 - **2026-12-07.** Documents checked against the live server and the course: `docs/progress.md` compressed (the full
-  entries: `git show 0954073:docs/progress.md`), the closed items of "Open" removed, `CLAUDE.md` and the READMEs name
-  `agentic/` and `third_party/`.
+  entries: `git show 0954073:docs/progress.md`), the closed items of "Open" removed (lesson 20 `prog.hex` is in all
+  six folders; the `accounts-before-restore-…` file is gone from the VPS), `CLAUDE.md` rule 6 and the READMEs name
+  `agentic/` and `third_party/`. Checked live: `/v1/health`, `/v1/info`, the release list, the R2 copy log. Not
+  checked: the static files label (the Cloudflare panel). `make check` not run: it reads no Markdown.
 
 ## Deployments
 
@@ -188,7 +190,7 @@ the Cloudflare panel. What was found on earlier deployments:
 Checks that an agent cannot do. None of them blocks work.
 
 - 11 old database copies under `fpgasim/` in the R2 bucket of the first earlier host: nothing prunes them any more
-  (entry of 2026-12-06; the bucket is not reachable from the current host).
+  (entry of 2026-12-06).
 
 - Go through the remaining lessons 2–10 in the application (on 2026-11-19 the author went through
   some lessons, including `lesson07_ped` and `lesson10_rainbow`).
@@ -257,8 +259,9 @@ Assistant (decisions 175–180, 188):
 Server and core:
 
 - Course testbenches longer than the 90 s limit (decision 222): all of them end by `$finish`, none waits for input.
-  About 15 of 241 hit the limit on production (an estimate: Mac times × 1.9); the longest need about 250 s, among
-  them the five practices of lesson 26. A longer limit is bounded by Cloudflare's response wait (100 s by its
+  On production (an estimate: Mac times × 1.9, from five production runs) 26 of 241 take over 40 s, 19 over 60 s,
+  15 over 90 s, 8 over 150 s, none over 300 s; the longest need about 250 s, among them the five practices of
+  lesson 26. A longer limit is bounded by Cloudflare's response wait (100 s by its
   documentation, not tried) and nginx `proxy_read_timeout 150s`; covering them all needs a background run with
   polling, which changes the protocol. A testbench that waits in the queue (`queue_seconds = 60`) and then runs 90 s
   may answer after Cloudflare's 100 s with a gateway error instead of `TB_TIMEOUT` (not checked).
