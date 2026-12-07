@@ -299,6 +299,7 @@ starts with a pointer to a later decision.
 - 221. The lab's bridge: examples for every site, check_design for the listed ones, a headless module
 - 222. The testbench time limit is 90 s: the course testbenches end, they are only long
 - 223. The course references of lessons 25–26 in the course Git; `flatten.py` copies the data files of `sim`
+- 224. The first hackathon's submission text and video script leave Git
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3108,7 +3109,7 @@ text is moved to `README.ru.md`, and the files link to each other. The screensho
 the screenshots of the English help from `web/public/help/`, without copies. The README does not
 promise open source code, a license or sign-in without an account: the author did not make these
 decisions. The limits of the simulator are taken from the `limits.*` strings of the dictionary
-`en.json`. The video script is `docs/video-script.md`.
+`en.json`. The video script was `docs/video-script.md`; out of Git since decision 224.
 
 ### 171. Access key for the hackathon judges
 
@@ -3127,7 +3128,7 @@ of the VPS from overload) and a shared account (the judges see and edit each oth
 - After the evaluation ends, the key is disabled (`key disable judges`).
 - Check: `/v1/info` with the key gives 200. The `make e2e-prod` tests "static" and "blink3: build,
   run and testbench" passed with the key `judges`.
-- The text for the submission form is `docs/submission.md`.
+- The text for the submission form was `docs/submission.md`; out of Git since decision 224.
 
 ### 172. Repository language is English
 
@@ -4461,3 +4462,11 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   changes in the other 165 folders. The largest project is `lesson26_deep`, 0.8 MB of the 2 MB limit. Lessons 2–10 of
   `examples/lessons/` (`import_lessons.py`) do not change. On production `lesson25_dance` and `lesson25_remote` print
   "ТЕСТ ПРОЙДЕН"; the five of lesson 26 stop with `TB_TIMEOUT` (entry of 2026-12-07 in `docs/progress.md`).
+
+### 224. The first hackathon's submission text and video script leave Git
+
+2026-12-07. The author's command: `docs/submission.md` (decision 171) and `docs/video-script.md` (decision 170) are
+for the author only, like the texts of the second hackathon (decision 210). They are removed from the repository; the
+author's copies are in `docs/plans/first-hackathon/`, which `.gitignore` names. The repository is public, so the
+files stay readable in its Git history (`git show 2964f71:docs/submission.md`); removing them from the history would
+rewrite `main` and was not asked.

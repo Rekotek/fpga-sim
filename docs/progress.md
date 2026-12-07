@@ -87,8 +87,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-11-22.** Dragging files into an open project (decision 166); changing the board in project
   settings (decision 167); tests of dragging onto the projects screen, `TB_DISK_LIMIT`, `$stop` and
   `$fatal`, undo before save. The English interface language (decision 168); `fpgasim.json` for lessons
-  02, 03, 06, 07 (decision 169); the English README and the video script `docs/video-script.md`
-  (decision 170); the hackathon judges' key `judges` and `docs/submission.md` (decision 171; disable the
+  02, 03, 06, 07 (decision 169); the English README and the video script
+  (decision 170); the hackathon judges' key `judges` and the submission text (decision 171; both texts out of Git since
+  decision 224; disable the
   key after the evaluation); documents in English (decision 172); host names in the site settings
   (decision 173); open source under MIT (decision 174).
 - **2026-11-22–23. Assistant** (decisions 175–177, `7df404f`): the "Assistant" tab asks Claude Sonnet 5.5 about the
@@ -141,6 +142,8 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   six folders; the `accounts-before-restore-…` file is gone from the VPS), `CLAUDE.md` rule 6 and the READMEs name
   `agentic/` and `third_party/`. Checked live: `/v1/health`, `/v1/info`, the release list, the R2 copy log. Not
   checked: the static files label (the Cloudflare panel). `make check` not run: it reads no Markdown.
+- **2026-12-07.** `docs/submission.md` and `docs/video-script.md` leave Git by the author's command (decision 224);
+  the author's copies are in `docs/plans/first-hackathon/` (ignored).
 
 ## Deployments
 
