@@ -78,6 +78,7 @@ agentic:
 # Fails when a committed generated file differs from a fresh build.
 check-agentic:
 	$(AGENTIC_BUILD) --check
+	node --test "agentic/tests/*.test.mjs"
 
 check-bench:
 	node tools/bench/merge.mjs --verify

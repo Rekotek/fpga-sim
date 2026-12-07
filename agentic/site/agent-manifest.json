@@ -5,14 +5,16 @@
       "name": "fpga_lab",
       "front_man": "fpga_lab",
       "hocon": "./fpga_lab.network.json",
-      "description": "Ask about FPGA SIM, a browser simulator of Verilog designs for the Tang Nano 20K and 9K boards.",
+      "description": "A lab assistant that builds, runs and checks Verilog designs on a simulated Tang Nano board in FPGA SIM.",
       "tags": [
         "agentified-website",
         "fpga",
         "verilog"
       ],
       "sample_queries": [
-        "What can I do in FPGA SIM?",
+        "Open the blink3 example, build it and tell me how fast each LED blinks.",
+        "Check my open lesson against the behavior described at the top of top.v.",
+        "Record clk and led for 2 ms and explain what you see.",
         "Can FPGA SIM check the timing of my design?"
       ]
     }
@@ -62,5 +64,29 @@
     "direct_byok": true,
     "direct_mcp_requires_cors": true,
     "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "lab_state",
+      "list_files",
+      "read_file",
+      "get_messages",
+      "get_board",
+      "get_waveform",
+      "list_examples",
+      "list_signals",
+      "read_outputs",
+      "open_example",
+      "build",
+      "run",
+      "press",
+      "uart_send",
+      "record",
+      "run_testbench",
+      "apply_edit"
+    ]
   }
 }

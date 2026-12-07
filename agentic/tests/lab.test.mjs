@@ -1,0 +1,82 @@
+// The agent lab's site files (decision 218): the actions match the manifest and the page's operations
+// (web/src/lab/ops.ts), each action calls window.fpgasimLab, and the apply_edit dialog runs the page's check first.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { SiteActions } from "../site/site-actions.js";
+import { AssistantMount } from "../site/site.js";
+
+const manifest = JSON.parse(readFileSync(new URL("../site/agent-manifest.json", import.meta.url), "utf8"));
+const ops = readFileSync(new URL("../../web/src/lab/ops.ts", import.meta.url), "utf8");
+
+function names(list) {
+  const body = ops.match(new RegExp(`export const ${list} = \\[([^\\]]*)\\]`))[1];
+  return [...body.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+}
+
+function fakeLab(answer = { ok: true }) {
+  const calls = [];
+  globalThis.window = {
+    fpgasimLab: {
+      call: async (name, args) => {
+        calls.push([name, args]);
+        return answer;
+      },
+      check: (args) =>
+        args.old_text === "stale" ? { ok: false, reason: "old_text is not in the file; read it again" } : { ok: true, path: args.path },
+    },
+  };
+  return calls;
+}
+
+test("действия совпадают с манифестом и с операциями страницы", () => {
+  const actions = SiteActions.DEFINITIONS.map((d) => d.name);
+  assert.deepEqual(actions, manifest.actions.agentTools);
+  assert.deepEqual(actions, [...names("READS"), ...names("WRITES"), ...names("IRREVERSIBLE")]);
+  const effects = Object.fromEntries(SiteActions.DEFINITIONS.map((d) => [d.name, d.effect]));
+  for (const name of names("READS")) assert.equal(effects[name], "read", name);
+  for (const name of names("WRITES")) assert.equal(effects[name], "write", name);
+  assert.equal(effects.apply_edit, "irreversible");
+  for (const d of SiteActions.DEFINITIONS) {
+    assert.equal(d.inputSchema.type, "object", d.name);
+    assert.equal(d.inputSchema.additionalProperties, false, d.name);
+    assert.ok(d.description.length > 40, d.name);
+  }
+});
+
+test("каждое действие вызывает операцию страницы с теми же аргументами", async () => {
+  const calls = fakeLab({ ok: false, reason: "No project is open; call open_example first" });
+  const registered = [];
+  SiteActions.registerActions({ register: (definition) => registered.push(definition) });
+  assert.equal(registered.length, 17);
+  const build = registered.find((d) => d.name === "build");
+  assert.deepEqual(await build.execute({}), { ok: false, reason: "No project is open; call open_example first" });
+  const run = registered.find((d) => d.name === "run");
+  await run.execute({ action: "run_for", ms: 250 });
+  assert.deepEqual(calls, [
+    ["build", {}],
+    ["run", { action: "run_for", ms: 250 }],
+  ]);
+});
+
+test("без страницы симулятора действия отказывают, а не бросают", async () => {
+  globalThis.window = {};
+  assert.deepEqual(await SiteActions.execute("lab_state", {}), { ok: false, reason: "The simulator page is not loaded here" });
+  assert.equal(SiteActions.checkEdit({}).ok, false);
+});
+
+test("диалог правки: проверка страницы до диалога, отказ без диалога", () => {
+  fakeLab();
+  const item = (args) => ({ action: "apply_edit", origin: "https://lab.example", effect: "irreversible", arguments: args });
+  const ok = AssistantMount.dialogContent(item({ path: "top.v", old_text: "1'b0", new_text: "1'b1" }));
+  assert.equal(ok.refusal, undefined);
+  assert.equal(ok.title, "Change this file?");
+  assert.equal(ok.confirm, "Change the file");
+  assert.deepEqual(ok.details, { File: "top.v", Replace: "1'b0", With: "1'b1" });
+  const removed = AssistantMount.dialogContent(item({ path: "top.v", old_text: "x", new_text: "" }));
+  assert.equal(removed.details.With, "(nothing: the text is removed)");
+  const stale = AssistantMount.dialogContent(item({ path: "top.v", old_text: "stale", new_text: "x" }));
+  assert.equal(stale.refusal, "old_text is not in the file; read it again");
+  assert.equal(AssistantMount.excerpt("a".repeat(700)).length, 601);
+});

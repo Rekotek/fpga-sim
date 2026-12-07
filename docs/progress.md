@@ -37,7 +37,8 @@ version 2 is spec section 15.2: do not start it without the author's command. Th
 Web Challenge started on 2026-12-07 by the author's command: the author's plan
 `docs/plans/hackathon/plan.md` (not in Git), decisions 210–215;
 steps 1 (vendor the skill) and 2 (`/v1/llm`, decision 216) are done;
-step 3 (`window.fpgasimLab`, decision 217) is done; the next step is plan step 4 (the network and the site actions).
+step 3 (`window.fpgasimLab`, decision 217) is done; step 4 (the network and the site actions, decision 218) is done; the next step is plan step 5 (the lab
+tab).
 
 ## Stages
 
@@ -301,6 +302,11 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `__fpgasim.lab()`; spec section 9.7. Checked: `web/src/lab/ops.test.ts` (10 tests) and `e2e/tests/lab.spec.ts` on the
   built interface in Chromium (the operations drive the real page: blink3 built, LED frequencies 1 and 4 Hz after
   `run_for` 1000 ms, an edit that breaks the build). No visible element: the lab tab is step 5.
+- **2026-12-07.** Hackathon plan step 4 (decision 218): the lab network `agentic/site/fpga_lab.hocon` with four
+  agents, the 17 actions in `agentic/site/site-actions.js` over `window.fpgasimLab`, `agentic/site/site.js` with
+  the `apply_edit` dialog, the manifest's actions, the bridge the build writes (shares no actions);
+  `agentic/tests/lab.test.mjs` (4 tests) in `make check-agentic`. Not in a browser yet: nothing loads these files
+  before the lab tab (step 5).
 
 ## Deployments
 

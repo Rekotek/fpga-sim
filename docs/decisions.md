@@ -293,6 +293,7 @@ starts with a pointer to a later decision.
 - 215. The skill vendored in `third_party/agentic-web/`; the lab's published files in `agentic/site/`
 - 216. `/v1/llm` translates to the native Messages API; its own key, counts and dollar limits; no Jev
 - 217. `window.fpgasimLab`: the lab's operations over the buttons' functions; refusals, not throws
+- 218. The lab network: a front agent and three specialists; 17 actions over `window.fpgasimLab`
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4274,3 +4275,36 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 - **Tests.** `web/src/lab/ops.test.ts` (refusals, sizes, the edit check, one write at a time) and
   `e2e/tests/lab.spec.ts` on the built interface (open, build, `run_for` with the blink frequencies of the example,
   press, a refused edit check, an edit that breaks the build, the call log of `__fpgasim.lab()`).
+
+### 218. The lab network: a front agent and three specialists; 17 actions over `window.fpgasimLab`
+
+2026-12-07. Plan step 4. The files are in `agentic/site/` (decision 215); `make agentic` builds the network,
+`make check-agentic` checks that the committed files match and runs `agentic/tests/`.
+
+- **Agents** (plan, section 3.1): `fpga_lab` (front), `bench`, `waveform_analyst`, `lesson_checker`, plain
+  delegation with a `request` argument. `bench` and `waveform_analyst` run on Haiku 5.5 (`llm_config` of the agent),
+  the front agent and `lesson_checker` on Sonnet 5.5 (the network's model). A model the visitor picks in AI model
+  settings applies to all of them (`runtime/runner.js`). The runtime gives every agent every `website_*` tool; the
+  instructions name each agent's own.
+- **Actions** (`site-actions.js`): the 17 operations of decision 217 with the same names, effects `read`, `write`
+  and `irreversible` (`apply_edit` only), the input schemas and the descriptions the model reads. Each `execute`
+  calls `window.fpgasimLab.call`; without the page it refuses. The rules stay in `web/src/lab/ops.ts`. A test
+  checks that the names match the manifest's `agentTools` and the lists of `ops.ts`.
+- **Writes without a dialog.** The runtime runs `write` actions at once. The lab's writes are what the page's
+  buttons do and can be redone (open, build, run, press, record); `open_example` adds a project to the visitor's
+  list, and `record` changes the recording settings of `fpgasim.json`, both visible on the page. Only `apply_edit`
+  changes the visitor's code, so only it asks.
+- **The dialog** (`site.js`, made from the skill's template): the page's read-only check runs first; a refusal opens
+  no dialog and goes to the agent; otherwise the dialog shows the file, the text replaced and the new text. English,
+  like the runtime's interface (decision 211).
+- **Boot.** `site.js` does not boot by itself: the lab tab (step 5) calls `AssistantMount.start({ mount, status,
+  byokKey, router })`. The page passes the key or session token and `<BUILD_URL>/v1/llm` only when `/v1/info`
+  says `llm.allowed` (decision 216); then the runtime sends it as `Authorization: Bearer`, which the server's
+  `principal` accepts for both. Other visitors get no key from the page and set their own provider in AI model
+  settings.
+- **Shared with other sites: nothing yet.** The bridge the build writes shares no actions
+  (`bridge/bridge-actions.js` is step 6): a site that calls `fpga_lab` runs it without the page's tools, so it can
+  only say what the lab does. Peers stay `closed`.
+- **Not done here:** the skill's runtime tests with a scripted model (`templates/tests/`) need the page's DOM; the
+  lab tab's end-to-end test with a scripted router (step 5) covers the whole path instead.
+
