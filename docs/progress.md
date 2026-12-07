@@ -350,12 +350,15 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
 
 ## Deployments
 
-Now (2026-12-06): build server `20261206-2027-45d7a1f` (testbenches without `.sv` files run in `iverilog -g2005`,
-decision 207; the label is UTC time) and static files `20261203-2257-c75a48d`. After the server deployment
-`tools/headless/run.mjs` against production on the seven lessons whose testbenches failed before (`lesson08_breathe`,
-`lesson08_gamma`, `lesson08_pause`, `lesson09_hello`, `lesson10_breathe`, `lesson10_buttons`, `lesson10_rainbow`):
-28 runs, 0 failed; `make e2e-prod` with the account variables: 39 passed (the new test of mode `selected`, decision
-206, included). The previous server deployment, the rollback target, is now `20261203-2249-c75a48d`.
+Now (2026-12-07): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
+UTC time) and static files `20261203-2257-c75a48d` (the interface was not part of this deployment). The deployment
+also carried the server changes of the hackathon work merged before it: guests are off, `/v1/info` answers
+`"guest": false`. After the deployment `/v1/info` answers `tb_seconds: 90`; `make e2e-prod`: 39 of 39; on production
+the testbenches of `lesson15_uart` (25 s) and `lesson18_hdmi` (59 s) print «ТЕСТ ПРОЙДЕН». `/etc/fpgasim/config.toml`
+has no `[limits]` section, so the default applies. Not checked: a testbench that waited in the queue up to 60 s and
+then ran 90 s answers after the 100 s Cloudflare timeout, with a gateway error instead of `TB_TIMEOUT` (decision 222).
+The previous server deployment, the rollback target, is now `20261206-2027-45d7a1f` (testbenches without `.sv` files
+run in `iverilog -g2005`, decision 207).
 Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on the VPS, and this section in the Git history
 (`git log -p -- docs/progress.md`).
 
