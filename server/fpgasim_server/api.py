@@ -24,7 +24,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
@@ -47,6 +47,7 @@ from .diagnostics import Diagnostic, diag, has_errors, load_gowin_primitives, pa
 from .guard import MAX_QUESTION, Guard, GuardFailed, Verdict, make_guard
 from .jobs import Busy, JobOutcome, JobRunner
 from .keys import KeyStore
+from .llm import LabModel, make_lab_model, to_anthropic, to_openai_stream
 from .projects import Change, ProjectStore
 from .resolve import CONFIG_FILE, DESIGN_EXT, Resolution, bind, resolve, resolve_testbench
 from .usage import Usage, UsageStore
@@ -62,6 +63,14 @@ HTTP_CODES = {
 }
 MAX_SMALL_BODY = 64 * 1024  # body of login and user operation requests
 MAX_ASSISTANT_BODY = 1024 * 1024  # the conversation sent to the assistant (decision 175)
+MAX_LLM_BODY = 2 * 1024 * 1024  # one model call of the agent lab (decision 216)
+# /v1/llm answers in plain English text: the lab runtime shows the body to the visitor (decision 216).
+LLM_TEXTS = {
+    "UNAUTHORIZED": "Sign in or add your own AI provider key in the AI model settings.",
+    "RATE_LIMITED": "Too many model requests in a minute; wait a moment and send again.",
+    "BUSY": "The lab's model is busy; try again in a minute.",
+    "INTERNAL": "Internal server error.",
+}
 MAINTENANCE_SECONDS = 3600  # how often the background task checks whether to clean the trash and back up the database
 BAD_CREDENTIALS = "Неверный логин или пароль"
 MAX_PASSWORD_QUEUE = 16  # one password check takes about 70 ms
@@ -236,6 +245,12 @@ class Service:
         # logins and builds. Owners with a call in flight: one call each, the daily check sees its result.
         self.assistant_pool = ThreadPoolExecutor(settings.limits.assistant_calls_at_once, "assistant")
         self.assistant_owners: set[str] = set()
+        # The agent lab's model relay (decision 216): its own key, counts, threads and calls in flight, so that
+        # the lab does not take the assistant's limits from the students.
+        self.lab_model: LabModel | None = make_lab_model(settings.llm)
+        self.lab_usage = UsageStore(settings.data_dir / "llm" / "usage.db", lambda: self.accounts.clock())
+        self.lab_pool = ThreadPoolExecutor(settings.limits.llm_calls_at_once, "llm")
+        self.lab_calls: dict[str, int] = {}
 
     # --- Request checks -------------------------------------------------------------
 
@@ -284,6 +299,7 @@ class Service:
             "account": limits.account_requests_per_minute,
             "sync": limits.sync_requests_per_minute,
             "assistant": limits.assistant_requests_per_minute,
+            "llm": limits.llm_requests_per_minute,
         }.get(op, limits.builds_per_minute)
         now = time.monotonic()
         recent = self._recent.setdefault(f"{op}:{owner}", deque())
@@ -789,7 +805,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
     async def http_error(request: Request, e: StarletteHTTPException) -> JSONResponse:
         return error_response(e.status_code, HTTP_CODES.get(e.status_code, "ERROR"), str(e.detail))
 
-    Handler = Callable[[dict[str, Any], Principal | None], Awaitable[dict[str, Any]]]
+    Handler = Callable[[dict[str, Any], Principal | None], Awaitable[dict[str, Any] | Response]]
 
     def new_record(op: str) -> dict[str, Any]:
         return {
@@ -803,12 +819,19 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             "projectBytes": None,
         }
 
-    async def logged(request: Request, op: str, handler: Handler, auth: bool = True) -> JSONResponse:
+    async def logged(request: Request, op: str, handler: Handler, auth: bool = True, plain: bool = False) -> Response:
         """One log line per request (spec section 8.7, accounts spec section 3.7, docs/tz-accounts.md).
 
         Sources, passwords and session tokens are not written to the log. auth=False is an operation without the
-        Authorization header (login).
+        Authorization header (login). A handler may return a ready response. plain=True answers errors with a
+        text/plain body in English (/v1/llm, decision 216).
         """
+
+        def failure(status: int, code: str, text: str, values: dict[str, str | int] | None = None) -> Response:
+            if plain:
+                return PlainTextResponse(LLM_TEXTS.get(code, text), status_code=status)
+            return error_response(status, code, text, values)
+
         started = time.monotonic()
         record = new_record(op)
         try:
@@ -817,27 +840,31 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 principal = service.principal(request, record)
                 record["owner"], record["auth"] = principal.owner, principal.auth
             body = await handler(record, principal)
-            body["durationMs"] = round((time.monotonic() - started) * 1000)
-            record["result"] = body.get("status", "ok")
-            response = JSONResponse(body)
+            if isinstance(body, Response):
+                record["result"] = "ok"
+                response = body
+            else:
+                body["durationMs"] = round((time.monotonic() - started) * 1000)
+                record["result"] = body.get("status", "ok")
+                response = JSONResponse(body)
         except AccountsError as e:
             record["result"] = e.code
-            response = error_response(e.status, e.code, e.text, e.values)
+            response = failure(e.status, e.code, e.text, e.values)
         except ApiError as e:
             record["result"] = e.code
-            response = error_response(e.status, e.code, e.text, e.values)
+            response = failure(e.status, e.code, e.text, e.values)
         except Busy:
             record["result"] = "BUSY"
-            response = error_response(503, "BUSY", "Сервер занят, повторите позже")
+            response = failure(503, "BUSY", "Сервер занят, повторите позже")
         except ClientDisconnect:
             record["result"] = "DISCONNECTED"
-            response = error_response(400, "BAD_REQUEST", "Запрос оборван", {"reason": "requestCut"})
+            response = failure(400, "BAD_REQUEST", "Запрос оборван", {"reason": "requestCut"})
         except Exception as e:  # noqa: BLE001
             # An unexpected failure: a response in the general shape of section 8.3,
             # the cause goes to the log, not to the client.
             record["result"] = "INTERNAL"
             record["error"] = f"{type(e).__name__}: {e}"[:500]
-            response = error_response(500, "INTERNAL", "Внутренняя ошибка сервера")
+            response = failure(500, "INTERNAL", "Внутренняя ошибка сервера")
         if service.keys.error:
             record["keysError"] = service.keys.error
         record["durationMs"] = round((time.monotonic() - started) * 1000)
@@ -862,6 +889,10 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 "assistant": {
                     "enabled": service.model is not None,
                     "model": service.model.name if service.model is not None else None,
+                },
+                "llm": {
+                    "enabled": service.lab_model is not None,
+                    "allowed": principal.limit_id in settings.llm.principals,
                 },
             }
 
@@ -1198,6 +1229,92 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             }
 
         return await logged(request, "assistant", handler)
+
+    # --- The agent lab's model relay (decisions 211, 216) -------------------------------
+
+    def lab_principal(principal: Principal | None) -> Principal:
+        """Only the principals of [llm] principals; the others use their own provider key in the lab."""
+        assert principal is not None
+        if principal.limit_id not in settings.llm.principals:
+            raise ApiError(
+                403,
+                "FORBIDDEN",
+                "This key or account cannot use the lab's model. Add your own AI provider key in the AI model "
+                "settings.",
+            )
+        return principal
+
+    @app.get("/v1/llm/models")
+    async def llm_models(request: Request) -> Response:
+        """The models of the relay in the OpenAI list format; 403 tells the page the principal is not allowed."""
+
+        async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any] | Response:
+            lab_principal(principal)
+            if service.lab_model is None:
+                raise ApiError(503, "LLM_OFF", "The lab's model is off on this server.")
+            data = [{"id": m, "object": "model", "owned_by": "anthropic"} for m in settings.llm.models]
+            return JSONResponse({"object": "list", "data": data})
+
+        return await logged(request, "llm-models", handler, plain=True)
+
+    @app.post("/v1/llm/chat/completions")
+    async def llm_chat(request: Request) -> Response:
+        """One model call of the agent lab: OpenAI format in, an OpenAI event stream out (decision 216)."""
+
+        async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any] | Response:
+            owner = lab_principal(principal).limit_id
+            service.rate_limit(owner, "llm")
+            model = service.lab_model
+            if model is None:
+                raise ApiError(503, "LLM_OFF", "The lab's model is off on this server.")
+            body = bytearray()
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > MAX_LLM_BODY:
+                    raise ApiError(413, "LLM_TOO_LONG", "The conversation is too long; start a new one.")
+            try:
+                lab_request = to_anthropic(json.loads(bytes(body)))
+            except ValueError as e:
+                raise ApiError(400, "BAD_REQUEST", str(e)) from None
+            if lab_request.model not in settings.llm.models:
+                allowed = ", ".join(settings.llm.models)
+                raise ApiError(400, "BAD_REQUEST", f"The lab's model serves only: {allowed}.")
+            llm = settings.llm
+            if service.lab_usage.dollars_today(owner) >= llm.dollars_per_day:
+                raise ApiError(429, "LLM_LIMIT", "The daily limit of the lab's model is spent; it renews at 00:00 UTC.")
+            if service.lab_usage.dollars_today() >= llm.dollars_per_day_total:
+                raise ApiError(429, "LLM_LIMIT", "The lab's model is out of its daily budget; it renews at 00:00 UTC.")
+            limits = settings.limits
+            if service.lab_calls.get(owner, 0) >= limits.llm_calls_per_owner:
+                raise ApiError(429, "RATE_LIMITED", "Too many model calls in flight; wait for the running ones.")
+            if sum(service.lab_calls.values()) >= limits.llm_calls_at_once:
+                raise ApiError(503, "BUSY", "The lab's model is busy; try again in a minute.")
+            service.lab_calls[owner] = service.lab_calls.get(owner, 0) + 1
+            try:
+                loop = asyncio.get_running_loop()
+                reply = await loop.run_in_executor(service.lab_pool, model.call, lab_request)
+            except ModelFailed as e:
+                raise ApiError(502, "LLM_FAILED", f"The lab's model did not answer: {e}") from None
+            finally:
+                service.lab_calls[owner] -= 1
+                if not service.lab_calls[owner]:
+                    del service.lab_calls[owner]
+            for model_name, spent in reply.spent or ((reply.model, reply.usage),):
+                service.lab_usage.add(owner, model_name, spent)
+            usage: Usage = reply.usage
+            record.update(
+                model=reply.model,
+                tokensIn=usage.input,
+                tokensOut=usage.output,
+                cacheRead=usage.cache_read,
+                cacheWrite=usage.cache_write,
+                stopReason=reply.stop_reason,
+            )
+            return Response(
+                to_openai_stream(reply), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
+            )
+
+        return await logged(request, "llm", handler, plain=True)
 
     @app.post("/v1/build")
     async def build(request: Request) -> JSONResponse:

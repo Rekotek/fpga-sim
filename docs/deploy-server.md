@@ -272,6 +272,27 @@ there (on 2026-11-29 it was the only one). Check the file before the restart. Wi
 assistant is off (`/v1/info` says `enabled: false`), not unguarded. `guard_on_failure` (`block` by default) decides what a
 question gets when Jev does not answer. The log line of each checked question has `guard` and `guardScores`.
 
+### Agent lab model (`/v1/llm`)
+
+The agent lab's model relay (decisions 211, 216) has its own key, from a separate Claude Console workspace with a
+monthly spend limit, in the macOS keychain, service `fpgasim-anthropic-lab`. Its counts are separate from the
+assistant's. Not yet switched on anywhere: staging first (plan step 6). The commands below were written, not run.
+
+```
+security find-generic-password -s fpgasim-anthropic-lab -w | ssh <host> '/opt/fpgasim/deploy/fpgasim-admin llm key'
+```
+
+The settings are a `[llm]` section of `/etc/fpgasim/config.toml`: `enabled = true` and `principals`, the
+`Principal.limit_id` values allowed to use it (`"key:judges"` and `"session:<the author's login>"`); everyone else gets
+403 and uses their own provider key in the lab. Write the section with an editor or append it as the last section:
+a later `printf … >>` of an `[assistant]` key (as for Jev above) would then land in `[llm]`. Optional keys:
+`models`, `effort`, `max_tokens`, `dollars_per_day` (one principal, $3 by default), `dollars_per_day_total` ($10).
+Restart as above; `/v1/info` shows `llm.enabled` and, for the caller, `llm.allowed`. The spend:
+
+```
+ssh <host> '/opt/fpgasim/deploy/fpgasim-admin llm usage'
+```
+
 ## Checking a build on the VPS
 
 The key is passed through an environment variable. It stays out of the shell history if the command

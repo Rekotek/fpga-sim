@@ -291,6 +291,7 @@ starts with a pointer to a later decision.
 - 213. Calls from other sites: the demo caller first, `"*"` after the load run; the demo caller on Pages
 - 214. `apply_edit` may change any project of the user, with a dialog
 - 215. The skill vendored in `third_party/agentic-web/`; the lab's published files in `agentic/site/`
+- 216. `/v1/llm` translates to the native Messages API; its own key, counts and dollar limits; no Jev
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4129,6 +4130,10 @@ everyone to spend it.
 - If the cap runs out during judging, the lab stops for the judges: the author watches the spend and raises the cap
   in the Console if needed.
 
+*Changed on 2026-12-07 by decision 216: the relay calls the native Messages API, not the compatibility layer; the
+daily limits are in dollars ($3 a principal, $10 the server) in the lab's own counts, not 1,000,000 tokens in the
+assistant's; the effort is passed and thinking is off (checked on the live key).*
+
 ### 212. The generated agent network files are committed and checked by `build_network.mjs --check`
 
 2026-12-07. `fpga_lab.network.json`, `bridge/` and the discovery files are made by the skill's
@@ -4189,4 +4194,47 @@ everyone to spend it.
   that differs from a fresh build fails (checked by changing one word of the `.hocon`: exit 1). The skill's Node
   tests (`templates/tests/`) check the actions, the dialogs and the page; they come with the actions in step 4.
 - The skill needs Node 22 or newer.
+
+### 216. `/v1/llm` translates to the native Messages API; its own key, counts and dollar limits; no Jev
+
+2026-12-07. Plan step 2. The plan proposed to forward the runtime's OpenAI requests to Anthropic's OpenAI
+compatibility layer. The author chose the native Messages API (2026-12-07).
+
+- **Translation.** `server/fpgasim_server/llm.py` turns the OpenAI Chat Completions body into one Messages API call:
+  the `system` messages become the system prompt, `assistant` `tool_calls` become `tool_use` blocks (arguments
+  parsed, broken JSON as `{}`), `tool` messages become `tool_result` blocks, consecutive turns of one role are
+  joined. The reply goes back as an OpenAI event stream in one piece (text, `tool_calls`, `finish_reason`, `usage`).
+  No true streaming: the runtime only collects the stream, and errors stay plain HTTP statuses.
+- **Why native.** The compatibility layer has no prompt cache, and every agent call resends its instructions and
+  tools; with `cache_control` the second call of a turn read 10,398 of 10,400 prompt tokens from the cache (live
+  check, 2026-12-07). The effort and thinking are set reliably, and the code shares the SDK, the refusal fallback
+  and the counting of the assistant.
+- **Thinking off.** The OpenAI format has no place for thinking blocks. Sonnet 5.5 takes `between_tools`
+  (`disabled` is a 400), Haiku 5.5 `disabled`; the progress notes `between_tools` may return are dropped. A
+  history without thinking blocks was accepted on both models (live check: two turns each, no 400). Effort
+  `medium` (decision 211). `fallbacks: "default"` only for Sonnet 5.5 and Opus 5.5.
+- **Own key, counts, threads.** `/etc/fpgasim/anthropic-lab.key` (`fpgasim-admin llm key`), counts in
+  `<data folder>/llm/usage.db` (`fpgasim-admin llm usage`), its own thread pool. The lab does not spend the
+  assistant's per-key and server limits, so the students' assistant is not stopped by a judges' session. One lab
+  message runs up to 24 agent calls of several model calls each, so the limits are its own: 120 requests a minute
+  and 4 calls in flight per principal, 8 on the server.
+- **Limits in dollars.** A daily token limit counts cache reads at full weight: a 10,000-token cached prompt
+  costs like 1,000 tokens but would spend 10,000, and 1,000,000 tokens a day would be about 100 model calls, a few
+  lab messages for all judges together. The limit is the day's cost at the prices of `usage.PRICES`: $3 for a
+  principal, $10 for the server (`dollars_per_day`, `dollars_per_day_total` in `[llm]`); a model without a price
+  counts at the highest price. $3 is about the 1,000,000 tokens of decision 211 at Sonnet prices without the cache.
+  The Console workspace cap ($50 a month) stays the hard limit.
+- **Who.** `principals` in `[llm]` lists `limit_id` values; others get 403 (`/v1/llm/models` too, so the page can
+  ask). `/v1/info` gets `llm: {enabled, allowed}`.
+- **No Jev.** The runtime sends the visitor's question to the front agent and the front agent's own requests to the
+  specialists, both as `user` messages; the server cannot tell them apart, so Jev would check the agents' texts
+  and could stop a turn halfway. The allowed principals are the author and the judges (decision 211), so the lab
+  has no question check.
+- **Errors in English, `text/plain`.** The runtime shows the body as "LLM HTTP <status>: <text>"
+  (`runtime/llm.js`, `provider-error.js` rewrites only network failures), and the runtime's interface is English.
+- **Spec.** Sections 8.3, 8.5 and 8.7 of `docs/tz-v1.md`. The request error codes `LLM_OFF`, `LLM_LIMIT`,
+  `LLM_FAILED`, `LLM_TOO_LONG` are not message codes (`test_every_server_code_is_in_diagnostics_table`).
+- **Not measured yet.** The runtime appends a CRUSE context to each agent's instructions per invocation; if it
+  changes between calls, the system prompt misses the cache (the tools before it still hit). Measured with the
+  real network on staging (plan, Dec 12–14).
 

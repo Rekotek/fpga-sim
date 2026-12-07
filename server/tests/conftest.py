@@ -21,7 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fpgasim_server.accounts import hash_password, new_password
 from fpgasim_server.api import create_app
-from fpgasim_server.config import Limits, Settings
+from fpgasim_server.config import Limits, LlmSettings, Settings
 from fpgasim_server.keys import KeyRecord, hash_key, new_key, write_keys
 
 REPO = Path(__file__).resolve().parents[2]
@@ -57,7 +57,7 @@ def load_project(name: str) -> dict[str, Any]:
 class Env:
     """A service on its own data folder with its own key file."""
 
-    def __init__(self, root: Path, limits: Limits | None = None) -> None:
+    def __init__(self, root: Path, limits: Limits | None = None, llm: LlmSettings | None = None) -> None:
         self.root = root
         root.mkdir(parents=True)
         self.key = new_key()
@@ -76,6 +76,7 @@ class Env:
             data_dir=root / "data",
             keys_file=self.keys_file,
             share_dir=REPO,
+            llm=llm or LlmSettings(),
         )
         self.log: list[dict[str, Any]] = []
         self.app = create_app(self.settings, self.log.append)

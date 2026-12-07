@@ -36,7 +36,8 @@ Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
 Web Challenge started on 2026-12-07 by the author's command: the author's plan
 `docs/plans/hackathon/plan.md` (not in Git), decisions 210–215;
-step 1 (vendor the skill) is done; the next step is plan step 2 (`/v1/llm`).
+steps 1 (vendor the skill) and 2 (`/v1/llm`, decision 216) are done;
+the next step is plan step 3 (the lab API in the page).
 
 ## Stages
 
@@ -287,6 +288,14 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   passes with no warning, `--check` fails with exit 1 after one changed word of the `.hocon`, `make lint-scripts`
   passes; the full `make check` passed (core 61 test cases, server 262, tools 24, web 305, end-to-end 125). Not
   run: a browser check (nothing visible changes; nothing is served before step 5). Postponed to step 4: the skill's Node tests, which need the actions.
+- **2026-12-07.** Hackathon plan step 2: `POST /v1/llm/chat/completions` and `GET /v1/llm/models` (decision 216): the
+  runtime's OpenAI requests translated into the native Messages API with the lab's own key, prompt cache, effort
+  `medium` and thinking off; only the principals of `[llm] principals`; own counts in `<data folder>/llm/usage.db`
+  with daily dollar limits; `fpgasim-admin llm key|usage`; spec sections 8.3, 8.5, 8.7; `docs/deploy-server.md`.
+  Checked: `make test-server` 279 passed (17 new test cases in `test_llm.py`: translation, stream, settings, dollars,
+  the operations with the scripted model); the relay's model class on the live lab key for Sonnet 5.5 and Haiku 5.5,
+  two turns each through a tool call, the second turn reading 4,584 of 4,653 prompt tokens from the cache. Not
+  deployed: staging first (plan step 6). Not checked in a browser: nothing in the page uses it before step 5.
 
 ## Deployments
 
