@@ -129,6 +129,25 @@ class LlmSettings:
 
 
 @dataclass(frozen=True)
+class GuestSettings:
+    """Builds without an account (decision 220): a request without the Authorization header on /v1/check,
+    /v1/build and the build files. Off by default; one line turns it off again.
+
+    A guest is the visitor's address (an IPv6 address by its /64 network). Guests wait behind accounts for a job
+    slot: at most jobs_at_once guest jobs run, at most jobs_waiting wait, the next one gets 503 BUSY.
+    builds_per_day counts the builds that took a job; a build from the cache is not counted.
+    """
+
+    enabled: bool = False
+    builds_per_minute: int = 3
+    checks_per_minute: int = 30
+    builds_per_day: int = 40
+    jobs_at_once: int = 1
+    jobs_waiting: int = 4
+    max_project_bytes: int = 1024 * 1024
+
+
+@dataclass(frozen=True)
 class Settings:
     image: str  # build image, for example fpgasim-build:vl5.050-em7.0.0-rt0.1.0
     limits: Limits = field(default_factory=Limits)
@@ -139,6 +158,7 @@ class Settings:
     accounts_db: Path | None = None  # None: <data_dir>/accounts/accounts.db
     assistant: AssistantSettings = field(default_factory=AssistantSettings)
     llm: LlmSettings = field(default_factory=LlmSettings)
+    guest: GuestSettings = field(default_factory=GuestSettings)
 
     @property
     def accounts_file(self) -> Path:
@@ -244,6 +264,9 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     for name in ("models", "principals"):
         if name in llm:
             llm[name] = tuple(llm[name])
+    guest = doc.get("guest", {})
+    if unknown := sorted(set(guest) - {f.name for f in dataclasses.fields(GuestSettings)}):
+        raise ValueError(f"{path}: неизвестные настройки guest: {unknown}")
     image = env.get("FPGASIM_IMAGE") or server.get("image")
     if not image:
         raise ValueError("не задан образ сборки: переменная FPGASIM_IMAGE или server.image в файле настроек")
@@ -257,4 +280,5 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         accounts_db=accounts_db_path(env),
         assistant=AssistantSettings(**assistant),
         llm=LlmSettings(**llm),
+        guest=GuestSettings(**guest),
     )

@@ -295,6 +295,7 @@ starts with a pointer to a later decision.
 - 217. `window.fpgasimLab`: the lab's operations over the buttons' functions; refusals, not throws
 - 218. The lab network: a front agent and three specialists; 17 actions over `window.fpgasimLab`
 - 219. The "Agent lab" tab: the runtime outside React, the files at the site root, a scripted lab model
+- 220. Builds without an account: a guest by address on check, build and the build files
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4348,4 +4349,33 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   real runtime against the real `/v1/llm` from the browser: CORS with `Authorization`, the one-piece stream, an
   action, a delegation, the dialog's confirm and decline, a refusal before the dialog, the server's error text in
   the chat, and an account that is not allowed, which sends nothing to `/v1/llm`.
+
+### 220. Builds without an account: a guest by address on check, build and the build files
+
+2026-12-07. Plan step 6 (hackathon plan section 5).
+
+- **Why.** A public visitor of the agent lab chats on their own provider key, but builds need the build server; so
+  does `check_design` of the bridge frame (step 6), which has no account. Guests are off by default.
+- **Who is a guest.** A request without the `Authorization` header, and only on `/v1/check`, `/v1/build` and the
+  build files. A header with an unknown or expired value stays 401: otherwise an ended session would silently become
+  a guest. `/v1/info` stays 401 without a header (the interface shows the sign-in screen by it); the page learns
+  that guests are on from `/v1/health`. The guest's name is the first 16 hex digits of SHA-256 of the address in
+  `X-Real-IP` (an IPv6 address by its /64 network, which one subscriber usually has whole); the address is not kept
+  or logged. The service listens on 127.0.0.1, so only nginx sets the header; behind Cloudflare nginx must take
+  the visitor's address from `CF-Connecting-IP` (`docs/deploy-server.md`), otherwise all guests share a few names.
+- **What a guest may not do.** Testbench (Icarus time and a stored waveform file), projects, accounts, the
+  assistant and `/v1/llm`. Build files are named by the input hash, so "a guest's own build" can only mean "a build
+  whose id the guest knows"; waveform files (`tb-…`) are refused.
+- **Limits.** Per guest: 3 builds and 30 checks per minute, a project of at most 1 MB, 40 builds a UTC day that
+  took a job. A cache hit is not counted: examples and lessons cost no job, and pre-building them after a
+  deployment is planned. Checks have no daily count: they are short, and the per-minute count and the guest share
+  of the queue bound them. The daily count lives in memory and starts again after a restart.
+- **The queue.** `FairSlots` gives a freed slot to an owner with no running jobs first; every guest is a new owner,
+  so as written guests would go ahead of accounts. Guests are a class of their own: at most `jobs_at_once` guest
+  jobs run, at most `jobs_waiting` wait (the next gets 503 `BUSY` at once), and a freed slot goes to a guest only
+  when no key or account waits.
+- **Memory.** The per-minute counters of owners idle for a minute are dropped once a minute; guest names are
+  unbounded.
+- **Codes.** The existing 401, 413 `PROJECT_TOO_LARGE`, 429 `RATE_LIMITED` and 503 `BUSY`: no new code, no new
+  message.
 

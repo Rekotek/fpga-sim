@@ -22,7 +22,7 @@ from fpgasim_server.jobs import docker_command
 
 def test_health_needs_no_key(env: Env) -> None:
     response = env.client.get("/v1/health")
-    assert response.status_code == 200 and response.json() == {"status": "ok"}
+    assert response.status_code == 200 and response.json() == {"status": "ok", "guest": False}
 
 
 @pytest.mark.parametrize("op", ["info", "build", "check", "artifacts/" + "0" * 64 + "/sim.wasm"])
