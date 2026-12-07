@@ -108,6 +108,26 @@ class UsageStore:
     def tokens_today_total(self) -> int:
         return self._sum("day = ?", (self.day(),))
 
+    def dollars_today(self, owner: str | None = None) -> float:
+        """Today's cost in USD of one owner, or of the server with None (the lab's limits, decision 216).
+
+        A model without a price counts at the highest price of the table, so that the limit is not skipped.
+        """
+        where, args = ("day = ? AND owner = ?", (self.day(), owner)) if owner else ("day = ?", (self.day(),))
+        with self._db() as conn:
+            rows = conn.execute(
+                f"SELECT model, SUM(input), SUM(output), SUM(cache_read), SUM(cache_write) FROM usage "
+                f"WHERE {where} GROUP BY model",
+                args,
+            ).fetchall()
+        top = max(PRICES.values(), key=lambda p: p[1])
+        total = 0.0
+        for row in rows:
+            usage = Usage(*(int(n) for n in row[1:]))
+            price = cost(row[0], usage)
+            total += price if price is not None else sum(n * p for n, p in zip(usage, top, strict=True)) / 1e6
+        return total
+
     def report(self, days: int) -> list[dict[str, Any]]:
         """Rows of the last `days` UTC days, today included, by day, owner and model."""
         with self._db() as conn:

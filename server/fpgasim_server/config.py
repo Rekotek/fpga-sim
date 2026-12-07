@@ -80,6 +80,11 @@ class Limits:
     assistant_tokens_per_day_total: int = 4_000_000  # the whole server per UTC day
     # Model calls in flight on the whole server; one per key or account. They run in their own threads.
     assistant_calls_at_once: int = 4
+    # The agent lab's model relay /v1/llm (decisions 211, 216): only the principals of [llm] principals.
+    # One visitor message of the lab runs up to 24 agent calls of several model calls each.
+    llm_requests_per_minute: int = 120
+    llm_calls_per_owner: int = 4  # in flight for one key or account (429 RATE_LIMITED)
+    llm_calls_at_once: int = 8  # in flight on the whole server (503 BUSY), in the lab's own threads
 
 
 GUARDS = frozenset({"off", "jev", "fake"})
@@ -104,6 +109,25 @@ class AssistantSettings:
 
 
 @dataclass(frozen=True)
+class LlmSettings:
+    """The agent lab's model relay /v1/llm (decisions 211, 216).
+
+    principals are the Principal.limit_id values allowed to use it ("key:judges", "session:<login>"); the
+    others get 403. The daily limits are in US dollars at the prices of usage.PRICES, so that cache reads
+    count at their price; tests put a scripted model in place of the real one.
+    """
+
+    enabled: bool = False
+    key_file: Path = Path("/etc/fpgasim/anthropic-lab.key")
+    models: tuple[str, ...] = ("claude-sonnet-5-5", "claude-haiku-5-5")
+    effort: str = "medium"
+    max_tokens: int = 8000
+    principals: tuple[str, ...] = ()
+    dollars_per_day: float = 3.0  # one principal per UTC day
+    dollars_per_day_total: float = 10.0  # the whole server per UTC day
+
+
+@dataclass(frozen=True)
 class Settings:
     image: str  # build image, for example fpgasim-build:vl5.050-em7.0.0-rt0.1.0
     limits: Limits = field(default_factory=Limits)
@@ -113,6 +137,7 @@ class Settings:
     cors_origins: tuple[str, ...] = ("http://localhost:5173",)  # the site address comes from the deployment
     accounts_db: Path | None = None  # None: <data_dir>/accounts/accounts.db
     assistant: AssistantSettings = field(default_factory=AssistantSettings)
+    llm: LlmSettings = field(default_factory=LlmSettings)
 
     @property
     def accounts_file(self) -> Path:
@@ -169,6 +194,13 @@ def assistant_key_path(env: dict[str, str] | None = None, name: str = "key_file"
     return Path(doc.get("assistant", {}).get(name, getattr(AssistantSettings, name)))
 
 
+def llm_key_path(env: dict[str, str] | None = None) -> Path:
+    """The key file of the lab's model relay without the other settings: setting llm.key_file or the default."""
+    env = dict(os.environ) if env is None else env
+    _, doc = read_config(env)
+    return Path(doc.get("llm", {}).get("key_file", LlmSettings.key_file))
+
+
 def data_dir_path(env: dict[str, str] | None = None) -> Path:
     """The data folder without the other settings: variable FPGASIM_DATA_DIR, setting server.data_dir."""
     env = dict(os.environ) if env is None else env
@@ -201,6 +233,14 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         raise ValueError(f"{path}: assistant.guard — одно из {sorted(GUARDS)}")
     if assistant.get("guard_on_failure", "block") not in ("block", "pass"):
         raise ValueError(f"{path}: assistant.guard_on_failure — block или pass")
+    llm = dict(doc.get("llm", {}))
+    if unknown := sorted(set(llm) - {f.name for f in dataclasses.fields(LlmSettings)}):
+        raise ValueError(f"{path}: неизвестные настройки llm: {unknown}")
+    if "key_file" in llm:
+        llm["key_file"] = Path(llm["key_file"])
+    for name in ("models", "principals"):
+        if name in llm:
+            llm[name] = tuple(llm[name])
     image = env.get("FPGASIM_IMAGE") or server.get("image")
     if not image:
         raise ValueError("не задан образ сборки: переменная FPGASIM_IMAGE или server.image в файле настроек")
@@ -213,4 +253,5 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         cors_origins=cors_origins(env, server),
         accounts_db=accounts_db_path(env),
         assistant=AssistantSettings(**assistant),
+        llm=LlmSettings(**llm),
     )

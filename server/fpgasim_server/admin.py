@@ -16,11 +16,14 @@
     fpgasim-admin assistant guard-key          reads the TypeSafe key of the question check (decision 188) likewise
     fpgasim-admin assistant usage [--days N]  assistant tokens and approximate cost per UTC day and owner
                                               (decision 175); N days including today, 7 by default
+    fpgasim-admin llm key                      reads the Anthropic key of the agent lab's model (decision 216)
+    fpgasim-admin llm usage [--days N]         the lab's tokens and approximate cost, like assistant usage
 
 The key file: variable FPGASIM_KEYS, by default /etc/fpgasim/keys.toml.
 The account database: variable FPGASIM_ACCOUNTS, setting server.accounts_db,
 by default /var/lib/fpgasim/accounts/accounts.db. The utility writes to the same database as the service.
-The assistant counts: <data folder>/assistant/usage.db (variable FPGASIM_DATA_DIR, setting server.data_dir).
+The assistant counts: <data folder>/assistant/usage.db (variable FPGASIM_DATA_DIR, setting server.data_dir);
+the lab's: <data folder>/llm/usage.db.
 """
 
 from __future__ import annotations
@@ -33,7 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .accounts import AccountsError, AccountStore, SchemaTooNew, hash_password, new_password, restore
-from .config import accounts_db_path, assistant_key_path, data_dir_path
+from .config import accounts_db_path, assistant_key_path, data_dir_path, llm_key_path
 from .keys import NAME_RE, KeyRecord, hash_key, new_key, read_keys, write_keys
 from .usage import Usage, UsageStore, cost
 
@@ -106,17 +109,18 @@ def money(value: float | None) -> str:
     return "—" if value is None else f"${value:.4f}"
 
 
-def assistant_key(name: str = "key_file") -> int:
+def assistant_key(name: str = "key_file", target: Path | None = None) -> int:
     """The key goes through standard input, never through the command line or the screen (decision 175).
 
     name "key_file" is the Anthropic key; "guard_key_file" is the TypeSafe key of the question check (decision 188).
+    target is another Anthropic key file: the agent lab's (decision 216).
     """
     key = sys.stdin.read().strip()
     if (name == "key_file" and not key.startswith("sk-ant-")) or not key or any(c.isspace() for c in key):
         expected = "Anthropic (ожидается одна строка, начинается с sk-ant-)" if name == "key_file" else "TypeSafe"
         print(f"на входе не ключ {expected}", file=sys.stderr)
         return 1
-    path = assistant_key_path(name=name)
+    path = target or assistant_key_path(name=name)
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -129,14 +133,18 @@ def assistant_key(name: str = "key_file") -> int:
 
 
 def assistant_command(args: argparse.Namespace) -> int:
-    """Spend report: one line per day, owner and model, then the day's total (decision 175)."""
+    """Spend report: one line per day, owner and model, then the day's total (decision 175).
+
+    The group "llm" is the agent lab's model relay with its own key and counts (decision 216).
+    """
+    lab = args.group == "llm"
     if args.cmd == "key":
-        return assistant_key()
+        return assistant_key(target=llm_key_path()) if lab else assistant_key()
     if args.cmd == "guard-key":
         return assistant_key("guard_key_file")
-    path = data_dir_path() / "assistant" / "usage.db"
+    path = data_dir_path() / ("llm" if lab else "assistant") / "usage.db"
     if not path.exists():
-        print(f"учёта помощника нет: {path}", file=sys.stderr)
+        print(f"учёта {'лаборатории' if lab else 'помощника'} нет: {path}", file=sys.stderr)
         return 1
     store = UsageStore(path, lambda: int(datetime.now(UTC).timestamp() * 1000))
     rows = store.report(args.days)
@@ -181,6 +189,9 @@ def main(argv: list[str] | None = None) -> int:
     assistant.add_parser("usage").add_argument("--days", type=int, default=7)
     assistant.add_parser("key")
     assistant.add_parser("guard-key")
+    llm = sub.add_parser("llm").add_subparsers(dest="cmd", required=True)
+    llm.add_parser("usage").add_argument("--days", type=int, default=7)
+    llm.add_parser("key")
     args = ap.parse_args(argv)
     if args.db is None:
         args.db = accounts_db_path()
@@ -190,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
             return keys_command(args)
         if args.group == "user":
             return user_command(args)
-        if args.group == "assistant":
+        if args.group in ("assistant", "llm"):
             return assistant_command(args)
         return db_command(args)
     except AccountsError as e:
