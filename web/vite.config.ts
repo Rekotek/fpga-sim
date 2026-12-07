@@ -15,6 +15,15 @@ const buildUrl = (process.env.VITE_BUILD_URL ?? "http://localhost:8080").replace
 // The sites that may call check_design (decision 221): FPGASIM_LAB_CALLERS of the site settings.
 const LAB_CALLERS_MARK = "__LAB_CALLERS__";
 const labCallers = process.env.VITE_LAB_CALLERS ?? "";
+// A malformed origin fails the build: in the bridge it would stop every shared action, the examples too.
+for (const origin of labCallers
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean)) {
+  if (!URL.canParse(origin) || new URL(origin).origin !== origin.replace(/\/+$/, "")) {
+    throw new Error(`FPGASIM_LAB_CALLERS: "${origin}" is not an exact origin such as https://site.example`);
+  }
+}
 
 // Headers from public/_headers for vite preview: the end-to-end test setup serves the interface with the same
 // headers as Cloudflare Pages. A block applies to its path ("/x/*" is a prefix, "/*" every path), blocks apply in

@@ -4403,11 +4403,15 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   duty and frequency, the last 2000 characters of the UART, or up to 20 build errors with file and line. 401, 413,
   429 and 503 of the server become short refusals the agent can repeat to the visitor. The action's time limit is
   170 s: a guest build may wait 60 s for a slot and build for 60 s.
+  The longest check on the bench, lesson10_uart for 2000 ms with its build, took 3.4 s of wall time, so the core
+  runs each step to its end. A malformed origin in the setting fails the build of the interface.
 - **Checked.** `e2e/tests/bridge.spec.ts` runs the real path: a page on `127.0.0.1` (another site than `localhost`)
   loads the bridge frame of `localhost` with the runtime's own client, reads the catalog and runs the three actions;
   blink3's LEDs measure 1, 2 and 4 Hz, a broken design returns errors, and no request to the build server carries
   `Authorization`. The test turns off Chromium's Local Network Access check: the caller page is fulfilled by the
   test, so Chromium counts it as a public site loading a frame from loopback; on the web both sites are public.
+- **Not checked yet.** A partner's real model calling these tools, and the front agent's new instruction line
+  (plan step 7, the demo caller); the bench runs guests on with 60 builds a minute for the tests.
 - **Found on the way.** `deploy/deploy-web.sh` checked `connect-src 'self' <build URL>;`, which decision 219's
   provider list broke; it now accepts the build URL followed by a space or ";".
 

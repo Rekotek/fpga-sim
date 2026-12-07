@@ -26,6 +26,10 @@ test("мост лаборатории: другой сайт читает при
     const response = await route.fetch({ url: SITE + url.pathname + url.search });
     await route.fulfill({ response });
   });
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") scripts.push(request.url());
+  });
   const toServer: { url: string; authorization: string | null }[] = [];
   page.on("request", (request) => {
     if (SERVER && request.url().startsWith(SERVER)) {
@@ -94,6 +98,30 @@ test("мост лаборатории: другой сайт читает при
   expect(failed.built).toBe(false);
   expect(failed.errors.length).toBeGreaterThan(0);
 
+  // A press: buttons lights led[0] (pin 15, lit at zero) while S1 is held.
+  type Pin = { pin: number; level: number; toggles: number };
+  const pin15 = async (presses: unknown[]) => {
+    const r = (await run("check_design", { example: "buttons", ms: 4, presses })) as { pins: Pin[] };
+    return r.pins.find((p) => p.pin === 15);
+  };
+  expect(await pin15([])).toMatchObject({ toggles: 0, level: 1 });
+  expect(await pin15([{ button: "s1", at_ms: 1, for_ms: 2 }])).toMatchObject({ toggles: 2, level: 1 });
+  expect(
+    await run("check_design", { example: "buttons", ms: 4, presses: [{ button: "s9", at_ms: 1, for_ms: 1 }] }),
+  ).toMatchObject({ ok: false });
+  // The UART: uart_hello sends its line at the first clock and every second.
+  const hello = (await run("check_design", { example: "uart_hello", ms: 1100 })) as { uart: string };
+  expect(hello.uart).toBe("Hello, FPGA SIM!\r\nHello, FPGA SIM!\r\n");
+
+  // Wall time of the longest check on a lesson: a turn of the caller's runtime has 90 s.
+  const started = Date.now();
+  expect(await run("check_design", { example: "lesson10_uart", ms: 2000 })).toMatchObject({ ok: true, built: true });
+  const wallMs = Date.now() - started;
+  console.log(`check_design lesson10_uart 2000 ms: ${String(wallMs)} ms of wall time`);
+  expect(wallMs).toBeLessThan(30_000);
+
+  // The frame never loads the page's own entry: it has no app, store or saved credential.
+  expect(scripts.filter((url) => /\/assets\/index-[^/]*\.js$/.test(url))).toEqual([]);
   expect(toServer.length).toBeGreaterThan(0);
   expect(toServer.filter((r) => r.authorization !== null)).toEqual([]);
 });
