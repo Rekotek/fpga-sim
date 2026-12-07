@@ -24,7 +24,8 @@ Version 1 is complete: the stages of spec section 12 are done. Work now follows 
    what was postponed and why.
 5. Record every decision that is not in the spec in `docs/decisions.md`, with the date and the reason,
    and add a line to its table of contents.
-6. A change in `web/`, `examples/`, `boards/`, `parts/` or `spec/` reaches the production URL after
+6. A change in `web/`, `examples/`, `boards/`, `parts/`, `spec/`, `agentic/site/` or `third_party/agentic-web/runtime/`
+   (the agent lab's files, decision 219) reaches the production URL after
    `make deploy-web`; a change in `core/` or `server/` after `make deploy-server`. A change in `boards/`
    needs both deployments: the interface and the server (it is in the image) both read the board file.
    A change in `core/` needs a new `core/VERSION`: otherwise the server serves the build cache made with

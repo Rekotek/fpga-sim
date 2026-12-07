@@ -21,6 +21,9 @@
 | `examples/` | Примеры проектов с ожиданиями `expect.json` |
 | `tools/` | Замер (`bench/`), проверка форматов (`spec/`), примеры в обычной сборке (`native/`) и в Node (`headless/`), локальный сервер (`dev/`) |
 | `deploy/` | Выкладка сервера сборки на VPS; порядок — `docs/deploy-server.md` |
+| `e2e/` | Сквозные тесты (Playwright) |
+| `agentic/` | Сеть агентов лаборатории и действия сайта (`make agentic`) |
+| `third_party/` | Чужой код: навык agentify-website и его среда исполнения |
 
 ## Проверка
 
