@@ -144,6 +144,8 @@ Cloudflare Pages. The steps are in `docs/deploy-server.md` and `docs/deploy-web.
 | `tools/` | Benchmarks, format checks, native and Node runners, local server |
 | `deploy/` | Deployment of the build server to a VPS |
 | `e2e/` | End-to-end tests (Playwright) |
+| `agentic/` | The agent lab's network and site actions (`make agentic`) |
+| `third_party/` | Vendored code: the agentify-website skill and its runtime |
 
 ## Documents
 
