@@ -293,6 +293,20 @@ Restart as above; `/v1/info` shows `llm.enabled` and, for the caller, `llm.allow
 ssh <host> '/opt/fpgasim/deploy/fpgasim-admin llm usage'
 ```
 
+## Builds without an account (decision 220)
+
+The `[guest]` section of `/etc/fpgasim/config.toml` admits `/v1/check`, `/v1/build` and the build files without a key
+or session. It is off by default; `enabled = false` (or no section) turns it off again after a restart. Optional
+keys and their defaults: `builds_per_minute = 3`, `checks_per_minute = 30`, `builds_per_day = 40` (builds that took a
+job), `jobs_at_once = 1`, `jobs_waiting = 4`, `max_project_bytes = 1048576`. `/v1/health` shows `guest`.
+
+A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
+Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
+accounts spec section 3.6 are shared the same way). Before turning guests on, give nginx the visitor's address:
+the commented block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP` with
+`set_real_ip_from` for Cloudflare's ranges, `https://www.cloudflare.com/ips-v4` and `ips-v6`). Turn guests on first
+on the staging server, and on production only after the load run there.
+
 ## Checking a build on the VPS
 
 The key is passed through an environment variable. It stays out of the shell history if the command

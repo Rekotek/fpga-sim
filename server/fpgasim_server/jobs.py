@@ -64,21 +64,35 @@ class FairSlots:
     the key or the account, as with the per-minute limits (decision 121).
     """
 
-    def __init__(self, capacity: int) -> None:
+    def __init__(self, capacity: int, guests_at_once: int = 0, guests_waiting: int = 0) -> None:
         self.capacity = capacity
+        # Guests (decision 220, owners "guest:…"): at most guests_at_once run, at most guests_waiting wait, and a
+        # freed slot goes to a guest only when no account waits.
+        self.guests_at_once = guests_at_once
+        self.guests_waiting = guests_waiting
         self.running: dict[str, int] = {}
         self._busy = 0
+        self._guests = 0  # guest jobs running
         self._waiting: list[tuple[str, asyncio.Future[None]]] = []
 
     def full(self) -> bool:
         return self._busy >= self.capacity
 
+    def _can_take(self, owner: str) -> bool:
+        return not self.full() and (not is_guest(owner) or self._guests < self.guests_at_once)
+
     async def acquire(self, owner: str, timeout: float) -> None:
-        """A slot for the owner's job; TimeoutError if no slot came within timeout seconds."""
-        # A free slot with a non-empty queue does not happen: release hands it to a waiter at once.
-        if not self.full():
+        """A slot for the owner's job; TimeoutError if no slot came within timeout seconds.
+
+        Busy at once for a guest when guests_waiting guests already wait.
+        """
+        # A free slot with a waiting account does not happen: release hands it to a waiter at once. A guest may
+        # wait while a slot is free: guests_at_once guests already run.
+        if self._can_take(owner):
             self._take(owner)
             return
+        if is_guest(owner) and sum(is_guest(o) for o, _ in self._waiting) >= self.guests_waiting:
+            raise Busy
         entry = (owner, asyncio.get_running_loop().create_future())
         self._waiting.append(entry)
         try:
@@ -93,20 +107,35 @@ class FairSlots:
 
     def release(self, owner: str) -> None:
         self._busy -= 1
+        if is_guest(owner):
+            self._guests -= 1
         left = self.running[owner] - 1
         if left:
             self.running[owner] = left
         else:
             del self.running[owner]
         while self._waiting and not self.full():
-            index = next((i for i, (o, _) in enumerate(self._waiting) if o not in self.running), 0)
+            # Accounts first, then guests while guest slots are left; in each, owners without running jobs first.
+            order = [i for i, (o, _) in enumerate(self._waiting) if not is_guest(o)]
+            if self._guests < self.guests_at_once:
+                order += [i for i, (o, _) in enumerate(self._waiting) if is_guest(o)]
+            if not order:
+                break
+            index = next((i for i in order if self._waiting[i][0] not in self.running), order[0])
             waiter, future = self._waiting.pop(index)
             self._take(waiter)
             future.set_result(None)
 
     def _take(self, owner: str) -> None:
         self._busy += 1
+        if is_guest(owner):
+            self._guests += 1
         self.running[owner] = self.running.get(owner, 0) + 1
+
+
+def is_guest(owner: str) -> bool:
+    """A guest's job (decision 220): its owner is Principal.limit_id "guest:<address hash>"."""
+    return owner.startswith("guest:")
 
 
 @dataclass
@@ -193,7 +222,9 @@ class JobRunner:
         # directly; it does not need access to the parent.
         os.chmod(self.jobs_dir, 0o700)
         self.cleanup_leftovers()
-        self._slots = FairSlots(settings.limits.concurrent_jobs)
+        self._slots = FairSlots(
+            settings.limits.concurrent_jobs, settings.guest.jobs_at_once, settings.guest.jobs_waiting
+        )
         self.stats = JobStats()
 
     def cleanup_leftovers(self) -> None:

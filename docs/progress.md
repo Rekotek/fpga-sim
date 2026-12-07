@@ -318,6 +318,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   account `user`, which `sync.spec.ts` expects empty (the test now makes its own account), and `stage11.spec.ts`
   expected nothing after the build server in `connect-src` (it now checks the exact provider list). Not checked: a real model
   (staging, step 6) and Cloudflare Pages' handling of `_headers` (first deployment).
+- **2026-12-07.** Hackathon plan step 6, first part (decision 220): builds without an account (`[guest]`, off by
+  default) on `/v1/check`, `/v1/build` and the build files; a guest class in the job queue; `/v1/health` gives
+  `guest`; the nginx example shows how to take the visitor's address behind Cloudflare. Checked: `server/tests/
+  test_guest.py` and the queue test of `test_units.py`. Postponed: the interface's guest entry (the page still shows
+  the sign-in screen without a credential), pre-building the examples and lessons after a deployment, and a daily
+  summary of guest builds in the deploy log; turning guests on (staging first, after the nginx change).
 
 ## Deployments
 

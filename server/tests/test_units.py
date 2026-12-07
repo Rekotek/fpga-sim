@@ -13,11 +13,12 @@ from pathlib import Path
 
 import pytest
 from fpgasim_server import admin
+from fpgasim_server.api import guest_owner
 from fpgasim_server.cache import BuildCache, copy_untrusted, read_untrusted
 from fpgasim_server.config import Limits, Settings, load_settings
 from fpgasim_server.cst import parse_cst
 from fpgasim_server.diagnostics import load_gowin_primitives, parse_verilator
-from fpgasim_server.jobs import FairSlots
+from fpgasim_server.jobs import Busy, FairSlots
 from fpgasim_server.keys import KeyStore, read_keys
 from fpgasim_server.resolve import _canonical, bind, find_modules, order_ports, resolve, resolve_testbench, strip_code
 
@@ -642,3 +643,54 @@ def test_fair_slots_fifo_among_equals_and_timeout() -> None:
         assert slots.running == {} and not slots.full()
 
     asyncio.run(run())
+
+
+# --- Guests (decision 220) -----------------------------------------------------------
+
+
+def test_гость_ждёт_за_учётными_записями_и_очередь_гостей_ограничена() -> None:
+    async def run() -> list[str]:
+        slots = FairSlots(2, guests_at_once=1, guests_waiting=1)
+        order: list[str] = []
+        await slots.acquire("guest:1", 1)
+        g2 = asyncio.create_task(slots.acquire("guest:2", 1))  # a free slot, but one guest already runs
+        await asyncio.sleep(0)
+        assert not g2.done() and slots.running == {"guest:1": 1}
+        with pytest.raises(Busy):
+            await slots.acquire("guest:3", 1)  # one guest already waits
+        await slots.acquire("key:a", 1)  # an account takes the free slot past the waiting guest
+        assert slots.full()
+
+        async def wait(owner: str) -> None:
+            await slots.acquire(owner, 1)
+            order.append(owner)
+
+        b = asyncio.create_task(wait("key:b"))  # queued after the guest
+        await asyncio.sleep(0)
+        slots.release("guest:1")
+        assert slots.running == {"key:a": 1, "key:b": 1}  # the account goes first
+        await b
+        slots.release("key:a")
+        await g2
+        assert slots.running == {"key:b": 1, "guest:2": 1}
+        return order
+
+    assert asyncio.run(run()) == ["key:b"]
+
+
+def test_имя_гостя_по_адресу_ipv6_по_сети_64() -> None:
+    assert guest_owner("2001:db8:1:2::5") == guest_owner("2001:db8:1:2:ffff::1")
+    assert guest_owner("2001:db8:1:2::5") != guest_owner("2001:db8:1:3::5")
+    assert guest_owner("203.0.113.5") != guest_owner("203.0.113.6")
+    assert len(guest_owner("203.0.113.5")) == 16 and "203" not in guest_owner("203.0.113.5")
+
+
+def test_настройки_гостя(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    config.write_text("[guest]\nenabled = true\nbuilds_per_day = 5\n", encoding="utf-8")
+    settings = load_settings({"FPGASIM_CONFIG": str(config), "FPGASIM_IMAGE": "x:vl5.050-em7.0.0-rt0.1.0"})
+    assert settings.guest.enabled and settings.guest.builds_per_day == 5 and settings.guest.jobs_at_once == 1
+    assert not load_settings({"FPGASIM_CONFIG": str(tmp_path / "none"), "FPGASIM_IMAGE": "x"}).guest.enabled
+    config.write_text("[guest]\nbuilds = 5\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="guest"):
+        load_settings({"FPGASIM_CONFIG": str(config), "FPGASIM_IMAGE": "x"})

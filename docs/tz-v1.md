@@ -1131,9 +1131,9 @@ There are two images (decision 30): `fpgasim-tools:vl…-em…` with the tools (
 
 ### 8.3. Operations
 
-All requests and responses are JSON. Except for `/v1/health` and `/v1/auth/login`, the header `Authorization: Bearer <key or session token>` is needed. The server looks the value up first among the sessions, then among the keys (`docs/tz-accounts.md`, section 2.3).
+All requests and responses are JSON. Except for `/v1/health` and `/v1/auth/login`, the header `Authorization: Bearer <key or session token>` is needed. The server looks the value up first among the sessions, then among the keys (`docs/tz-accounts.md`, section 2.3). When `[guest] enabled = true` (decision 220), `POST /v1/check`, `POST /v1/build` and `GET /v1/artifacts/…` of a build also take a request without the header: a guest, named by a hash of the visitor's address (an IPv6 address by its /64 network). A header with an unknown value is 401 as before; every other operation is 401 for a guest, the testbench and its waveform file included.
 
-**`GET /v1/health`** → `{ "status": "ok" }`. No key.
+**`GET /v1/health`** → `{ "status": "ok", "guest": bool }`: `guest` says builds without an account are on (decision 220). No key.
 
 **`GET /v1/info`** → versions (`toolchain`, `runtime`, `verilator`, `emscripten`, `protocol`), the limits in effect, `owner` (the login for a session, the owner name for a key), `auth` (`session` or `key`), `user` (the account for a session, `null` for a key) `assistant` (`{ "enabled": bool, "model": string | null }`, decision 175) and `llm` (`{ "enabled": bool, "allowed": bool }`: the agent lab's model relay is on, and the caller may use it; decision 216).
 
@@ -1263,6 +1263,9 @@ Failed builds are cached too (messages without files), except for failures that 
 | Lab model spend per UTC day | $3 for one allowed key or account, $10 for the server, at the prices of `server/fpgasim_server/usage.py` (cache reads at their price) |
 | Lab model calls in flight | 4 per key or account (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
 
+| Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds a UTC day that took a job (a build from the cache is not counted; 429 `RATE_LIMITED`); a project of at most 1 MB |
+| Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; a freed slot goes to a guest only when no key or account waits |
+
 The "from one key" limits also apply to an account: the count is kept separately for each key and each account (decision 121). The limits for login, session, projects on the server and account operations are in section 3.6 of `docs/tz-accounts.md` and decisions 121 and 127.
 
 The values are in `/etc/fpgasim/config.toml` and are returned in `/v1/info`.
@@ -1278,7 +1281,7 @@ The values are in `/etc/fpgasim/config.toml` and are returned in `/v1/info`.
 
 ### 8.7. Log
 
-One JSON line per request: time, the key owner or login (`owner`), the sign-in kind (`auth`: `session`, `key` or `null`), operation, `buildId`, cache hit, duration, outcome, project size. Sources are not written to the log. An `assistant` line has `model`, `tokensIn`, `tokensOut`, `cacheRead`, `cacheWrite` and `stopReason`, and for a checked question `guard` (`pass`, the refusal reason or `failed: …`) and `guardScores` (the Jev probabilities); questions, answers and tool results are not written. An `llm` line (decision 216) has the same token fields and `model`; the conversation is not written. The log goes to the container's standard output. The operations of accounts and projects on the server and their fields are in section 3.7 of `docs/tz-accounts.md` and decision 129; the lines of the maintenance task (`trash-purge`, `backup`) are in decision 128. Passwords, session tokens and file contents do not go to the log.
+One JSON line per request: time, the key owner or login (`owner`), the sign-in kind (`auth`: `session`, `key`, `guest` (decision 220; `owner` is then the address hash, the address is not written) or `null`), operation, `buildId`, cache hit, duration, outcome, project size. Sources are not written to the log. An `assistant` line has `model`, `tokensIn`, `tokensOut`, `cacheRead`, `cacheWrite` and `stopReason`, and for a checked question `guard` (`pass`, the refusal reason or `failed: …`) and `guardScores` (the Jev probabilities); questions, answers and tool results are not written. An `llm` line (decision 216) has the same token fields and `model`; the conversation is not written. The log goes to the container's standard output. The operations of accounts and projects on the server and their fields are in section 3.7 of `docs/tz-accounts.md` and decision 129; the lines of the maintenance task (`trash-purge`, `backup`) are in decision 128. Passwords, session tokens and file contents do not go to the log.
 
 ## 9. Interface
 

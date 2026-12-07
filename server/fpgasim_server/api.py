@@ -13,6 +13,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import hashlib
+import ipaddress
 import json
 import sys
 import time
@@ -161,16 +163,33 @@ class SyncRequest(Strict):
 
 @dataclasses.dataclass(frozen=True)
 class Principal:
-    """Who sent the request: an account session or a key (accounts spec section 2.3, docs/tz-accounts.md)."""
+    """Who sent the request: an account session, a key (accounts spec section 2.3, docs/tz-accounts.md) or a guest
+    without the Authorization header (decision 220)."""
 
-    auth: Literal["session", "key"]
-    owner: str  # login for a session, owner name for a key
+    auth: Literal["session", "key", "guest"]
+    owner: str  # login for a session, owner name for a key, address hash for a guest
     session: str | None = None  # SHA-256 of the session token
 
     @property
     def limit_id(self) -> str:
         """Request counters: a key and an account with the same name are counted separately."""
         return f"{self.auth}:{self.owner}"
+
+
+def request_address(request: Request) -> str:
+    """The visitor's address: X-Real-IP set by nginx (the service listens only on 127.0.0.1), else the peer."""
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else "")
+
+
+def guest_owner(address: str) -> str:
+    """A guest's name (decision 220): a hash of the address; an IPv6 address counts by its /64 network, which one
+    subscriber usually has whole. The address itself is not kept or logged."""
+    try:
+        ip = ipaddress.ip_address(address.strip())
+        key = str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else str(ip)
+    except ValueError:
+        key = address.strip()[:64]
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
 def error_response(status: int, code: str, text: str, values: dict[str, str | int] | None = None) -> JSONResponse:
@@ -232,6 +251,10 @@ class Service:
         self.runner = JobRunner(settings)
         self.gowin = load_gowin_primitives(settings.share_dir)
         self._recent: dict[str, deque[float]] = {}
+        self._swept = time.monotonic()
+        # Guest builds that took a job, per UTC day (decision 220): {owner: count} of the day in guest_day.
+        self.guest_day = ""
+        self.guest_builds: dict[str, int] = {}
         self._inflight: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._purged_day: str | None = None  # day (UTC) of the last trash cleanup
         # The assistant (decision 175): None when it is off or has no key; tests put a fake model here.
@@ -254,11 +277,14 @@ class Service:
 
     # --- Request checks -------------------------------------------------------------
 
-    def principal(self, request: Request, record: dict[str, Any]) -> Principal:
+    def principal(self, request: Request, record: dict[str, Any], guest: bool = False) -> Principal:
         """The Authorization header value is looked up first among sessions, then among keys.
 
-        A failure of the account database does not break key login: the cause goes to the log.
+        A failure of the account database does not break key login: the cause goes to the log. guest=True: a request
+        without the header is a guest when [guest] is on (decision 220); a header with an unknown value stays 401.
         """
+        if guest and self.settings.guest.enabled and "authorization" not in request.headers:
+            return Principal("guest", guest_owner(request_address(request)))
         scheme, _, value = request.headers.get("authorization", "").partition(" ")
         value = value.strip()
         if scheme.lower() == "bearer" and value:
@@ -293,6 +319,7 @@ class Service:
         Login, password and user operations have their own count (accounts spec section 3.6, docs/tz-accounts.md).
         """
         limits = self.settings.limits
+        guests = self.settings.guest
         # A testbench takes the job queue like a build: the same limit, its own count.
         limit = {
             "check": limits.checks_per_minute,
@@ -301,13 +328,33 @@ class Service:
             "assistant": limits.assistant_requests_per_minute,
             "llm": limits.llm_requests_per_minute,
         }.get(op, limits.builds_per_minute)
+        if owner.startswith("guest:"):
+            limit = guests.checks_per_minute if op == "check" else guests.builds_per_minute
         now = time.monotonic()
+        if now - self._swept >= 60:
+            # Counters of owners idle for a minute go: guests are many and come once (decision 220).
+            self._swept = now
+            for name in [n for n, q in self._recent.items() if not q or now - q[-1] >= 60]:
+                del self._recent[name]
         recent = self._recent.setdefault(f"{op}:{owner}", deque())
         while recent and now - recent[0] >= 60:
             recent.popleft()
         if len(recent) >= limit:
             raise ApiError(429, "RATE_LIMITED", "Слишком много запросов за минуту, подождите")
         recent.append(now)
+
+    def guest_day_check(self, owner: str) -> None:
+        """429 when a guest has used its builds of the UTC day (decision 220)."""
+        day = datetime.now(UTC).strftime("%Y-%m-%d")
+        if day != self.guest_day:
+            self.guest_day, self.guest_builds = day, {}
+        if self.guest_builds.get(owner, 0) >= self.settings.guest.builds_per_day:
+            raise ApiError(
+                429, "RATE_LIMITED", "Сборки без входа на сегодня кончились, войдите или подождите до завтра"
+            )
+
+    def guest_day_add(self, owner: str) -> None:
+        self.guest_builds[owner] = self.guest_builds.get(owner, 0) + 1
 
     @contextlib.asynccontextmanager
     async def password_turn(self, login: str, address: str) -> AsyncIterator[None]:
@@ -468,9 +515,11 @@ class Service:
         return {"backup": made.name} if made is not None else {}
 
     async def read_project[R: (BuildRequest, TestbenchRequest)](
-        self, request: Request, model: type[R] = BuildRequest
+        self, request: Request, model: type[R] = BuildRequest, guest: bool = False
     ) -> tuple[R, dict[str, str], int]:
         limits = self.settings.limits
+        if guest:
+            limits = dataclasses.replace(limits, max_project_bytes=self.settings.guest.max_project_bytes)
         # A JSON body is larger than the project: control and non-ASCII characters may be written through \u.
         max_body = limits.max_project_bytes * 6 + 1024 * 1024
         declared = request.headers.get("content-length", "")
@@ -819,12 +868,15 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             "projectBytes": None,
         }
 
-    async def logged(request: Request, op: str, handler: Handler, auth: bool = True, plain: bool = False) -> Response:
+    async def logged(
+        request: Request, op: str, handler: Handler, auth: bool = True, plain: bool = False, guest: bool = False
+    ) -> Response:
         """One log line per request (spec section 8.7, accounts spec section 3.7, docs/tz-accounts.md).
 
         Sources, passwords and session tokens are not written to the log. auth=False is an operation without the
         Authorization header (login). A handler may return a ready response. plain=True answers errors with a
-        text/plain body in English (/v1/llm, decision 216).
+        text/plain body in English (/v1/llm, decision 216). guest=True admits a request without the header as a
+        guest when [guest] is on (decision 220).
         """
 
         def failure(status: int, code: str, text: str, values: dict[str, str | int] | None = None) -> Response:
@@ -837,7 +889,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         try:
             principal = None
             if auth:
-                principal = service.principal(request, record)
+                principal = service.principal(request, record, guest)
                 record["owner"], record["auth"] = principal.owner, principal.auth
             body = await handler(record, principal)
             if isinstance(body, Response):
@@ -872,8 +924,9 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         return response
 
     @app.get("/v1/health")
-    async def health() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health() -> dict[str, Any]:
+        # guest: builds without an account are on (decision 220); the page offers them without a credential.
+        return {"status": "ok", "guest": settings.guest.enabled}
 
     @app.get("/v1/info")
     async def info(request: Request) -> JSONResponse:
@@ -911,7 +964,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         return principal
 
     def client_address(request: Request) -> str:
-        return request.headers.get("x-real-ip") or (request.client.host if request.client else "")
+        return request_address(request)
 
     @app.post("/v1/auth/login")
     async def login(request: Request) -> JSONResponse:
@@ -1137,13 +1190,13 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any]:
             assert principal is not None
             service.rate_limit(principal.limit_id, "check")
-            req, files, record["projectBytes"] = await service.read_project(request)
+            req, files, record["projectBytes"] = await service.read_project(request, guest=principal.auth == "guest")
             res = await service.resolve(req, files)
             record["buildId"] = res.build_id
             meta = None if res.failed else await service.check_meta(res, principal.limit_id)
             return service.response(res, meta)
 
-        return await logged(request, "check", handler)
+        return await logged(request, "check", handler, guest=True)
 
     @app.post("/v1/assistant")
     async def assistant(request: Request) -> JSONResponse:
@@ -1321,14 +1374,19 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any]:
             assert principal is not None
             service.rate_limit(principal.limit_id, "build")
+            guest = principal.auth == "guest"
+            if guest:
+                service.guest_day_check(principal.limit_id)
             note_build(principal, record)
-            req, files, record["projectBytes"] = await service.read_project(request)
+            req, files, record["projectBytes"] = await service.read_project(request, guest=guest)
             res = await service.resolve(req, files)
             record["buildId"] = res.build_id
             meta: dict[str, Any] | None = None
             cached = False
             if not res.failed:
                 meta, cached = await service.build_meta(res, principal.limit_id)
+                if guest and not cached:
+                    service.guest_day_add(principal.limit_id)
             record["cached"] = cached
             body = service.response(res, meta)
             body = {"status": body["status"], "buildId": res.build_id, "cached": cached, **body}
@@ -1337,7 +1395,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 body["artifacts"] = {"wasm": f"{base}/sim.wasm", "js": f"{base}/sim.mjs"}
             return body
 
-        return await logged(request, "build", handler)
+        return await logged(request, "build", handler, guest=True)
 
     @app.post("/v1/testbench")
     async def testbench(request: Request) -> JSONResponse:
@@ -1357,8 +1415,12 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         record["buildId"] = build_id[:64]
         response: Response
         try:
-            principal = service.principal(request, record)
+            principal = service.principal(request, record, guest=True)
             record["owner"], record["auth"] = principal.owner, principal.auth
+            if build_id.startswith("tb-") and principal.auth == "guest":
+                # A guest runs no testbench; build files are named by the input hash, which a guest knows only
+                # from its own build (decision 220).
+                raise ApiError(401, "UNAUTHORIZED", "Нужен действующий сеанс или ключ")
             if build_id.startswith("tb-"):
                 # The testbench waveform file is kept for an hour (spec section 8.3).
                 path = await asyncio.to_thread(service.testbenches.get, build_id, name)
