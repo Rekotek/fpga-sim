@@ -116,7 +116,7 @@ export class SiteActions {
         required: ["action"],
         properties: {
           action: { type: "string", enum: ["run_for", "run", "pause", "reset"] },
-          ms: { type: "number", exclusiveMinimum: 0, maximum: 5000, description: "Simulated milliseconds for run_for, 1000 by default." },
+          ms: { type: "number", minimum: 1, maximum: 5000, description: "Simulated milliseconds for run_for, 1000 by default." },
         },
       },
     },
@@ -131,7 +131,7 @@ export class SiteActions {
         properties: {
           button: { type: "string" },
           action: { type: "string", enum: ["click", "press", "release"] },
-          ms: { type: "number", exclusiveMinimum: 0, maximum: 5000, description: "How long a click holds, 100 by default." },
+          ms: { type: "number", minimum: 1, maximum: 5000, description: "How long a click holds, 100 by default." },
         },
       },
     },
@@ -146,7 +146,7 @@ export class SiteActions {
         required: ["text"],
         properties: {
           text: { type: "string", maxLength: 256 },
-          ms: { type: "number", exclusiveMinimum: 0, maximum: 5000 },
+          ms: { type: "number", minimum: 1, maximum: 5000 },
         },
       },
     },
@@ -161,7 +161,7 @@ export class SiteActions {
         required: ["signals"],
         properties: {
           signals: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 16 },
-          ms: { type: "number", exclusiveMinimum: 0, maximum: 5000, description: "1000 by default." },
+          ms: { type: "number", minimum: 1, maximum: 5000, description: "1000 by default." },
           max_changes: { type: "integer", minimum: 1, maximum: 500, description: "Changes per signal, 100 by default." },
         },
       },

@@ -114,10 +114,11 @@ class LlmSettings:
 
     principals are the Principal.limit_id values allowed to use it ("key:judges", "session:<login>"); the
     others get 403. The daily limits are in US dollars at the prices of usage.PRICES, so that cache reads
-    count at their price; tests put a scripted model in place of the real one.
+    count at their price. model "fake" is the scripted model of the tests and the local bench (decision 219).
     """
 
     enabled: bool = False
+    model: str = "anthropic"
     key_file: Path = Path("/etc/fpgasim/anthropic-lab.key")
     models: tuple[str, ...] = ("claude-sonnet-5-5", "claude-haiku-5-5")
     effort: str = "medium"
@@ -238,6 +239,8 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         raise ValueError(f"{path}: неизвестные настройки llm: {unknown}")
     if "key_file" in llm:
         llm["key_file"] = Path(llm["key_file"])
+    if llm.get("model", "anthropic") not in ("anthropic", "fake"):
+        raise ValueError(f"{path}: llm.model — anthropic или fake")
     for name in ("models", "principals"):
         if name in llm:
             llm[name] = tuple(llm[name])

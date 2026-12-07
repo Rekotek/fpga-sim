@@ -22,7 +22,7 @@
   "llm_router": {
     "base_url": "__BUILD_URL__/v1/llm",
     "mock": false,
-    "byok_router": "__BUILD_URL__/v1/llm"
+    "byok_router": "https://openrouter.ai/api/v1"
   },
   "allowed_peers": [],
   "peer_policy": {
@@ -37,9 +37,7 @@
     "available": false,
     "reason": "This is a static bundle; a public MCP facade requires an application host."
   },
-  "theme": {
-    "primary": "#2563eb"
-  },
+  "theme": {},
   "linking": {
     "protocol": "nsdeploy-link/v1",
     "exports": [

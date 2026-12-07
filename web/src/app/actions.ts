@@ -789,7 +789,13 @@ async function checkCredential(credential: Credential): Promise<void> {
       set({ access: { kind: "key", owner: info.owner }, pendingLogin: null });
       stopSync();
     }
-    set({ authStatus: "ok", owner: info.owner, serverOk: true, assistant: info.assistant ?? null });
+    set({
+      authStatus: "ok",
+      owner: info.owner,
+      serverOk: true,
+      assistant: info.assistant ?? null,
+      llm: info.llm ?? null,
+    });
   } catch (e) {
     client = null;
     if (e instanceof ServerError && e.status === 401) {
@@ -805,10 +811,18 @@ async function checkCredential(credential: Credential): Promise<void> {
         owner: null,
         pendingLogin: null,
         assistant: null,
+        llm: null,
       });
     } else {
       // The server did not answer: the sign-in data is not rejected, the saved data stays, the check can be repeated.
-      set({ authStatus: "unreachable", authProblem: "unreachable", owner: null, serverOk: false, assistant: null });
+      set({
+        authStatus: "unreachable",
+        authProblem: "unreachable",
+        owner: null,
+        serverOk: false,
+        assistant: null,
+        llm: null,
+      });
     }
   }
   await refreshProjects();

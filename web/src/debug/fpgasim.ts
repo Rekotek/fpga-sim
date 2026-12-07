@@ -33,6 +33,7 @@ import { listExamples } from "../project/assets";
 import type { DebugApi } from "./api";
 import { useConversation } from "../assistant/conversation";
 import { lab } from "../lab/live";
+import { labChat } from "../lab/chat";
 
 declare global {
   interface Window {
@@ -299,6 +300,7 @@ export const api: DebugApi = {
       error: turn.error,
     })),
   lab: () => lab.calls.map((c) => ({ ...c })),
+  labChat: () => ({ ...labChat }),
   editor() {
     const dirty = useApp
       .getState()

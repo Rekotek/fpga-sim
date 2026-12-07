@@ -26,6 +26,7 @@ import { StatusBar } from "./StatusBar";
 import { TopBar } from "./TopBar";
 import { WavePanel } from "./WavePanel";
 import { AssistantPanel } from "../assistant/AssistantPanel";
+import { LabPanel } from "../lab/LabPanel";
 import { diagnosticLevel } from "./diagnostics";
 import { FolderBanner } from "./FolderBanner";
 import { FolderNotice } from "./FolderNotice";
@@ -155,7 +156,12 @@ function BottomPanel() {
   const terminal = tab.startsWith("terminal:") ? uarts.find((p) => `terminal:${p.id}` === tab) : undefined;
   // The tab's part was removed or disabled: the messages show.
   const fixed =
-    tab === "nets" || tab === "signals" || tab === "waves" || tab === "testbench" || (assistant && tab === "assistant");
+    tab === "nets" ||
+    tab === "signals" ||
+    tab === "waves" ||
+    tab === "testbench" ||
+    tab === "lab" ||
+    (assistant && tab === "assistant");
   const shown: BottomTab = fixed || terminal ? tab : "messages";
   const tabs: { id: BottomTab; testid: string; label: ReactNode }[] = [
     {
@@ -185,6 +191,7 @@ function BottomPanel() {
     { id: "waves", testid: "tab-waves", label: t("waves.title") },
     { id: "testbench", testid: "tab-testbench", label: t("testbench.title") },
     ...(assistant ? [{ id: "assistant" as BottomTab, testid: "tab-assistant", label: t("assistant.title") }] : []),
+    { id: "lab", testid: "tab-lab", label: t("lab.title") },
     ...uarts.map((p) => ({
       id: `terminal:${p.id}` as BottomTab,
       testid: `tab-terminal-${p.id}`,
@@ -206,7 +213,7 @@ function BottomPanel() {
             )}
             onClick={() => {
               useApp.setState({ bottomTab: item.id });
-              if (item.id === "assistant") {
+              if (item.id === "assistant" || item.id === "lab") {
                 setLayout(assistantLayout(useApp.getState().layout, { width: innerWidth, height: innerHeight }));
               }
             }}
@@ -229,6 +236,8 @@ function BottomPanel() {
           <TestbenchPanel />
         ) : shown === "assistant" ? (
           <AssistantPanel />
+        ) : shown === "lab" ? (
+          <LabPanel />
         ) : (
           <MessagesPanel />
         )}

@@ -1346,6 +1346,7 @@ The mark "changed since build" is set when the project files or the design setti
 | UART terminal | One tab for each UART part |
 | Testbench | File choice, "Run", text output, the "Show waveform" button |
 | Assistant | Shown when `/v1/info` says the assistant is on (decision 175). A line that the question and the project files go to Anthropic and the question also to TypeSafe for the check (decision 188); the conversation with answers in Markdown and the tokens of each answer; the step in progress ("Reading a file…") and the tools used under each answer (decision 178); "Stop", "New conversation". The conversation lives in memory and belongs to the open project: closing or opening a project and reloading the page clear it |
+| Agent lab | The chat of the agentic web runtime with the network `fpga_lab` (decisions 211, 218, 219). Its interface is the runtime's, in English. The agents act on the page through `window.fpgasimLab` (section 9.7); only a file change asks first, in a dialog. A visitor whose key or session `/v1/info` allows on `/v1/llm` (`llm.allowed`) chats on the server's model; others set their own AI provider in the runtime's settings. The chat boots when the tab is first opened and lives until the page reloads: a tab switch, or a failed build that opens the messages, does not end a turn |
 | Status bar | The simulation state, simulation time, clock cycle number, build result, a permanent note about the limitations with a link to the explanation |
 
 **Screen 3. Users.** For the administrator only, opened from the account menu: a table of accounts and actions on them (section 5.6 of `docs/tz-accounts.md`, decision 133).
@@ -1432,6 +1433,7 @@ In the development build and with the parameter `?debug=1`, the object `window._
 | `terminalInput(part)` | The terminal input line: the "Hex" box and the invalid fragment of the codes (decision 197) |
 | `assistant()` | The assistant's conversation: question, answer, tools used, tokens, error |
 | `lab()` | The agent lab's operation calls through `window.fpgasimLab`: name, success, refusal reason, duration (decision 217) |
+| `labChat()` | The agent lab's chat: state (`idle`, `booting`, `ready`, `failed`), whether `/v1/llm` serves the visitor, the boot error (decision 219) |
 | `pins()` | Pins of the board drawing: number, status, level, point on the drawing |
 | `parts()` | Project parts: name, type, pins, origin (board or breadboard), whether enabled |
 | `cell(x, y)` | The center of a breadboard field cell on the drawing |
@@ -1473,6 +1475,7 @@ file of the visitor's own project, then a save). Writes run one at a time; simul
 - The static files include the board files, the part descriptions, the message table and the examples.
 - The file `web/public/_headers` sets the content security policy: scripts only from itself plus `'wasm-unsafe-eval'` and `blob:` (for the core module and the Worker), connections only to its own address and the build server. The file holds the mark `__BUILD_URL__`; the build writes `VITE_BUILD_URL` in its place (decision 173).
 - The build server address is set by the variable `VITE_BUILD_URL`; for development it is `http://localhost:8080`.
+- The agent lab's files are at the site root (decision 219): `agent-manifest.json` (with the build server address in place of `__BUILD_URL__`), `fpga_lab.network.json`, `links.json`, `agent-mcp.json`, `.well-known/nsdeploy*.json`, `site.js`, `site-actions.js`, `bridge/` from `agentic/site/`, and `runtime/` from `third_party/agentic-web/runtime/`. The build copies them, the development server serves them from the repository. `_headers` gives the public files of the network `Access-Control-Allow-Origin: *`, `runtime/sandbox-worker.js` its own policy, `bridge/` no policy (other sites load it in a frame), and allows connections to the AI providers of the runtime's settings.
 
 ### 10.2. Server
 

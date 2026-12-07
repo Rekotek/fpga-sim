@@ -45,6 +45,19 @@ test("действия совпадают с манифестом и с опер
   }
 });
 
+test("схемы действий — только из подмножества JSON Schema рантайма", () => {
+  const runtime = readFileSync(new URL("../../third_party/agentic-web/runtime/actions.js", import.meta.url), "utf8");
+  const allowed = new Set(JSON.parse(runtime.match(/const keywords = new Set\((\[[^\]]*\])\)/)[1]));
+  const check = (schema, where) => {
+    for (const [key, value] of Object.entries(schema)) {
+      assert.ok(allowed.has(key), `${where}: ${key}`);
+      if (key === "properties") for (const [name, inner] of Object.entries(value)) check(inner, `${where}.${name}`);
+      if (key === "items") check(value, `${where}[]`);
+    }
+  };
+  for (const d of SiteActions.DEFINITIONS) check(d.inputSchema, d.name);
+});
+
 test("каждое действие вызывает операцию страницы с теми же аргументами", async () => {
   const calls = fakeLab({ ok: false, reason: "No project is open; call open_example first" });
   const registered = [];

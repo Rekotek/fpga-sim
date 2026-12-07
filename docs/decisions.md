@@ -294,6 +294,7 @@ starts with a pointer to a later decision.
 - 216. `/v1/llm` translates to the native Messages API; its own key, counts and dollar limits; no Jev
 - 217. `window.fpgasimLab`: the lab's operations over the buttons' functions; refusals, not throws
 - 218. The lab network: a front agent and three specialists; 17 actions over `window.fpgasimLab`
+- 219. The "Agent lab" tab: the runtime outside React, the files at the site root, a scripted lab model
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4307,4 +4308,40 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   only say what the lab does. Peers stay `closed`.
 - **Not done here:** the skill's runtime tests with a scripted model (`templates/tests/`) need the page's DOM; the
   lab tab's end-to-end test with a scripted router (step 5) covers the whole path instead.
+
+### 219. The "Agent lab" tab: the runtime outside React, the files at the site root, a scripted lab model
+
+2026-12-07. Plan step 5.
+
+- **The tab.** A tab of the bottom panel, "Agent lab", for every open project. `web/src/lab/chat.ts` boots the
+  runtime once, on the first opening, in a node that lives outside React; the tab lends it a place. A tab switch,
+  closing the project, or a failed build that opens "Messages" (spec section 9.5) moves the node to a hidden
+  holder instead of destroying it, so an agent's turn goes on. The chat keeps the credential it booted with until
+  the page reloads: signing in later does not change it.
+- **Who is served.** When `/v1/info` says `llm.allowed`, `chat.ts` gives `site.js` the client's key or session
+  token and `<BUILD_URL>/v1/llm`; the runtime keeps them in memory only (not in its saved setups or the settings
+  field). Everyone else gets nothing from the page and sets their own provider.
+- **`byok_router` is OpenRouter, not `/v1/llm`.** The runtime sends a key the visitor enters without choosing a
+  router to `byok_router` (`selectTopRouter` in `runtime/engine.js`). With `/v1/llm` there, a visitor's own key for
+  another provider would go to the build server, which would refuse it. OpenRouter takes keys for many models;
+  the served visitors name `/v1/llm` explicitly. `theme` is empty: the runtime writes `theme.primary` into the
+  node's style, over the theme's colors; the `--ns-*` variables and the runtime's light backgrounds follow the
+  theme variables in `web/src/styles.css`.
+- **Files at the site root.** The network URL is the folder of `agent-manifest.json`, and `.well-known/` must be at
+  the root, so the lab's files are at the root (`web/vite.config.ts`, `labSite`): the build copies `agentic/site/`
+  and the runtime, the development server serves them from the repository, and the manifest gets the build
+  server address. `_headers` (spec section 10.1) adds CORS on the public files, the sandbox worker's policy and no
+  policy on `bridge/`, and the providers of the runtime's settings in `connect-src`. `vite preview` now applies
+  every path block in order, with `! Name` removing a header, as the end-to-end setup needs. Whether Cloudflare
+  Pages applies a detach and a new value of the same header in that order is checked at the first deployment
+  (step 6).
+- **The runtime's schema subset.** The runtime accepts only some JSON Schema keywords in an action's input
+  (`runtime/actions.js`) and fails to boot on another; `exclusiveMinimum` in decision 218's schemas did this. The
+  schemas use `minimum: 1`, and a test of `agentic/tests/` checks every keyword against the runtime's list.
+- **The scripted lab model** (`[llm] model = "fake"`, the local bench in `tools/dev/server.sh` with
+  `principals = ["key:dev"]`): markers in the newest question make the agents call one action each (`#state`,
+  `#bench` through the bench agent, `#edit path|old|new`, `#fail`), so `e2e/tests/lab-chat.spec.ts` runs the
+  real runtime against the real `/v1/llm` from the browser: CORS with `Authorization`, the one-piece stream, an
+  action, a delegation, the dialog's confirm and decline, a refusal before the dialog, the server's error text in
+  the chat, and an account that is not allowed, which sends nothing to `/v1/llm`.
 
