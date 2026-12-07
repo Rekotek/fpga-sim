@@ -4092,8 +4092,8 @@ The hackathon work starts with these decisions.
 2026-12-07.
 
 - The "Agent lab" tab is added next to the "Assistant" tab (decision 175), which does not change. The assistant
-  works for students today and only advises; a lab turn runs several agents, each resending its instructions,
-  so it costs more. Whether the lab replaces the assistant
+  works for students today, only advises and caches its prompt (`cache_control` in `assistant.py`); a lab
+  turn runs several agents, each resending its instructions, so it costs more. Whether the lab replaces the assistant
   is decided after the hackathon.
 - The runtime's own UI stays English: the runtime is copied unchanged (the skill's rule), and the judges read
   English.
