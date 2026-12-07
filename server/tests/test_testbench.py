@@ -61,13 +61,15 @@ def test_testbench_file_is_not_built(env: Env, example: str) -> None:
     assert body["resolved"]["files"] == ["top.v"] and body["resolved"]["testbenches"] == ["tb_top.v"]
 
 
-def test_endless_testbench_times_out(env: Env) -> None:
+def test_endless_testbench_times_out(make_env: Any) -> None:  # noqa: ANN401
+    # A short limit of its own: the stop works the same at the 90 s of the server (decision 222).
+    env = make_env(tb_seconds=5)
     started = time.monotonic()
     body = run(env, "tb_loop")
     elapsed = time.monotonic() - started
     assert body["status"] == "timeout" and body["exitCode"] is None and body["vcd"] is None
-    assert 19 < elapsed < 25, elapsed
-    assert one(body, "TB_TIMEOUT")["args"] == {"seconds": 20}
+    assert 4 < elapsed < 10, elapsed
+    assert one(body, "TB_TIMEOUT")["args"] == {"seconds": 5}
     assert body["stdout"] == "started\n"  # the output before the stop is kept
     assert not any((env.settings.data_dir / "jobs").iterdir())
 
@@ -264,7 +266,7 @@ def test_testbench_disk_limit(make_env: Any) -> None:  # noqa: ANN401
 
 def test_testbench_limits_and_command(env: Env) -> None:
     limits = env.client.get("/v1/info", headers=env.auth).json()["limits"]
-    assert (limits["tb_seconds"], limits["tb_memory_mb"], limits["tb_cpus"]) == (20, 512, 1)
+    assert (limits["tb_seconds"], limits["tb_memory_mb"], limits["tb_cpus"]) == (90, 512, 1)
     assert (limits["tb_output_bytes"], limits["tb_vcd_bytes"]) == (256 * 1024, 20 * 1024 * 1024)
     cmd = docker_command(env.settings, "name", env.settings.data_dir / "jobs" / "x", "testbench")
     text = " ".join(cmd)

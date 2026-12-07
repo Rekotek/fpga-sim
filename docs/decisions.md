@@ -297,6 +297,7 @@ starts with a pointer to a later decision.
 - 219. The "Agent lab" tab: the runtime outside React, the files at the site root, a scripted lab model
 - 220. Builds without an account: a guest by address on check, build and the build files
 - 221. The lab's bridge: examples for every site, check_design for the listed ones, a headless module
+- 222. The testbench time limit is 90 s: the course testbenches end, they are only long
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4415,3 +4416,26 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 - **Found on the way.** `deploy/deploy-web.sh` checked `connect-src 'self' <build URL>;`, which decision 219's
   provider list broke; it now accepts the build URL followed by a space or ";".
 
+## 2026-12-07. The testbench time limit
+
+### 222. The testbench time limit is 90 s: the course testbenches end, they are only long
+
+2026-12-07. The author's task: whether the course testbenches that hit the 20 s limit end later or wait for input
+(entry "The 20 s limit" of `docs/progress.md`); the author then chose 90 s.
+
+- **Finding.** All 241 course testbenches end by `$finish`; none waits for input. The time is simulation, not the
+  waveform file. On the Mac 27 take more than 20 s, the longest 134 s; the production host is about 1.9 times slower,
+  so about 50 hit 20 s there and the longest need about 250 s.
+- **Why 90 s and not more.** The build URL is behind Cloudflare, which cuts a response after 100 s (its
+  documentation; not tried), and nginx waits 150 s. A synchronous run cannot cover 250 s; 90 s covers about 35 of the
+  50 (estimate). Running the testbench in the background with polling covers all, but changes the protocol: not done.
+- **Change.** The default `tb_seconds` is 90 (`server/fpgasim_server/config.py`); the production
+  `/etc/fpgasim/config.toml` has no `[limits]` section, so the default applies after `make deploy-server`. The job
+  script's fallback is 90 too. Spec sections 8.3 and 8.5 and the acceptance line of stage 9 (section 12) say 90 s and 95 s. The client
+  has no wait limit of its own for the testbench.
+- **Cost.** A long testbench holds one of the two job slots for up to 90 s; a build that waits for a slot more than
+  `queue_seconds` (60 s) is refused. A testbench that waits in the queue and then runs 90 s answers after up to
+  about 155 s, past Cloudflare's 100 s: the browser then gets a gateway error instead of `TB_TIMEOUT`. Accepted with the
+  choice; the queue wait is not changed.
+- **Tests.** "test_endless_testbench_times_out" runs with its own 5 s limit (the stop is the same at any limit);
+  "test_testbench_limits_and_command" expects 90; the e2e test of the endless testbench waits for the 90 s stop.

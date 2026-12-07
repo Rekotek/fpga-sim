@@ -24,7 +24,7 @@ Result (field status): ok, verilator_failed, toolchain_failed, oom, too_large.
 
 Testbench request:
     { "files": ["top.v", "tb_top.v"], "roots": ["tb_top"], "includeDirs": ["."], "defines": {},
-      "vStandard": "1364-2005", "tbSeconds": 20, "maxOutputBytes": 262144, "maxVcdBytes": 20971520 }
+      "vStandard": "1364-2005", "tbSeconds": 90, "maxOutputBytes": 262144, "maxVcdBytes": 20971520 }
 Testbench result (field status): ok, compile_failed, timeout, oom, toolchain_failed; fields compilerLog,
 exitCode, stdout, truncated, vcd (whether /work/out/dump.vcd exists), vcdTooLarge.
 The request field maxSeconds is the time limit of the job itself: when it expires, the job exits
@@ -456,7 +456,7 @@ def find_dump(req: dict, run_dir: Path) -> Path | None:
 
 def op_testbench(req: dict, result: dict) -> None:
     started = time.monotonic()
-    deadline = started + float(req.get("tbSeconds", 20))
+    deadline = started + float(req.get("tbSeconds", 90))
     # The project files belong to the service; the testbench writes next to them ($dumpfile, $fopen),
     # so it works in its own copy.
     run_dir = WORK / "run"

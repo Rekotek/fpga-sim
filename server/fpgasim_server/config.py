@@ -52,8 +52,9 @@ class Limits:
     builds_per_minute: int = 30
     checks_per_minute: int = 240
     cache_bytes: int = 2 * 1024 * 1024 * 1024
-    # Testbench (spec section 8.5).
-    tb_seconds: float = 20
+    # Testbench (spec section 8.5). 90 s: the course video and game testbenches need up to about 250 s on the
+    # production host, and a response over 100 s is cut by Cloudflare (decision 222).
+    tb_seconds: float = 90
     tb_memory_mb: int = 512
     tb_cpus: int = 1
     tb_output_bytes: int = 256 * 1024

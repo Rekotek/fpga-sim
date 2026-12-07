@@ -330,6 +330,23 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `e2e/tests/bridge.spec.ts` (another site calls the bridge; guest builds without `Authorization`), the node and
   vitest tests. Fixed: `deploy/deploy-web.sh` rejected the build since decision 219. Postponed: the interface's guest
   entry (a question to the author), staging, and Cloudflare Pages' handling of the bridge's headers.
+- **2026-12-07. The 20 s limit.** The author's task: whether the course testbenches that hit the 20 s limit end later
+  or wait for input. Probe: `resolve_testbench` of the server and the job script `testbench` in the build image with
+  the job's container flags (1 CPU, 512 MB, no network), the limit set to 600 s, on all 241 testbenches of
+  `~/fpga/sim` (fresh copy, course commit `34840c9`), then the 52 above 8 s once more one at a time. Results (Mac):
+  every testbench ends by `$finish`; none waits for input (`vvp` reads `/dev/null`). 27 take more than 20 s, 21 more
+  than 30 s, 14 more than 60 s, 2 more than 120 s; the longest are `lesson26_smooth` 134 s, `lesson26_deep` 128 s,
+  `lesson26_hd` 118 s, `lesson26_half` 100 s and the `lesson14` games 74–97 s. The waveform file is not the cost:
+  four testbenches without `$dumpvars` (`lesson14_angle`, `lesson13_bars`, `lesson19_show`, `lesson18_hdmi`) took the
+  same time. The production host is about 1.9 times slower: `lesson22_shake` took 9.9 s on the Mac and 19.2 s there;
+  `lesson23_rate`, `lesson16_judge`, `lesson35_count/tb_alu.v` and `lesson15_uart` (10.8–18.3 s on the Mac) hit the
+  limit there; the factor 1.9 rests on one passing run. The earlier counts (27 in decision 207, 36 in decision 209)
+  were taken on a local server with several jobs at once; on the Mac one at a time 27 pass 20 s. Behind the limit 8 testbenches print "ТЕСТ НЕ ПРОЙДЕН": 6 lack course reference files that the course
+  does not keep (section "Open: deferred → Server and core"), `lesson26_deep` lacks `step1–4.hex` that `flatten.py`
+  does not copy (with them added to a copy it prints "ТЕСТ ПРОЙДЕН"), `lesson24_dive` lacks `dive_all.hex` (both
+  known). Six of the eight need more than 100 s on production even with the files. The author chose a 90 s limit
+  (decision 222): the default `tb_seconds`, spec sections 8.3 and 8.5, the server test of the stop with its own 5 s
+  limit, the e2e test of the endless testbench at 90 s. It reaches production after `make deploy-server`.
 
 ## Deployments
 
@@ -436,9 +453,18 @@ Interface:
 
 Server and core:
 
-- 36 course testbenches of lessons 13–26 (video, games, `lesson18_hdmi`) hit the 20 s testbench limit on the server
-  (decision 209, fresh copy; 27 in the probe of decision 207, the count varies between runs). Not checked whether
-  they finish later or wait for input.
+- Course testbenches longer than the 20 s testbench limit (entry of 2026-12-07, "the 20 s limit"): all of them end by
+  `$finish`, none waits for input. On the production host about 50 of 241 hit the limit, the longest need about
+  250 s (Mac times × 1.9, an estimate from five production runs). Estimated count over a limit on production: 26 over
+  40 s, 19 over 60 s, 15 over 90 s, 8 over 150 s, none over 300 s. A longer limit is bounded by Cloudflare's response wait (100 s by its
+  documentation, not tried), nginx `proxy_read_timeout 150s` and the two job slots that builds share
+  (`queue_seconds = 60`). The author chose 90 s (decision 222); about 15 testbenches still hit it on production, and
+  a testbench that waits in the queue and then runs 90 s may answer after Cloudflare's 100 s.
+- Course reference files hidden behind the 20 s limit until 2026-12-07: `ring127–129.hex` of `lesson25_dance`,
+  `step1–4.hex` of `lesson25_remote`, `step1–2.hex` of `lesson26_color`, `lesson26_half`, `lesson26_hd`,
+  `lesson26_smooth` are made by the course Makefile with Python and are not in the course Git; without them these
+  testbenches print "ТЕСТ НЕ ПРОЙДЕН" (the same case as decision 209). `flatten.py` reads data names from `HEX` and
+  from quoted names in Verilog only; the course Makefiles list these files in `STEPS` and `REFS`.
 - A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
   `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
 - Course testbenches that still lack files in the simulator (decision 209): `lesson35_ottens` (the downloaded Ottens
