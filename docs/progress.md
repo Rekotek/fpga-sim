@@ -339,10 +339,12 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   `lesson26_hd` 118 s, `lesson26_half` 100 s and the `lesson14` games 74–97 s. The waveform file is not the cost:
   four testbenches without `$dumpvars` (`lesson14_angle`, `lesson13_bars`, `lesson19_show`, `lesson18_hdmi`) took the
   same time. The production host is about 1.9 times slower: `lesson22_shake` took 9.9 s on the Mac and 19.2 s there;
-  `lesson23_rate`, `lesson16_judge`, `lesson35_count/tb_alu.v` and `lesson15_uart` (11–15 s on the Mac) hit the limit
-  there. Behind the limit 8 testbenches print "ТЕСТ НЕ ПРОЙДЕН": 6 lack course reference files that the course
+  `lesson23_rate`, `lesson16_judge`, `lesson35_count/tb_alu.v` and `lesson15_uart` (10.8–18.3 s on the Mac) hit the
+  limit there; the factor 1.9 rests on one passing run. The earlier counts (27 in decision 207, 36 in decision 209)
+  were taken on a local server with several jobs at once; on the Mac one at a time 27 pass 20 s. Behind the limit 8 testbenches print "ТЕСТ НЕ ПРОЙДЕН": 6 lack course reference files that the course
   does not keep (section "Open: deferred → Server and core"), `lesson26_deep` lacks `step1–4.hex` that `flatten.py`
-  does not copy, `lesson24_dive` lacks `dive_all.hex` (both known). No code changed; the remedy is the
+  does not copy (with them added to a copy it prints "ТЕСТ ПРОЙДЕН"), `lesson24_dive` lacks `dive_all.hex` (both
+  known). Six of the eight need more than 100 s on production even with the files. No code changed; the remedy is the
   author's choice.
 
 ## Deployments
@@ -451,8 +453,9 @@ Interface:
 Server and core:
 
 - Course testbenches longer than the 20 s testbench limit (entry of 2026-12-07, "the 20 s limit"): all of them end by
-  `$finish`, none waits for input. On the production host about 50 of 241 hit the limit (those above ~10.5 s on the
-  Mac); the longest need about 250 s there. A longer limit is bounded by Cloudflare's response wait (100 s by its
+  `$finish`, none waits for input. On the production host about 50 of 241 hit the limit, the longest need about
+  250 s (Mac times × 1.9, an estimate from five production runs). Estimated count over a limit on production: 26 over
+  40 s, 19 over 60 s, 15 over 90 s, 8 over 150 s, none over 300 s. A longer limit is bounded by Cloudflare's response wait (100 s by its
   documentation, not tried), nginx `proxy_read_timeout 150s` and the two job slots that builds share
   (`queue_seconds = 60`). The choice is the author's.
 - Course reference files hidden behind the 20 s limit until 2026-12-07: `ring127–129.hex` of `lesson25_dance`,
