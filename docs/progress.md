@@ -285,8 +285,8 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   by `tools/agentic/update.sh`; a seed network `fpga_lab` (one agent, no actions) in `agentic/site/` with its
   generated files; `make agentic` and `make check-agentic` (in `make check`) (decision 215). Checked: the build
   passes with no warning, `--check` fails with exit 1 after one changed word of the `.hocon`, `make lint-scripts`
-  passes. Not run: the full `make check` (the change touches no code it tests) and a browser check (nothing visible
-  changes; nothing is served before step 5). Postponed to step 4: the skill's Node tests, which need the actions.
+  passes; the full `make check` passed (core 61 test cases, server 262, tools 24, web 305, end-to-end 125). Not
+  run: a browser check (nothing visible changes; nothing is served before step 5). Postponed to step 4: the skill's Node tests, which need the actions.
 
 ## Deployments
 
