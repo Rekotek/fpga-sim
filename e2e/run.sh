@@ -21,6 +21,7 @@ fi
 
 export FPGASIM_WEB_DIST="${PWD}/.fpgasim/e2e-dist-${FPGASIM_WEB_PORT}"
 trap 'rm -rf "${FPGASIM_WEB_DIST}"' EXIT
-( cd web && VITE_BUILD_URL="${FPGASIM_SERVER}" npx vite build --logLevel warn --outDir "${FPGASIM_WEB_DIST}" --emptyOutDir )
+# 127.0.0.1 and localhost are different sites: e2e/tests/bridge.spec.ts calls the bridge from the first.
+( cd web && VITE_BUILD_URL="${FPGASIM_SERVER}" VITE_LAB_CALLERS="http://127.0.0.1:${FPGASIM_WEB_PORT}" npx vite build --logLevel warn --outDir "${FPGASIM_WEB_DIST}" --emptyOutDir )
 cd e2e
 npx playwright test "$@"

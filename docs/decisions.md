@@ -296,6 +296,7 @@ starts with a pointer to a later decision.
 - 218. The lab network: a front agent and three specialists; 17 actions over `window.fpgasimLab`
 - 219. The "Agent lab" tab: the runtime outside React, the files at the site root, a scripted lab model
 - 220. Builds without an account: a guest by address on check, build and the build files
+- 221. The lab's bridge: examples for every site, check_design for the listed ones, a headless module
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4378,4 +4379,39 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   unbounded.
 - **Codes.** The existing 401, 413 `PROJECT_TOO_LARGE`, 429 `RATE_LIMITED` and 503 `BUSY`: no new code, no new
   message.
+
+### 221. The lab's bridge: examples for every site, check_design for the listed ones, a headless module
+
+2026-12-07. Plan step 6 (hackathon plan section 6.1).
+
+- **What is shared.** Another site's agents reach `fpga_lab` through the action bridge, a hidden frame on this
+  site's origin. `bridge/bridge-actions.js` shares three reads: `list_examples` and `read_example` with every site
+  (the examples are public files), and `check_design`, which builds and simulates a design on the build server, only
+  with the origins of the site setting `FPGASIM_LAB_CALLERS` (plan question 8: the demo caller first, every site after
+  the load run on staging). The repository holds no origin (decision 173): the build writes the list in place of
+  `__LAB_CALLERS__`; with no setting `check_design` is not registered at all. The front agent's instructions say to
+  use these three when the page's tools are missing; the manifest's `agentTools` lists `read_example` and
+  `check_design` next to the page's seventeen.
+- **The headless module.** The app's actions work through the store and read the saved key or session, and
+  storage in a frame of another site is partitioned (decision 213), so the frame does not reuse them. It runs
+  `web/src/lab/headless.ts`, a second entry of the Vite build written at the fixed path `bridge/headless.js`
+  (`preserveEntrySignatures` keeps its exports): the protocol host of `tools/headless/core.mjs` with the interface's
+  own `makeConfigure`, board files and frame decoder. It sends no `Authorization` header at all (an empty one is
+  401), so it builds as a guest (decision 220) and never as this site's visitor. `bridge-actions.js` imports it only
+  when an action runs, so listing the catalog loads neither the examples nor the core.
+- **Limits.** At most 2000 simulated ms and 64 KB of files per check; the result has each pin's last level, toggles,
+  duty and frequency, the last 2000 characters of the UART, or up to 20 build errors with file and line. 401, 413,
+  429 and 503 of the server become short refusals the agent can repeat to the visitor. The action's time limit is
+  170 s: a guest build may wait 60 s for a slot and build for 60 s.
+  The longest check on the bench, lesson10_uart for 2000 ms with its build, took 3.4 s of wall time, so the core
+  runs each step to its end. A malformed origin in the setting fails the build of the interface.
+- **Checked.** `e2e/tests/bridge.spec.ts` runs the real path: a page on `127.0.0.1` (another site than `localhost`)
+  loads the bridge frame of `localhost` with the runtime's own client, reads the catalog and runs the three actions;
+  blink3's LEDs measure 1, 2 and 4 Hz, a broken design returns errors, and no request to the build server carries
+  `Authorization`. The test turns off Chromium's Local Network Access check: the caller page is fulfilled by the
+  test, so Chromium counts it as a public site loading a frame from loopback; on the web both sites are public.
+- **Not checked yet.** A partner's real model calling these tools, and the front agent's new instruction line
+  (plan step 7, the demo caller); the bench runs guests on with 60 builds a minute for the tests.
+- **Found on the way.** `deploy/deploy-web.sh` checked `connect-src 'self' <build URL>;`, which decision 219's
+  provider list broke; it now accepts the build URL followed by a space or ";".
 

@@ -19,9 +19,10 @@ command -v wrangler > /dev/null || { echo "нет wrangler: установите
 # Deployment label: time and commit, like the build server; "+" means uncommitted changes in the tree.
 STAMP="$(date -u +%Y%m%d-%H%M)-$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- web boards parts spec examples || echo +)"
 
-( cd web && VITE_BUILD_URL="${BUILD_URL}" npx vite build --logLevel warn --outDir dist --emptyOutDir )
+( cd web && VITE_BUILD_URL="${BUILD_URL}" VITE_LAB_CALLERS="${FPGASIM_LAB_CALLERS:-}" npx vite build --logLevel warn --outDir dist --emptyOutDir )
 test -s web/dist/index.html && test -s web/dist/_headers
-grep -q "connect-src 'self' ${BUILD_URL};" web/dist/_headers \
+# The build server comes right after 'self'; the AI providers of the agent lab follow it (decision 219).
+grep -q "connect-src 'self' ${BUILD_URL}[ ;]" web/dist/_headers \
     || { echo "адрес сервера сборки ${BUILD_URL} не попал в web/dist/_headers" >&2; exit 1; }
 
 # The list is read in full before the search: grep -q in a pipeline would break wrangler at the first match.
