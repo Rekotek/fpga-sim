@@ -349,7 +349,7 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   limit, the e2e test of the endless testbench at 90 s. It reaches production after `make deploy-server`.
 - **2026-12-07. The references of lessons 25–26.** The author's choice (decision 223): the 15 missing reference
   frames of `lesson25_dance`, `lesson25_remote`, `lesson26_color`, `lesson26_half`, `lesson26_hd` and
-  `lesson26_smooth` go to the course Git (course branch `data/testbench-refs-25-26`, commit `7866428`, to be merged by the author), and
+  `lesson26_smooth` go to the course Git (course commit `c16355e`, merged on 2026-12-07), and
   `flatten.py` copies the memory files among the prerequisites of `sim`, so `lesson26_deep` gets its `step1–4.hex`.
   Checked: the two new `tools/lessons` tests fail before the change and pass after; `make lint-py test-tools`;
   `flatten.py` on the course before and after: only the 19 reference files in 7 folders differ. On production

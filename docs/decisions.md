@@ -4451,7 +4451,7 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   `lesson26_color`, `lesson26_half`, `lesson26_hd`, `lesson26_smooth` (`step1–2.hex`) were made by the course
   Makefile with Python and not kept in the course Git; `lesson26_deep` had its `step1–4.hex` in the course, but
   `flatten.py` did not copy them; `lesson24_dive` lacks `dive_all.hex` (900 KB, over the 512 KB file limit; stays).
-- **Course.** The 15 files are made by the course's own `make` targets and committed in the course (rule "Что в git"
+- **Course.** The 15 files are made by the course's own `make` targets and committed in the course, commit `c16355e` (rule "Что в git"
   of `~/fpga/CLAUDE.md`, the author's decision of 2026-12-07, as in decision 209). The files that the same rules
   remake and the course already keeps (`pal256.hex`, `frac.hex`, `ring.hex`) came out byte for byte equal.
 - **`flatten.py`.** The testbenches of lessons 25–26 build the reference names with `$sformat`, so they are not in
