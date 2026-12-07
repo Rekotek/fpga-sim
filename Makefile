@@ -23,7 +23,7 @@ export IMAGE VPS VPS_DIR VPS_WORK VERILATOR_VERSION EMSCRIPTEN_VERSION UBUNTU_VE
 
 .PHONY: image image-api dev test-examples deploy-server image-name bench bench-mac bench-chrome bench-vps bench-merge bench-serve
 .PHONY: deploy-web e2e-prod backup-accounts
-.PHONY: check check-spec check-bench lint lint-cpp lint-py lint-web lint-scripts test-core test-server test-tools test-web e2e
+.PHONY: check check-spec check-bench agentic check-agentic lint lint-cpp lint-py lint-web lint-scripts test-core test-server test-tools test-web e2e
 
 # Versions of the style-check tools. They are not installed on the Mac: uvx takes them from its cache.
 RUFF         := uvx ruff@0.14.5
@@ -65,7 +65,19 @@ bench-serve:
 	node tools/bench/serve.mjs
 
 # Full check before finishing a task: style, schemas, tests of core, server, interface and examples, end-to-end tests, benchmark completeness.
-check: lint check-spec test-core test-server test-tools test-examples test-web e2e check-bench
+check: lint check-spec check-agentic test-core test-server test-tools test-examples test-web e2e check-bench
+
+# The agent lab network (decisions 212, 215): agentic/site/fpga_lab.hocon and agent-manifest.json are the sources;
+# the network file, the discovery files and the bridge next to them are made by the vendored skill and committed.
+AGENTIC_BUILD := node third_party/agentic-web/scripts/build_network.mjs agentic/site/fpga_lab.hocon \
+	--manifest agentic/site/agent-manifest.json --runtime third_party/agentic-web/runtime
+
+agentic:
+	$(AGENTIC_BUILD)
+
+# Fails when a committed generated file differs from a fresh build.
+check-agentic:
+	$(AGENTIC_BUILD) --check
 
 check-bench:
 	node tools/bench/merge.mjs --verify

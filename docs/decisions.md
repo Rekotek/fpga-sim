@@ -283,6 +283,15 @@ starts with a pointer to a later decision.
 - 208. A staging build server on a second host, with its own site settings file
 - 209. The failing course testbenches: a stale `~/fpga/sim` and data files made by `make`, no server fault
 
+**2026-12-07. Hackathon Open Agentic Web: the author's answers to the plan**
+
+- 210. The agentic lab: a tab next to the "Assistant", the runtime in English, spec 0.3, no Otari
+- 211. `/v1/llm` only for the `judges` key and the author; a $50 workspace; models and effort
+- 212. The generated agent network files are committed and checked by `build_network.mjs --check`
+- 213. Calls from other sites: the demo caller first, `"*"` after the load run; the demo caller on Pages
+- 214. `apply_edit` may change any project of the user, with a dialog
+- 215. The skill vendored in `third_party/agentic-web/`; the lab's published files in `agentic/site/`
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -4071,3 +4080,113 @@ the probe of decision 207 (15 and 1).
   so decision 190 stays. `~/fpga/sim` is refreshed; the course added 17 reference files of lessons 16, 24–26 (course
   commit `34840c9`), and all 14 failures above pass. `dive_all.hex` of `lesson24_dive` (900 KB) stays out: the
   server refuses a file over 512 KB, and the project would no longer build.*
+
+## 2026-12-07. Hackathon Open Agentic Web: the author's answers to the plan
+
+The plan is the author's hackathon plan (`docs/plans/hackathon/plan.md`, kept out of Git with the submission texts) (written 2026-11-30); its section 10 lists the questions. The author answered
+on 2026-12-07; the plan's proposals for the questions the author left to the agent (3, 4, 8) were accepted.
+The hackathon work starts with these decisions.
+
+### 210. The agentic lab: a tab next to the "Assistant", the runtime in English, spec 0.3, no Otari
+
+2026-12-07.
+
+- The "Agent lab" tab is added next to the "Assistant" tab (decision 175), which does not change. The assistant
+  works for students today, only advises and caches its prompt (`cache_control` in `assistant.py`); a lab
+  turn runs several agents, each resending its instructions, so it costs more. Whether the lab replaces the assistant
+  is decided after the hackathon.
+- The runtime's own UI stays English: the runtime is copied unchanged (the skill's rule), and the judges read
+  English.
+- The target is the spec "Worldwide Agentic Web MVP", profile 0.3 of 2026-11-18 (`cognizant-ai-labs/agentic-web`
+  at `90d561d`). The rules name the spec "as of the start of the Submission Period" (2026-11-11); the challenge is
+  not asked, by the author's decision.
+- The plan, the submission texts (`devpost-story.md`, `before-submission.md`) and the gallery stay out of Git in
+  `docs/plans/hackathon/` (in `.gitignore`), by the author's decision: the repository is public, the submission texts
+  are drafts until the form is sent, and the plan holds host names. Agents in a worktree read it from the main
+  tree by its absolute path; the main tree's guards allow writing in `docs/plans/**`.
+- Mozilla Otari is not used: the default router is our own server (decision 211), so the rules' Otari items
+  (account email, feedback) do not apply, and the form does not name it.
+
+### 211. `/v1/llm` only for the `judges` key and the author; a $50 workspace; models and effort
+
+2026-12-07. The plan let every key and account use `/v1/llm` on the author's money. The author does not want
+everyone to spend it.
+
+- `/v1/llm` serves only principals on a list in the server configuration: the `judges` key and the author's
+  account. Any other principal gets 401 with a `text/plain` reason. Students keep the "Assistant" tab with its
+  limits; public visitors set their own key in the runtime's settings.
+- A separate Claude Console workspace with a monthly spend cap of $50, its own key file
+  `/etc/fpgasim/anthropic-lab.key`; the assistant's key does not change. Estimate, not measured: a lab question
+  costs about $0.15–0.30 (Sonnet 5.5: $2 input, $10 output per million tokens; Haiku 5.5: $0.10 and $0.50); the
+  judges' daily limit caps them at about $2–3 a day, about $30 over the judging days. The cost per turn is measured
+  on staging (plan section 8, Dec 12–14) before the judges' link is given.
+- The `judges` key gets its own daily limit of 1,000,000 tokens (others keep 400,000): the number of judges is not
+  known and they share one key. The server's daily total stays 4,000,000 (the code default
+  `assistant_tokens_per_day_total`).
+- Models: `claude-sonnet-5-5` with effort `medium` for the front agent `fpga_lab` and `lesson_checker`,
+  `claude-haiku-5-5` for `bench` and `waveform_analyst`. The server sets the effort for each allowed model; whether
+  the compatibility layer passes it on is checked on the live key in step 2 of the plan.
+- If the cap runs out during judging, the lab stops for the judges: the author watches the spend and raises the cap
+  in the Console if needed.
+
+### 212. The generated agent network files are committed and checked by `build_network.mjs --check`
+
+2026-12-07. `fpga_lab.network.json`, `bridge/` and the discovery files are made by the skill's
+`build_network.mjs` from `agentic/fpga_lab.hocon` and are never edited by hand.
+
+- They are committed. The repository is public, so the judges see the network without a build; a change of the
+  published network is visible in the diff; `make dev`, `make deploy-web` and the e2e tests need no extra Node
+  step.
+- `make check` runs `build_network.mjs --check`: a committed file that differs from a fresh build fails the check,
+  so the copy cannot drift from its source.
+- Rejected: making them at build time. One source, but the generation would be needed in `make dev`,
+  `deploy/deploy-web.sh` and before the e2e tests.
+
+### 213. Calls from other sites: the demo caller first, `"*"` after the load run; the demo caller on Pages
+
+2026-12-07.
+
+- The shared action `check_design` (plan section 6.1) first lists only the demo caller's origin in
+  `callerOrigins`. A caller pays its model with its own key; our cost is the build server's processor time under
+  the guest limits (plan section 5). After the load run on staging (plan section 7.2) it is opened to `"*"`.
+  `list_examples` and `read_example` are `"*"` from the start.
+- The demo caller site (plan section 6.2) is built as a second Cloudflare Pages project, not on the staging host:
+  it is static, and it must stay up until 2027-01-18 while staging is redeployed often. Its host must be another
+  site than ours (another registrable domain): a subdomain of our domain is the same site, so the bridge frame
+  would not meet the storage partitioning a real third-party caller brings. `<project>.pages.dev` qualifies
+  (`pages.dev` is on the Public Suffix List). The name is chosen by the author and kept in the site settings, not
+  in the repository (decision 173).
+
+### 214. `apply_edit` may change any project of the user, with a dialog
+
+2026-12-07. The author chose: agents may change the user's own projects, not the course lessons.
+
+- The originals of lessons and examples are static files of the site; nothing changes them. Opening one makes a
+  copy in the user's project list (`createFromExample`); the copy is the user's project and `apply_edit` may change
+  it. The copy does not record its source, and no new mark is added (that would change the project format).
+- `apply_edit` is `irreversible`: the runtime shows the confirmation dialog with the diff, and the action checks
+  that the old text still matches before it writes.
+
+### 215. The skill vendored in `third_party/agentic-web/`; the lab's published files in `agentic/site/`
+
+2026-12-07. Plan step 1.
+
+- `tools/agentic/update.sh` copies `skills/agentify-website` of `cognizant-ai-labs/agentic-web` at the pinned commit
+  `90d561d` into `third_party/agentic-web/` (runtime, scripts, templates, references, `SKILL.md`, the repository's
+  `LICENSE`, `UPSTREAM.md` with the full commit). The folder keeps the skill's layout: `check_partner.mjs` imports
+  `../runtime/*` and the build reads `../templates/network.hocon`. The copy is never edited by hand; ESLint and
+  Prettier do not read it (they read `tools/` and `e2e/`).
+- `build_network.mjs` writes the network file next to the `.hocon` and the discovery files and the bridge next to the
+  manifest, so every published file of the lab lives in one folder, `agentic/site/`, with its sources. The
+  manifest's router is `__BUILD_URL__/v1/llm`; the build accepts the mark and copies it into no generated file,
+  so only the manifest needs the replacement at deployment.
+- Nothing goes to `web/public/` before the "Agent lab" tab (plan step 5): any `make deploy-web` publishes that
+  folder, and a published manifest before `/v1/llm` and the tab exist would announce an agent site that does not
+  work. Step 5 serves `agentic/site/` and `third_party/agentic-web/runtime/` at the site root through the Vite
+  config, which already replaces `__BUILD_URL__` in `_headers`; the runtime is not copied a second time.
+- Until step 4 the network is a seed: the front agent `fpga_lab` on `claude-sonnet-5-5`, no site actions, no
+  specialists. `make check-agentic` (in `make check`) runs the build with `--check`: a committed generated file
+  that differs from a fresh build fails (checked by changing one word of the `.hocon`: exit 1). The skill's Node
+  tests (`templates/tests/`) check the actions, the dialogs and the page; they come with the actions in step 4.
+- The skill needs Node 22 or newer.
+

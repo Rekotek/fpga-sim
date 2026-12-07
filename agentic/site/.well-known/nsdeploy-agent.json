@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "fpga_lab",
+  "front_man": "fpga_lab",
+  "available": false,
+  "reason": "This is a static bundle; a public MCP facade requires an application host."
+}

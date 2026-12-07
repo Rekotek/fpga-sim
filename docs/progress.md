@@ -34,7 +34,9 @@ the author chose the `db restore` check: it passed on the VPS on a copy and then
 of the service (entries of 2026-12-04).
 Other open items are in the "Open" sections below. The postponed work of
 version 2 is spec section 15.2: do not start it without the author's command. The hackathon Open Agentic
-Web Challenge: do not start without the author's command.
+Web Challenge started on 2026-12-07 by the author's command: the author's plan
+`docs/plans/hackathon/plan.md` (not in Git), decisions 210–215;
+step 1 (vendor the skill) is done; the next step is plan step 2 (`/v1/llm`).
 
 ## Stages
 
@@ -273,6 +275,18 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   course got 17 reference `.hex` files of lessons 16, 24–26 made by its own `make` rules (course commit `34840c9`,
   its CLAUDE.md rule changed by the author's decision); the 5 testbenches of lessons 16, `lesson24_core`,
   `lesson25_quad` pass. No change in fpga-sim code, no deployment.
+- **2026-12-07.** The author's task: the hackathon Open Agentic Web Challenge. The author answered the plan's open
+  questions (decisions 210–214): the lab next to the assistant, `/v1/llm` only for the `judges` key and the author
+  on a $50 workspace, the generated network files committed, `check_design` for the demo caller first, the demo
+  caller on Pages, `apply_edit` on any project of the user. The plan, the submission texts and the gallery stay
+  out of Git in `docs/plans/hackathon/` (ignored), by the author's decision: the repository is public. The demo
+  caller's host name is chosen; it goes into the site settings (decision 173). No code change, no deployment.
+- **2026-12-07.** Hackathon plan step 1: the agentify-website skill vendored at `90d561d` in `third_party/agentic-web/`
+  by `tools/agentic/update.sh`; a seed network `fpga_lab` (one agent, no actions) in `agentic/site/` with its
+  generated files; `make agentic` and `make check-agentic` (in `make check`) (decision 215). Checked: the build
+  passes with no warning, `--check` fails with exit 1 after one changed word of the `.hocon`, `make lint-scripts`
+  passes; the full `make check` passed (core 61 test cases, server 262, tools 24, web 305, end-to-end 125). Not
+  run: a browser check (nothing visible changes; nothing is served before step 5). Postponed to step 4: the skill's Node tests, which need the actions.
 
 ## Deployments
 

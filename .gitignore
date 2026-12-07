@@ -15,3 +15,6 @@ core/build/
 # сборка интерфейса и итоги сквозных тестов
 web/dist/
 .wrangler/
+
+# The author's hackathon plan and submission texts: not published (decision 210).
+docs/plans/hackathon/
