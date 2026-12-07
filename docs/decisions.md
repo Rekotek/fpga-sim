@@ -4318,14 +4318,18 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   closing the project, or a failed build that opens "Messages" (spec section 9.5) moves the node to a hidden
   holder instead of destroying it, so an agent's turn goes on. The chat keeps the credential it booted with until
   the page reloads: signing in later does not change it.
-- **Who is served.** When `/v1/info` says `llm.allowed`, `chat.ts` gives `site.js` the client's key or session
+- **Who is served.** The chat asks `/v1/info` itself when it boots, with the current credential: the copy of the
+  application state may not have arrived yet when the tab is opened, and a sign-in by password does not renew it.
+  When it says `llm.allowed`, `chat.ts` gives `site.js` the client's key or session
   token and `<BUILD_URL>/v1/llm`; the runtime keeps them in memory only (not in its saved setups or the settings
   field). Everyone else gets nothing from the page and sets their own provider.
 - **`byok_router` is OpenRouter, not `/v1/llm`.** The runtime sends a key the visitor enters without choosing a
   router to `byok_router` (`selectTopRouter` in `runtime/engine.js`). With `/v1/llm` there, a visitor's own key for
   another provider would go to the build server, which would refuse it. OpenRouter takes keys for many models;
   the served visitors name `/v1/llm` explicitly. `theme` is empty: the runtime writes `theme.primary` into the
-  node's style, over the theme's colors; the `--ns-*` variables and the runtime's light backgrounds follow the
+  node's style, over the theme's colors. `connect-src` lists every provider the runtime's settings offer a visitor,
+  Otari included (`runtime/ui.js` always offers it; the lab itself does not use it), and `stage11.spec.ts` checks
+  the exact list; the `--ns-*` variables and the runtime's light backgrounds follow the
   theme variables in `web/src/styles.css`.
 - **Files at the site root.** The network URL is the folder of `agent-manifest.json`, and `.well-known/` must be at
   the root, so the lab's files are at the root (`web/vite.config.ts`, `labSite`): the build copies `agentic/site/`

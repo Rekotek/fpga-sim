@@ -2,7 +2,6 @@
 // a node that lives outside React. A tab switch, or a failed build that opens the "Messages" tab, moves the node
 // to a hidden holder instead of destroying it, so a turn in progress goes on.
 import { serverClient } from "../app/actions";
-import { useApp } from "../app/state";
 import { BUILD_URL } from "../build/client";
 
 export interface LabChatState {
@@ -52,9 +51,13 @@ async function boot(chat: HTMLDivElement): Promise<void> {
   const app = chat.querySelector("#agent-app");
   if (!status || !app) return;
   labChat.state = "booting";
-  const client = useApp.getState().llm?.allowed === true ? serverClient() : null;
-  labChat.served = client !== null;
   try {
+    // The chat asks /v1/info itself with the current credential: the state's copy may not have arrived yet, and a
+    // sign-in by password does not renew it.
+    const current = serverClient();
+    const allowed = current ? (await current.info().catch(() => null))?.llm?.allowed === true : false;
+    const client = allowed ? current : null;
+    labChat.served = client !== null;
     // site.js is a file of the site, not of the bundle (decision 218): the browser loads it by its address.
     const url = new URL("/site.js", location.origin).href;
     const mount = (await import(/* @vite-ignore */ url)) as Mount;

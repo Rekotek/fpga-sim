@@ -148,7 +148,6 @@ export interface AppState {
   owner: string | null;
   serverOk: boolean | null;
   assistant: { enabled: boolean; model: string | null } | null; // from /v1/info (decision 175); null: unknown
-  llm: { enabled: boolean; allowed: boolean } | null; // the lab's /v1/llm from /v1/info (decision 216); null: unknown
   projects: ProjectRecord[];
   project: ProjectRecord | null;
   files: FileEntry[];
@@ -221,7 +220,6 @@ export const useApp = create<AppState>(() => ({
   owner: null,
   serverOk: null,
   assistant: null,
-  llm: null,
   projects: [],
   project: null,
   files: [],

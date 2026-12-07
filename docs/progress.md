@@ -313,7 +313,10 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   Checked: `e2e/tests/lab-chat.spec.ts` (the runtime in Chromium against `/v1/llm`: actions, a delegation, the edit
   dialog's confirm, decline and refusal, a model failure, an account that is not allowed) and `lab.spec.ts` with
   `record`, `uart_send`, `run_testbench` on the real page; screenshots of the tab and the dialog in the light and
-  dark themes (the runtime's white agent cards were unreadable in the dark theme; fixed). Not checked: a real model
+  dark themes (the runtime's white agent cards were unreadable in the dark theme, and the edit dialog sat in a
+  corner; fixed). The first full run failed two e2e tests: the lab chat test left a project in the permanent bench
+  account `user`, which `sync.spec.ts` expects empty (the test now makes its own account), and `stage11.spec.ts`
+  expected nothing after the build server in `connect-src` (it now checks the exact provider list). Not checked: a real model
   (staging, step 6) and Cloudflare Pages' handling of `_headers` (first deployment).
 
 ## Deployments
