@@ -205,7 +205,7 @@ test("ошибка компиляции тестбенча показана с �
 });
 
 test("длинный вывод обрезан, бесконечный тестбенч остановлен по времени", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(200_000);
   await openTestbench(page, "blink3");
   await writeTestbench(
     page,
@@ -226,7 +226,7 @@ test("длинный вывод обрезан, бесконечный тест�
   expect(long.stdout.length).toBe(256 * 1024);
   await expect(page.getByTestId("testbench-truncated")).toContainText("Вывод обрезан");
 
-  // Without $finish the testbench does not end: the server stops it after 20 s, the response comes no later than 25 s.
+  // Without $finish the testbench does not end: the server stops it after 90 s (decision 222), the run ends within 95 s.
   await writeTestbench(
     page,
     [
@@ -239,10 +239,10 @@ test("длинный вывод обрезан, бесконечный тест�
     ].join("\n"),
   );
   const started = Date.now();
-  const endless = await runTestbench(page, 40_000);
-  expect(Date.now() - started).toBeLessThan(25_000);
+  const endless = await runTestbench(page, 110_000);
+  expect(Date.now() - started).toBeLessThan(100_000);
   expect([endless.status, endless.exitCode, endless.stdout]).toEqual(["timeout", null, "started\n"]);
   expect(endless.diagnostics.map((d) => d.code)).toEqual(["TB_TIMEOUT"]);
   await expect(page.getByTestId("testbench-status")).toContainText("остановлен по времени");
-  await expect(page.getByTestId("testbench-messages")).toContainText("не закончился за 20 с");
+  await expect(page.getByTestId("testbench-messages")).toContainText("не закончился за 90 с");
 });

@@ -1212,7 +1212,7 @@ Details (decisions 89–91):
 - `exitCode` is the `vvp` exit code; `null` if the run did not take place or the testbench was stopped. `stdout` holds the standard output and the error output of `vvp` together; on `timeout` it holds what the testbench managed to print.
 - `diagnostics`: compiler messages (`source: "iverilog"`, file and line), as well as `TB_TIMEOUT`, `TB_OOM`, `TB_DISK_LIMIT`, `TB_NO_MODULE`, `TOOLCHAIN_FAILED` and the warning `TB_VCD_TOO_LARGE` (the waveform file is over the limit: `vcd` is `null`, the rest of the response stays valid).
 - The waveform file is the file named by `$dumpfile("…")` in the testbench text, or `dump.vcd`, lying inside the run folder. It is served by the `artifacts` operation with the type `text/plain` and the header `Cache-Control: private, max-age=3600`; after an hour the response is 404.
-- The 20 s time includes compilation. The response arrives within 25 s at most. The operation has no cache. A testbench takes a place in the job queue, like a build.
+- The 90 s time includes compilation. The run itself ends within 95 s at most (decision 222). The operation has no cache. A testbench takes a place in the job queue, like a build.
 
 **`POST /v1/assistant`** is one model call of the assistant (decision 175). A session or a key. Request: `{ "messages": [...], "language": "ru" | "en" }`: the whole conversation in the Anthropic Messages format, as the server returned it, with the user turns of text and `tool_result` blocks; at most 1 MB and 60 messages; roles alternate, the first and the last turn are the user's. The server adds the system prompt, the five tool definitions (`list_files`, `read_file`, `get_messages`, `get_board`, `get_waveform`), the model and the effort from `[assistant]` of `/etc/fpgasim/config.toml`, and makes one call. Response: `{ "content": [...], "stop_reason": "...", "usage": { "input", "output", "cacheRead", "cacheWrite" } }`. The browser runs the tools on the live project state and posts the conversation again while `stop_reason` is `tool_use`, at most 10 calls per question. Before the model call the server checks a new question (the last user turn that carries text; turns of tool results are not checked) with TypeSafe Jev (decision 188): a question about something other than FPGA design, Verilog, electronics, the boards, the project or the simulator, or one that tries to change the assistant's rules, get its secrets, order it to destroy data or reach other users' data, gets 422 `ASSISTANT_DECLINED` with `reason` `assistantOffTopic` or `assistantAttack` and spends no model tokens. The check is set in `[assistant]`: `guard` (`off`, `jev`, `fake`), `guard_model`, `guard_key_file`, `guard_on_failure` (`block` or `pass`); `guard = "jev"` without a key turns the assistant off. Errors: 503 `ASSISTANT_OFF` (no key or `enabled = false`), 429 `ASSISTANT_LIMIT` (a daily token limit), 502 `ASSISTANT_FAILED` (the model service failed or took longer than 100 s; `reason` `assistantCheckFailed` when Jev did not answer and `guard_on_failure = "block"`), 422 `ASSISTANT_DECLINED`, 413 `ASSISTANT_TOO_LONG` (`reason` `assistantQuestionTooLong` for a question over 20,000 characters), 429 `RATE_LIMITED` (a call of the same key or account is in flight), 503 `BUSY` (4 calls in flight). A reply that ends without text and without a tool call (refused, cut off) leaves no trace in the conversation in the browser. The tokens are counted per UTC day in `<data folder>/assistant/usage.db` (decision 176).
 
@@ -1245,7 +1245,7 @@ Failed builds are cached too (messages without files), except for failures that 
 | Build memory | 2 GB, 2 cores |
 | Size of `sim.wasm` | 16 MB |
 | Disk space in the job folder | 512 MB |
-| Testbench time | 20 s, 512 MB, 1 core |
+| Testbench time | 90 s, 512 MB, 1 core (decision 222) |
 | Testbench output | 256 KB, truncated beyond that |
 | Testbench waveform file | 20 MB |
 | Stored testbench waveform files | 1 GB in total, 1 hour; when exceeded, the oldest are deleted |
@@ -1706,7 +1706,7 @@ General rules:
 **Acceptance criteria.**
 
 - The example's testbench returns the expected text and `exitCode: 0`; the waveform opens and has at least three signals.
-- A testbench with an infinite loop gets `timeout` within 25 s at most.
+- A testbench with an infinite loop gets `timeout` within 95 s at most.
 - A testbench compile error is shown with the file and line.
 - Output over 256 KB is truncated, `truncated: true`.
 - The testbench file does not get into the simulator build (`resolved.files`).
