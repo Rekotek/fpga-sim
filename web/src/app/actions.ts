@@ -1381,6 +1381,17 @@ async function saveAllNow(): Promise<void> {
   if (configSaved) await applyConfig();
 }
 
+// The agent lab's edit (decision 217): the new text goes in as an editor edit and is saved like the save command,
+// so it reaches the store, the folder or the server by the same path. Returns a refusal text or null.
+export async function writeFileText(path: string, text: string): Promise<string | null> {
+  if (!sessionFiles.has(path)) return "No such file";
+  if (folderBlocked()) return "The project folder is not accessible; the visitor must reopen it";
+  changeFile(path, text);
+  editor.replace(path, text);
+  await saveAll();
+  return sessionFiles.get(path)?.draft == null ? null : "The file was not saved";
+}
+
 // Save by user command: a check follows (spec section 9.5, item 5).
 export async function save(): Promise<void> {
   await saveAll();

@@ -292,6 +292,7 @@ starts with a pointer to a later decision.
 - 214. `apply_edit` may change any project of the user, with a dialog
 - 215. The skill vendored in `third_party/agentic-web/`; the lab's published files in `agentic/site/`
 - 216. `/v1/llm` translates to the native Messages API; its own key, counts and dollar limits; no Jev
+- 217. `window.fpgasimLab`: the lab's operations over the buttons' functions; refusals, not throws
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4238,3 +4239,38 @@ compatibility layer. The author chose the native Messages API (2026-12-07).
   changes between calls, the system prompt misses the cache (the tools before it still hit). Measured with the
   real network on staging (plan, Dec 12–14).
 
+### 217. `window.fpgasimLab`: the lab's operations over the buttons' functions; refusals, not throws
+
+2026-12-07. Plan step 3. The agent lab's site actions (step 4) need the page's operations. `web/src/lab/ops.ts`
+holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts` on the page), the way
+`web/src/assistant/tools.ts` and `live.ts` do for the assistant.
+
+- **A global in every build.** `site-actions.js` is loaded by the runtime from `agentic/` and cannot import a module
+  of the hashed bundle, so `main.tsx` installs `window.fpgasimLab` always, unlike `__fpgasim`. It holds no key and
+  no data beyond what the page shows to its visitor.
+- **The buttons' functions.** Each write calls what a button calls: `createFromExample`, `build`, `step`,
+  `partCommand`, `startRecord`, `runTestbench`; reads reuse the assistant's tools, so a model sees the same data.
+  One new function: `writeFileText` in `actions.ts`, an editor edit followed by the save command, so an edit
+  reaches the store, the folder or the server by the usual path.
+- **Simulated time, not wall time.** `run_for`, `press` (click) and `record` pause and step the simulation by
+  simulated milliseconds, at most 5,000 a call, with a 30 s wall limit: the result does not depend on the speed
+  setting or the machine, and a turn fits the runtime's 90 s. A click holds the button for the asked time on pause,
+  so a debouncer sees a real press.
+- **Refusals, not throws.** Every operation answers `{ ok, … }`; a refusal has an English `reason` for the model,
+  like the assistant's tool errors (`no such file`), so these texts are not interface strings
+  (`web/src/i18n/`), and a refused call changes nothing. A throw of the page becomes
+  `{ ok: false, reason: "Unexpected failure: …" }`. The layer checks its arguments itself: the headless and bridge
+  paths of step 6 do not pass through the runtime's schema check.
+- **One write at a time.** A model may ask for `build` and `run` in one reply; a write during another is refused
+  with "… is still running".
+- **Sizes.** A result is at most 60,000 bytes (the runtime takes 64 KB; lesson files have Russian comments, two
+  bytes a letter), `read_file` cuts the content by bytes and says `truncated`.
+- **`open_example` reuses** the open project when it is the same example with no changes, so repeated lab
+  sessions do not fill the visitor's project list; otherwise it creates a project as the menu does.
+- **`record` writes the record settings** of `fpgasim.json` (signals, no trigger), as the "Record" panel does: the
+  recording is the panel's own, and the visitor sees it in the waveform tab.
+- **`apply_edit`** (decision 214): the read-only `check` (the project is open and not a view copy of another user's
+  project, the old text occurs exactly once) runs before the dialog and again before the write.
+- **Tests.** `web/src/lab/ops.test.ts` (refusals, sizes, the edit check, one write at a time) and
+  `e2e/tests/lab.spec.ts` on the built interface (open, build, `run_for` with the blink frequencies of the example,
+  press, a refused edit check, an edit that breaks the build, the call log of `__fpgasim.lab()`).
