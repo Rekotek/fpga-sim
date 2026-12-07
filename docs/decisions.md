@@ -4446,8 +4446,8 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 2026-12-07. The author's choice between three options: all the missing references in the course Git and a
 `flatten.py` change, only lesson 25, or nothing. The author chose all.
 
-- **Problem.** With the 90 s limit (decision 222) eight course testbenches reached their end and printed "ТЕСТ НЕ
-  ПРОЙДЕН": the reference frames of `lesson25_dance` (`ring127–129.hex`), `lesson25_remote` (`step1–4.hex`) and
+- **Problem.** Behind the old 20 s limit eight course testbenches lacked files and would print "ТЕСТ НЕ ПРОЙДЕН"
+  once they reach their end: the reference frames of `lesson25_dance` (`ring127–129.hex`), `lesson25_remote` (`step1–4.hex`) and
   `lesson26_color`, `lesson26_half`, `lesson26_hd`, `lesson26_smooth` (`step1–2.hex`) were made by the course
   Makefile with Python and not kept in the course Git; `lesson26_deep` had its `step1–4.hex` in the course, but
   `flatten.py` did not copy them; `lesson24_dive` lacks `dive_all.hex` (900 KB, over the 512 KB file limit; stays).
@@ -4457,5 +4457,7 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 - **`flatten.py`.** The testbenches of lessons 25–26 build the reference names with `$sformat`, so they are not in
   quotes in the Verilog; the Makefiles list them in `STEPS` and `REFS`, prerequisites of `sim`. `flatten.py` now
   adds the memory files among the prerequisites of the `sim` rule to those of `HEX`, rather than a list of variable
-  names. On the course it copies 18 more files to the 7 folders above (`lesson26_deep` included) and nothing else
-  changes in the other 165 folders. The largest project is `lesson26_deep`, 0.8 MB of the 2 MB limit.
+  names. On the course it copies 19 more files to the 7 folders above (`lesson26_deep` included) and nothing else
+  changes in the other 165 folders. The largest project is `lesson26_deep`, 0.8 MB of the 2 MB limit. Lessons 2–10 of
+  `examples/lessons/` (`import_lessons.py`) do not change. On production `lesson25_dance` and `lesson25_remote` print
+  "ТЕСТ ПРОЙДЕН"; the five of lesson 26 stop with `TB_TIMEOUT` (entry of 2026-12-07 in `docs/progress.md`).

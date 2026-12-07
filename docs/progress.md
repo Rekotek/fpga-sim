@@ -349,14 +349,14 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   limit, the e2e test of the endless testbench at 90 s. It reaches production after `make deploy-server`.
 - **2026-12-07. The references of lessons 25–26.** The author's choice (decision 223): the 15 missing reference
   frames of `lesson25_dance`, `lesson25_remote`, `lesson26_color`, `lesson26_half`, `lesson26_hd` and
-  `lesson26_smooth` go to the course Git (course branch `data/testbench-refs-25-26`, merged by the author), and
+  `lesson26_smooth` go to the course Git (course branch `data/testbench-refs-25-26`, commit `7866428`, to be merged by the author), and
   `flatten.py` copies the memory files among the prerequisites of `sim`, so `lesson26_deep` gets its `step1–4.hex`.
   Checked: the two new `tools/lessons` tests fail before the change and pass after; `make lint-py test-tools`;
-  `flatten.py` on the course before and after: only the 18 reference files in 7 folders differ. On production
+  `flatten.py` on the course before and after: only the 19 reference files in 7 folders differ. On production
   (server `20261207-1845-cea2431`, the new copies sent to `/v1/testbench`): `lesson25_dance` 47 s and
   `lesson25_remote` 74 s print "ТЕСТ ПРОЙДЕН"; the five practices of lesson 26 stop with `TB_TIMEOUT` at 91 s, as
   expected (they need 140–255 s). Without a limit, in the build image on the Mac (`iverilog -g2005`, `vvp`), `lesson26_color` 77 s,
-  `lesson26_half` 98 s, `lesson26_hd` 116 s and `lesson26_smooth` 132 s print "ТЕСТ ПРОЙДЕН" with the new files. Not changed: `lesson24_dive`. `~/fpga/sim` is refreshed by the author
+  `lesson26_half` 98 s, `lesson26_hd` 116 s and `lesson26_smooth` 132 s print "ТЕСТ ПРОЙДЕН" with the new files. Not changed: `lesson24_dive`. `~/fpga/sim` is to be refreshed by the author
   with `flatten.py` after both merges (it empties and refills each output folder). No deployment: `tools/` is not
   in the image or the static files.
 
