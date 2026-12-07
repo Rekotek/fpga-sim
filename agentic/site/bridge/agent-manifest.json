@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "fpga_lab"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}
