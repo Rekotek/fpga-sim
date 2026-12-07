@@ -37,7 +37,7 @@ version 2 is spec section 15.2: do not start it without the author's command. Th
 Web Challenge started on 2026-12-07 by the author's command: the author's plan
 `docs/plans/hackathon/plan.md` (not in Git), decisions 210–215;
 steps 1 (vendor the skill) and 2 (`/v1/llm`, decision 216) are done;
-the next step is plan step 3 (the lab API in the page).
+step 3 (`window.fpgasimLab`, decision 217) is done; the next step is plan step 4 (the network and the site actions).
 
 ## Stages
 
@@ -296,6 +296,11 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   the operations with the scripted model); the relay's model class on the live lab key for Sonnet 5.5 and Haiku 5.5,
   two turns each through a tool call, the second turn reading 4,584 of 4,653 prompt tokens from the cache. Not
   deployed: staging first (plan step 6). Not checked in a browser: nothing in the page uses it before step 5.
+- **2026-12-07.** Hackathon plan step 3: `window.fpgasimLab` (decision 217), the agent lab's operations in
+  `web/src/lab/` over the functions of the buttons and the assistant's tools; `writeFileText` in `actions.ts`;
+  `__fpgasim.lab()`; spec section 9.7. Checked: `web/src/lab/ops.test.ts` (10 tests) and `e2e/tests/lab.spec.ts` on the
+  built interface in Chromium (the operations drive the real page: blink3 built, LED frequencies 1 and 4 Hz after
+  `run_for` 1000 ms, an edit that breaks the build). No visible element: the lab tab is step 5.
 
 ## Deployments
 
@@ -372,6 +377,12 @@ Checks that an agent cannot do. None of them blocks work.
 
 A summary list. Version 1 items beyond spec section 15.2; some are repeated in section 7 of
 `docs/v1-report.md`.
+
+Tests:
+
+- 2026-12-07: one full `make check` run had 105 of 167 `test-examples` runs fail with `fetch failed`: the local
+  build server stopped answering in the middle of the run. The repeated `make test-examples` passed (167 of 167).
+  The cause is not known; if it repeats, keep the server container's log (`tools/dev/server.sh with`).
 
 English language (decision 168):
 

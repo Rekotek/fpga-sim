@@ -1431,6 +1431,7 @@ In the development build and with the parameter `?debug=1`, the object `window._
 | `bottomTab()` | The selected tab of the bottom panel |
 | `terminalInput(part)` | The terminal input line: the "Hex" box and the invalid fragment of the codes (decision 197) |
 | `assistant()` | The assistant's conversation: question, answer, tools used, tokens, error |
+| `lab()` | The agent lab's operation calls through `window.fpgasimLab`: name, success, refusal reason, duration (decision 217) |
 | `pins()` | Pins of the board drawing: number, status, level, point on the drawing |
 | `parts()` | Project parts: name, type, pins, origin (board or breadboard), whether enabled |
 | `cell(x, y)` | The center of a breadboard field cell on the drawing |
@@ -1452,6 +1453,16 @@ The account and synchronization methods are in section 5.7 of `docs/tz-accounts.
 The exact fields of the methods are in `web/src/debug/api.ts`.
 
 End-to-end tests check behavior by this data, not by Canvas pixels.
+
+**`window.fpgasimLab`** (decision 217) is installed in every build, not only with `?debug=1`: the agent lab's site
+actions (`agentic/`) reach the page through it. `call(name, args)` runs one operation and resolves to
+`{ ok: true, … }` or `{ ok: false, reason, … }` with an English reason for the model; it never throws, and a refused
+call changes nothing. `check(args)` is the read-only check of `apply_edit`. Reads: `lab_state`, `list_files`,
+`read_file`, `get_messages`, `get_board`, `get_waveform` (the assistant's tools), `list_examples`, `list_signals`,
+`read_outputs`. Writes: `open_example`, `build`, `run` (`run`, `pause`, `reset`, `run_for` of simulated
+milliseconds), `press`, `uart_send`, `record`, `run_testbench`; irreversible: `apply_edit` (one exact replacement in a
+file of the visitor's own project, then a save). Writes run one at a time; simulated time of one call is at most
+5,000 ms; a result is at most 60,000 bytes. The operations and their arguments are in `web/src/lab/ops.ts`.
 
 ## 10. Deployment
 

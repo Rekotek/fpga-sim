@@ -223,6 +223,9 @@ export interface DebugApi {
   command(message: Command): Promise<ReplyMessage>;
   // The assistant's conversation (decision 175): questions, answers, tools used, tokens, error.
   assistant(): { question: string; answer: string; tools: string[]; tokens: number; error: string | null }[];
+  // The agent lab's operation calls through window.fpgasimLab (decision 217), oldest first, at most 200:
+  // the operation, whether it succeeded, the refusal reason and the duration in milliseconds.
+  lab(): { name: string; ok: boolean; reason: string | null; ms: number }[];
   // The open file, the cursor position (from one) and message markers in that file.
   editor(): {
     path: string | null;

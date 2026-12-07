@@ -32,6 +32,7 @@ import { currentLanguage, setLanguage } from "../i18n";
 import { listExamples } from "../project/assets";
 import type { DebugApi } from "./api";
 import { useConversation } from "../assistant/conversation";
+import { lab } from "../lab/live";
 
 declare global {
   interface Window {
@@ -297,6 +298,7 @@ export const api: DebugApi = {
       tokens: turn.tokens,
       error: turn.error,
     })),
+  lab: () => lab.calls.map((c) => ({ ...c })),
   editor() {
     const dirty = useApp
       .getState()
