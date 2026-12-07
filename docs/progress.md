@@ -347,15 +347,30 @@ the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1
   known). Six of the eight need more than 100 s on production even with the files. The author chose a 90 s limit
   (decision 222): the default `tb_seconds`, spec sections 8.3 and 8.5, the server test of the stop with its own 5 s
   limit, the e2e test of the endless testbench at 90 s. It reaches production after `make deploy-server`.
+- **2026-12-07. The references of lessons 25–26.** The author's choice (decision 223): the 15 missing reference
+  frames of `lesson25_dance`, `lesson25_remote`, `lesson26_color`, `lesson26_half`, `lesson26_hd` and
+  `lesson26_smooth` go to the course Git (course commit `c16355e`, merged on 2026-12-07), and
+  `flatten.py` copies the memory files among the prerequisites of `sim`, so `lesson26_deep` gets its `step1–4.hex`.
+  Checked: the two new `tools/lessons` tests fail before the change and pass after; `make lint-py test-tools`;
+  `flatten.py` on the course before and after: only the 19 reference files in 7 folders differ. On production
+  (server `20261207-1845-cea2431`, the new copies sent to `/v1/testbench`): `lesson25_dance` 47 s and
+  `lesson25_remote` 74 s print "ТЕСТ ПРОЙДЕН"; the five practices of lesson 26 stop with `TB_TIMEOUT` at 91 s, as
+  expected (they need 140–255 s). Without a limit, in the build image on the Mac (`iverilog -g2005`, `vvp`), `lesson26_color` 77 s,
+  `lesson26_half` 98 s, `lesson26_hd` 116 s and `lesson26_smooth` 132 s print "ТЕСТ ПРОЙДЕН" with the new files. Not changed: `lesson24_dive`. `~/fpga/sim` is to be refreshed by the author
+  with `flatten.py` after both merges (it empties and refills each output folder). No deployment: `tools/` is not
+  in the image or the static files.
 
 ## Deployments
 
-Now (2026-12-06): build server `20261206-2027-45d7a1f` (testbenches without `.sv` files run in `iverilog -g2005`,
-decision 207; the label is UTC time) and static files `20261203-2257-c75a48d`. After the server deployment
-`tools/headless/run.mjs` against production on the seven lessons whose testbenches failed before (`lesson08_breathe`,
-`lesson08_gamma`, `lesson08_pause`, `lesson09_hello`, `lesson10_breathe`, `lesson10_buttons`, `lesson10_rainbow`):
-28 runs, 0 failed; `make e2e-prod` with the account variables: 39 passed (the new test of mode `selected`, decision
-206, included). The previous server deployment, the rollback target, is now `20261203-2249-c75a48d`.
+Now (2026-12-07): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
+UTC time) and static files `20261203-2257-c75a48d` (the interface was not part of this deployment). The deployment
+also carried the server changes of the hackathon work merged before it: guests are off, `/v1/info` answers
+`"guest": false`. After the deployment `/v1/info` answers `tb_seconds: 90`; `make e2e-prod`: 39 of 39; on production
+the testbenches of `lesson15_uart` (25 s) and `lesson18_hdmi` (59 s) print «ТЕСТ ПРОЙДЕН». `/etc/fpgasim/config.toml`
+has no `[limits]` section, so the default applies. Not checked: a testbench that waited in the queue up to 60 s and
+then ran 90 s answers after the 100 s Cloudflare timeout, with a gateway error instead of `TB_TIMEOUT` (decision 222).
+The previous server deployment, the rollback target, is now `20261206-2027-45d7a1f` (testbenches without `.sv` files
+run in `iverilog -g2005`, decision 207).
 Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on the VPS, and this section in the Git history
 (`git log -p -- docs/progress.md`).
 
@@ -460,18 +475,12 @@ Server and core:
   documentation, not tried), nginx `proxy_read_timeout 150s` and the two job slots that builds share
   (`queue_seconds = 60`). The author chose 90 s (decision 222); about 15 testbenches still hit it on production, and
   a testbench that waits in the queue and then runs 90 s may answer after Cloudflare's 100 s.
-- Course reference files hidden behind the 20 s limit until 2026-12-07: `ring127–129.hex` of `lesson25_dance`,
-  `step1–4.hex` of `lesson25_remote`, `step1–2.hex` of `lesson26_color`, `lesson26_half`, `lesson26_hd`,
-  `lesson26_smooth` are made by the course Makefile with Python and are not in the course Git; without them these
-  testbenches print "ТЕСТ НЕ ПРОЙДЕН" (the same case as decision 209). `flatten.py` reads data names from `HEX` and
-  from quoted names in Verilog only; the course Makefiles list these files in `STEPS` and `REFS`.
 - A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
   `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
 - Course testbenches that still lack files in the simulator (decision 209): `lesson35_ottens` (the downloaded Ottens
   core) and lessons 34–35 (`test.hex`, made from the GPL Dormann test, which the course does not keep);
-  `lesson24_dive` (`dive_all.hex`, 900 KB, above the 512 KB file limit of the server); `lesson26_deep` (`stepN.hex`
-  are in the course, but the testbench builds their names with `$sformat`, so `flatten.py` does not see them). The
-  last two hit the 20 s limit anyway.
+  `lesson24_dive` (`dive_all.hex`, 900 KB, above the 512 KB file limit of the server). The references of lessons
+  25–26 are in the course Git and `flatten.py` copies them since decision 223.
 
 Tests that do not exist:
 

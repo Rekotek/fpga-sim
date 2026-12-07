@@ -360,3 +360,41 @@ def test_без_программы_процессора_сводка_назыв�
     course = cpu_course(tmp_path, with_hex=False)
     blink = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path))["lesson20_blink"]
     assert sorted(blink.generated) == ["prog.hex", "prog_sim.hex"]
+
+
+STEPS_MAKEFILE = """\
+SIM_SRC = top.v
+STEPS   = step1.hex step2.hex
+$(STEPS): deep_ref.py
+\tpython3 deep_ref.py keys "1" step1
+sim: tb_top.v $(SIM_SRC) $(STEPS) ref.hex
+\tiverilog -g2005 -o tb.vvp tb_top.v $(SIM_SRC)
+\tvvp -n tb.vvp
+"""
+
+
+def steps_course(tmp_path: Path, with_hex: bool) -> Path:
+    """Lesson 26 shape: the testbench builds the reference names with $sformat, the sim rule lists them."""
+    root = tmp_path / "fpga"
+    deep = root / "lesson26" / "code" / "deep"
+    put(deep / "Makefile", STEPS_MAKEFILE)
+    put(deep / "top.v", "module top; endmodule\n")
+    put(deep / "tb_top.v", 'module tb_top; initial $sformat(name, "step%0d.hex", 1); top dut(); endmodule\n')
+    if with_hex:
+        for name in ("step1.hex", "step2.hex", "ref.hex"):
+            put(deep / name, "00\n")
+    return root
+
+
+def test_эталоны_из_зависимостей_цели_sim_копируются(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    deep = by_name(flatten.flatten(steps_course(tmp_path, with_hex=True), out, repo=tmp_path))["lesson26_deep"]
+    for name in ("step1.hex", "step2.hex", "ref.hex"):
+        assert (out / "lesson26_deep" / name).read_text() == "00\n"
+    assert deep.generated == [] and deep.missing == []
+
+
+def test_без_эталонов_сводка_называет_файлы_цели_sim(tmp_path: Path) -> None:
+    deep = by_name(flatten.flatten(steps_course(tmp_path, with_hex=False), tmp_path / "out", repo=tmp_path))
+    assert sorted(deep["lesson26_deep"].generated) == ["step1.hex", "step2.hex"]
+    assert deep["lesson26_deep"].missing == ["ref.hex"]
