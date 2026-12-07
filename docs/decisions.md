@@ -298,6 +298,7 @@ starts with a pointer to a later decision.
 - 220. Builds without an account: a guest by address on check, build and the build files
 - 221. The lab's bridge: examples for every site, check_design for the listed ones, a headless module
 - 222. The testbench time limit is 90 s: the course testbenches end, they are only long
+- 223. The course references of lessons 25–26 in the course Git; `flatten.py` copies the data files of `sim`
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4439,3 +4440,22 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
   choice; the queue wait is not changed.
 - **Tests.** "test_endless_testbench_times_out" runs with its own 5 s limit (the stop is the same at any limit);
   "test_testbench_limits_and_command" expects 90; the e2e test of the endless testbench waits for the 90 s stop.
+
+### 223. The course references of lessons 25–26 in the course Git; `flatten.py` copies the data files of `sim`
+
+2026-12-07. The author's choice between three options: all the missing references in the course Git and a
+`flatten.py` change, only lesson 25, or nothing. The author chose all.
+
+- **Problem.** With the 90 s limit (decision 222) eight course testbenches reached their end and printed "ТЕСТ НЕ
+  ПРОЙДЕН": the reference frames of `lesson25_dance` (`ring127–129.hex`), `lesson25_remote` (`step1–4.hex`) and
+  `lesson26_color`, `lesson26_half`, `lesson26_hd`, `lesson26_smooth` (`step1–2.hex`) were made by the course
+  Makefile with Python and not kept in the course Git; `lesson26_deep` had its `step1–4.hex` in the course, but
+  `flatten.py` did not copy them; `lesson24_dive` lacks `dive_all.hex` (900 KB, over the 512 KB file limit; stays).
+- **Course.** The 15 files are made by the course's own `make` targets and committed in the course (rule "Что в git"
+  of `~/fpga/CLAUDE.md`, the author's decision of 2026-12-07, as in decision 209). The files that the same rules
+  remake and the course already keeps (`pal256.hex`, `frac.hex`, `ring.hex`) came out byte for byte equal.
+- **`flatten.py`.** The testbenches of lessons 25–26 build the reference names with `$sformat`, so they are not in
+  quotes in the Verilog; the Makefiles list them in `STEPS` and `REFS`, prerequisites of `sim`. `flatten.py` now
+  adds the memory files among the prerequisites of the `sim` rule to those of `HEX`, rather than a list of variable
+  names. On the course it copies 18 more files to the 7 folders above (`lesson26_deep` included) and nothing else
+  changes in the other 165 folders. The largest project is `lesson26_deep`, 0.8 MB of the 2 MB limit.

@@ -463,18 +463,12 @@ Server and core:
   documentation, not tried), nginx `proxy_read_timeout 150s` and the two job slots that builds share
   (`queue_seconds = 60`). The author chose 90 s (decision 222); about 15 testbenches still hit it on production, and
   a testbench that waits in the queue and then runs 90 s may answer after Cloudflare's 100 s.
-- Course reference files hidden behind the 20 s limit until 2026-12-07: `ring127–129.hex` of `lesson25_dance`,
-  `step1–4.hex` of `lesson25_remote`, `step1–2.hex` of `lesson26_color`, `lesson26_half`, `lesson26_hd`,
-  `lesson26_smooth` are made by the course Makefile with Python and are not in the course Git; without them these
-  testbenches print "ТЕСТ НЕ ПРОЙДЕН" (the same case as decision 209). `flatten.py` reads data names from `HEX` and
-  from quoted names in Verilog only; the course Makefiles list these files in `STEPS` and `REFS`.
 - A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
   `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
 - Course testbenches that still lack files in the simulator (decision 209): `lesson35_ottens` (the downloaded Ottens
   core) and lessons 34–35 (`test.hex`, made from the GPL Dormann test, which the course does not keep);
-  `lesson24_dive` (`dive_all.hex`, 900 KB, above the 512 KB file limit of the server); `lesson26_deep` (`stepN.hex`
-  are in the course, but the testbench builds their names with `$sformat`, so `flatten.py` does not see them). The
-  last two hit the 20 s limit anyway.
+  `lesson24_dive` (`dive_all.hex`, 900 KB, above the 512 KB file limit of the server). The references of lessons
+  25–26 are in the course Git and `flatten.py` copies them since decision 223.
 
 Tests that do not exist:
 

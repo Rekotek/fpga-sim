@@ -21,9 +21,10 @@ primitives such as rPLL, so the simulation list ``SIM_SRC`` (with stubs such as 
 ``iverilog`` command (the one that writes ``tb.vvp``). Plain ``$(VAR)`` references are expanded; function calls
 such as ``$(wildcard ...)`` are dropped. To this are added: the testbenches (``tb_*.v`` named by ``iverilog``
 commands or lying in the practice folder), ``top.cst`` when the Makefile uses it, the memory files (``*.hex``,
-``*.mem``) named in the ``HEX`` variable or in quotes in the collected Verilog, the files of `` `include ``
-lines, and ``fpgasim.json``. Only the listed files are copied, never the whole folder: ``pll.v`` and
-``pll_sim.v`` both define the module ``pll``.
+``*.mem``) named in the ``HEX`` variable, among the prerequisites of the ``sim`` rule (the testbench
+references of lessons 25-26, whose names the testbench builds with ``$sformat``) or in quotes in the collected
+Verilog, the files of `` `include `` lines, and ``fpgasim.json``. Only the listed files are copied, never the
+whole folder: ``pll.v`` and ``pll_sim.v`` both define the module ``pll``.
 
 Where a file comes from. A file is looked for in tiers; the first tier that has it decides:
 
@@ -116,11 +117,12 @@ class Practice:
 
 @dataclass
 class Makefile:
-    """Variables, rule targets and recipe lines of a Makefile, after joining continued lines."""
+    """Variables, rule targets, rule prerequisites and recipe lines of a Makefile, after joining continued lines."""
 
     variables: dict[str, str]
     targets: set[str]
     recipes: list[str]
+    rules: list[tuple[str, str]] = field(default_factory=list)  # (targets, prerequisites) as written
 
     def makes(self, name: str) -> bool:
         """The Makefile makes the file: a rule target, a pattern rule or a file its recipes delete."""
@@ -138,6 +140,10 @@ class Makefile:
     def words(self, name: str) -> list[str]:
         return self.expand(self.variables.get(name, "")).split()
 
+    def prerequisites(self, target: str) -> list[str]:
+        """The prerequisites of the rules that make the target, expanded."""
+        return [w for t, p in self.rules if target in self.expand(t).split() for w in self.expand(p).split()]
+
 
 def parse_makefile(text: str) -> Makefile:
     lines: list[str] = []
@@ -153,6 +159,7 @@ def parse_makefile(text: str) -> Makefile:
 
     variables: dict[str, str] = {}
     targets: set[str] = set()
+    rules: list[tuple[str, str]] = []
     recipes: list[str] = []
     for line in lines:
         if line.startswith("\t"):
@@ -172,7 +179,8 @@ def parse_makefile(text: str) -> Makefile:
         rule = RULE.match(line)
         if rule:
             targets.update(rule.group(1).split())
-    make = Makefile(variables, set(), recipes)
+            rules.append((rule.group(1), line[rule.end() :].split(";", 1)[0]))
+    make = Makefile(variables, set(), recipes, rules)
     make.targets = {word for target in targets for word in make.expand(target).split()}
     return make
 
@@ -457,7 +465,9 @@ class Course:
         elif not make and (folder / "top.cst").is_file():
             wanted.append("top.cst")
         if make:
-            wanted += [w for w in make.words("HEX") if w.endswith(DATA_TYPES)]
+            # Memory files of HEX and of the sim rule: the references a testbench names with $sformat
+            # (lessons 25-26: STEPS, REFS) are not in quotes in the Verilog.
+            wanted += [w for w in make.words("HEX") + make.prerequisites("sim") if w.endswith(DATA_TYPES)]
 
         queue = unique(wanted)
         seen: set[str] = set()
