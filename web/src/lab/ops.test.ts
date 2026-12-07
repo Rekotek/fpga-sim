@@ -152,15 +152,15 @@ describe("лаборатория агентов", () => {
     state.stale = true;
     expect(await lab.call("run", { action: "run" })).toMatchObject({
       ok: false,
-      reason: expect.stringMatching(/build first/),
+      reason: "The files changed after the last build; call build first",
     });
     state.loaded = false;
     expect(await lab.call("press", { button: "s1" })).toMatchObject({
       ok: false,
-      reason: expect.stringMatching(/not built/),
+      reason: "The design is not built; call build first",
     });
     state.project = null;
-    expect(await lab.call("build")).toMatchObject({ ok: false, reason: expect.stringMatching(/open_example/) });
+    expect(await lab.call("build")).toMatchObject({ ok: false, reason: "No project is open; call open_example first" });
     const broken = page({
       build: () => Promise.reject(new Error("boom")),
     });
@@ -226,7 +226,7 @@ describe("лаборатория агентов", () => {
     state.project = { name: "blink3", kind: "server", view: "ann" };
     expect(await lab.call("apply_edit", edit)).toMatchObject({
       ok: false,
-      reason: expect.stringMatching(/another user/),
+      reason: "This is a copy of another user's project; it cannot be edited here",
     });
   });
 
