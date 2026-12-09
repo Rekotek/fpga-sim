@@ -301,6 +301,10 @@ starts with a pointer to a later decision.
 - 223. The course references of lessons 25–26 in the course Git; `flatten.py` copies the data files of `sim`
 - 224. The first hackathon's submission text and video script leave Git
 
+**2026-12-10. Author's tasks**
+
+- 225. `flatten.py` does not copy a testbench that lacks a data file made by `make`
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -4470,3 +4474,56 @@ for the author only, like the texts of the second hackathon (decision 210). They
 author's copies are in `docs/plans/first-hackathon/`, which `.gitignore` names. The repository is public, so the
 files stay readable in its Git history (`git show 2964f71:docs/submission.md`); removing them from the history would
 rewrite `main` and was not asked.
+
+## 2026-12-10. Author's tasks
+
+### 225. `flatten.py` does not copy a testbench that lacks a data file made by `make`
+
+2026-12-10. The author's task: the warning "made by make, absent from the course" for 13 practices. The author
+chose the general rule over a list of names in the script and over leaving the warning.
+
+- **Finding.** The warning was true, and only testbenches read the two files. `tb_top.v` of `lesson24_dive` reads
+  `dive_all.hex`: 900 KB, over the 512 KB file limit, kept out of the course (decisions 209, 223); without it the
+  testbench ends with "ТЕСТ НЕ ПРОЙДЕН: ошибок 6". `tb_dormann.v` of the 12 practices of lessons
+  34–35 and `tb_ottens.v` of `lesson35_ottens` read `test.hex`: built from the Dormann test (GPL-3.0), which the
+  course downloads and does not keep; without it `tb_dormann.v` prints "ОСТАНОВ ЯДРА: код xx" and exits with 0,
+  and `tb_ottens.v` does not compile (the Ottens core is downloaded too). These three outcomes were run in local
+  Icarus by the reviewing agent and not repeated; decision 209 saw the same on the server. With the file `tb_dormann.v` is expected
+  to stop with `TB_TIMEOUT` on the server: the README of lesson 34 gives 25 minutes in Icarus on the author's
+  machine against the 90 s limit (decision 222). This is a forecast: the run with the file was not made, and
+  lesson 35 uses another build of the test. The server lists and runs these testbenches, so the user saw
+  testbenches that cannot pass.
+- **Lesson 36** gives no warning: its `tb_zex.v` is built only by a `verilator` rule and lies in `common`, and
+  `flatten.py` takes testbenches from `iverilog` commands and from the practice folder. `tb_dormann.v` has an
+  `iverilog` rule (`itest`).
+- **Rule.** A testbench is not copied when it names a file that the Makefile makes and the course lacks, the
+  design does not name that file, and the testbench does not write it. "Names" means the file name in quotes
+  outside comments, in the file itself or in a file it reaches through `` `include ``; the design is what the design
+  files of the Makefile reach the same way, so a header of the design called `tb_*.vh` is design. A file another
+  testbench writes does not count: the server runs one chosen testbench. The collection then runs again without
+  the testbench, so the files only it brought in are not copied, and a data file of the `sim` rule that only it
+  named is no longer wanted. The report says "тестбенч не взят: tb_dormann.v (нет test.hex)" in place of the old
+  warning.
+- **Not covered.** A file the design names too: the testbench stays and the file is reported as made by make. A
+  file missing without a Makefile rule: still reported as missing. A name the testbench builds with `$sformat`
+  (lessons 25–26): the script sees no reader, so the testbench stays and the file is reported. A file name in a
+  string that is not a read (`$display`) counts as a use, as it did for copying before. A read the run does not
+  make (under `$test$plusargs`, in an inactive `` `ifdef ``) counts as a read: such a testbench is left out
+  though it would pass. `//` inside an escaped identifier is taken for a comment in the question of who uses a
+  file; copying is not affected.
+- **Review.** The first version decided by the `tb_` prefix of the reading file and read comments. A review by a
+  second agent found a design header lost, a testbench dropped for a commented-out `$readmemh`, and a testbench
+  kept when it read through a nested include or when another testbench wrote the file. Each has a test. A second
+  pass found that the comment filter cut `//` inside a string literal (a data file after it on the line was
+  lost) and that a left-out testbench was removed even when a taken testbench includes it; both fixed, with tests. A third pass found a copied file lost when its name stood only in a comment
+  or after `//` inside an escaped identifier: copying went back to the whole text.
+- **Cost.** If the course loses a reference it used to keep, the testbench leaves the folder; only the report
+  line says so. `lesson24_dive` is left without a testbench.
+- **On the course** (the script from `main` and from the branch into two folders, `diff -rq`): 14 files leave 13
+  folders (`tb_top.v` of `lesson24_dive`, `tb_dormann.v` of 12 folders, `tb_ottens.v`), the other 167 folders are
+  identical, and no "made by make" line remains. Copying is unchanged: it still goes by every name in quotes,
+  comments included; only the question of who uses a file reads the text without comments.
+- **Tests** (`tools/lessons/test_flatten.py`): the lesson 34 and lesson 24 shapes; the testbench stays when the
+  design reads the file or the course has it. Two older expectations changed with the rule: in the lesson 20
+  shape without programs `prog_sim.hex` is read only by `tb_top.v`, so the testbench is now skipped and only
+  `prog.hex` is reported as made by make; the `$fopen` read case got a design reader to keep its meaning.

@@ -351,7 +351,8 @@ def test_программа_процессора_копируется_из_па�
     assert (out / "lesson20_blink" / "prog_sim.hex").read_text() == "00000093\n"
     assert blink.generated == [] and blink.missing == []
     # Another practice of the lesson does not borrow blink's program: make builds its own from its main.c.
-    assert sorted(hello.generated) == ["prog.hex", "prog_sim.hex"]
+    # Only its testbench reads prog_sim.hex, so the testbench is not taken; top.v still lacks prog.hex.
+    assert hello.generated == ["prog.hex"] and hello.skipped == {"tb_top.v": ["prog_sim.hex"]}
     assert not (out / "lesson20_hello" / "prog.hex").exists()
     assert not (out / "lesson20_blink" / "main.c").exists()
 
@@ -359,7 +360,9 @@ def test_программа_процессора_копируется_из_па�
 def test_без_программы_процессора_сводка_называет_файлы_make(tmp_path: Path) -> None:
     course = cpu_course(tmp_path, with_hex=False)
     blink = by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path))["lesson20_blink"]
-    assert sorted(blink.generated) == ["prog.hex", "prog_sim.hex"]
+    assert blink.generated == ["prog.hex"] and blink.skipped == {"tb_top.v": ["prog_sim.hex"]}
+    assert "создаёт make, в курсе нет: prog.hex" in flatten.report([blink], course, tmp_path / "out")
+    assert "тестбенч не взят: tb_top.v (нет prog_sim.hex)" in flatten.report([blink], course, tmp_path / "out")
 
 
 def test_файл_который_пишет_тестбенч_не_считается_недостающим(tmp_path: Path) -> None:
@@ -370,14 +373,16 @@ def test_файл_который_пишет_тестбенч_не_считает
     put(code / "layer" / "Makefile", makefile)
     put(code / "layer" / "top.v", "module top; endmodule\n")
     put(code / "layer" / "tb_layer.v", bench % 'g = $fopen("log.hex", "a");')
-    # A file opened for reading is still an input: make deletes in.hex, so the summary names it.
+    # A file opened for reading is still an input: make deletes in.hex, so the summary names it. The design
+    # reads in.hex too, so the testbench stays (see the tests of a testbench without its data below).
     put(code / "read" / "Makefile", makefile.replace("fpga_h.hex", "fpga_h.hex in.hex"))
-    put(code / "read" / "top.v", "module top; endmodule\n")
+    put(code / "read" / "top.v", 'module top; initial $readmemh("in.hex", m); endmodule\n')
     put(code / "read" / "tb_layer.v", bench % 'g = $fopen("in.hex", "r"); $readmemh("lost.hex", m);')
     practices = by_name(flatten.flatten(tmp_path / "fpga", tmp_path / "out", repo=tmp_path))
     layer, read = practices["lesson17_layer"], practices["lesson17_read"]
     assert layer.generated == [] and layer.missing == []
     assert read.generated == ["in.hex"] and read.missing == ["lost.hex"]
+    assert layer.skipped == {} and read.skipped == {}
 
 
 STEPS_MAKEFILE = """\
@@ -416,3 +421,172 @@ def test_без_эталонов_сводка_называет_файлы_цел
     deep = by_name(flatten.flatten(steps_course(tmp_path, with_hex=False), tmp_path / "out", repo=tmp_path))
     assert sorted(deep["lesson26_deep"].generated) == ["step1.hex", "step2.hex"]
     assert deep["lesson26_deep"].missing == ["ref.hex"]
+
+
+DORMANN_MAKEFILE = """\
+SRC = top.v cpu.v
+tb.vvp: tb_top.v $(SRC) rom.hex
+\tiverilog -g2005 -s tb_top -o tb.vvp tb_top.v $(SRC)
+sim: tb.vvp
+\tvvp -n tb.vvp
+test.hex: test.bin testhex.py
+\tpython3 testhex.py test.bin test.hex
+tbd.vvp: tb_dormann.v cpu.v
+\tiverilog -g2005 -s tb_dormann -o tbd.vvp tb_dormann.v cpu.v
+itest: tbd.vvp test.hex
+\tvvp -n tbd.vvp
+"""
+
+
+def dormann_course(tmp_path: Path, design_reads: bool = False) -> Path:
+    """Lesson 34 shape: a second testbench reads test.hex, which make builds from a downloaded test."""
+    root = tmp_path / "fpga"
+    hello = root / "lesson34" / "code" / "hello"
+    put(hello / "Makefile", DORMANN_MAKEFILE)
+    put(hello / "top.v", 'module top; initial $readmemh("rom.hex", m); cpu c(); endmodule\n')
+    put(hello / "cpu.v", "module cpu; %s endmodule\n" % ('initial $readmemh("test.hex", m);' if design_reads else ""))
+    put(hello / "rom.hex", "00\n")
+    put(hello / "tb_top.v", "module tb_top; top dut(); endmodule\n")
+    put(hello / "tb_dormann.v", '`include "trace.vh"\nmodule tb_dormann; initial $readmemh("test.hex", m); endmodule\n')
+    put(hello / "trace.vh", "// used by tb_dormann.v only\n")
+    return root
+
+
+def test_тестбенч_без_файла_который_создаёт_make_не_берётся(tmp_path: Path) -> None:
+    course, out = dormann_course(tmp_path), tmp_path / "out"
+    hello = by_name(flatten.flatten(course, out, repo=tmp_path))["lesson34_hello"]
+    assert hello.skipped == {"tb_dormann.v": ["test.hex"]}
+    assert hello.generated == [] and hello.missing == []
+    # The testbench and the file only it includes are not copied; the main testbench and the design are.
+    assert sorted(p.name for p in (out / "lesson34_hello").iterdir()) == [
+        "cpu.v",
+        "fpgasim.json",
+        "rom.hex",
+        "tb_top.v",
+        "top.v",
+    ]
+    line = flatten.report([hello], course, out).splitlines()[1]
+    assert line == "  lesson34_hello: файлов 4; тестбенч не взят: tb_dormann.v (нет test.hex)"
+
+
+def test_тестбенч_остаётся_когда_файл_читает_и_схема(tmp_path: Path) -> None:
+    course, out = dormann_course(tmp_path, design_reads=True), tmp_path / "out"
+    hello = by_name(flatten.flatten(course, out, repo=tmp_path))["lesson34_hello"]
+    assert hello.skipped == {} and hello.generated == ["test.hex"]
+    assert (out / "lesson34_hello" / "tb_dormann.v").is_file()
+
+
+def test_тестбенч_остаётся_когда_файл_есть_в_курсе(tmp_path: Path) -> None:
+    course, out = dormann_course(tmp_path), tmp_path / "out"
+    put(course / "lesson34" / "code" / "hello" / "test.hex", "00\n")
+    hello = by_name(flatten.flatten(course, out, repo=tmp_path))["lesson34_hello"]
+    assert hello.skipped == {} and hello.generated == []
+    assert (out / "lesson34_hello" / "tb_dormann.v").is_file() and (out / "lesson34_hello" / "test.hex").is_file()
+
+
+def test_эталон_цели_sim_уходит_вместе_с_единственным_тестбенчем(tmp_path: Path) -> None:
+    """Lesson 24 shape: the sim rule lists dive_all.hex, and only tb_top.v reads it."""
+    dive = tmp_path / "fpga" / "lesson24" / "code" / "dive"
+    makefile = "SIM_SRC = top.v\ndive_all.hex: ref.py\n\tpython3 ref.py\n"
+    makefile += "sim: tb_top.v $(SIM_SRC) dive_all.hex\n\tiverilog -g2005 -o tb.vvp tb_top.v $(SIM_SRC)\n"
+    put(dive / "Makefile", makefile)
+    put(dive / "top.v", "module top; endmodule\n")
+    put(dive / "tb_top.v", 'module tb_top; initial $readmemh("dive_all.hex", r); top dut(); endmodule\n')
+    out = tmp_path / "out"
+    practice = by_name(flatten.flatten(tmp_path / "fpga", out, repo=tmp_path))["lesson24_dive"]
+    assert practice.skipped == {"tb_top.v": ["dive_all.hex"]} and practice.generated == []
+    assert sorted(p.name for p in (out / "lesson24_dive").iterdir()) == ["fpgasim.json", "top.v"]
+
+
+def generated_course(tmp_path: Path, files: dict[str, str], benches: str = "tb_top.v") -> Path:
+    """One practice whose Makefile makes x.hex; the course does not keep it."""
+    folder = tmp_path / "fpga" / "lesson40" / "code" / "one"
+    names = benches.split()
+    recipes = "".join(f"\tiverilog -g2005 -o {n}.vvp {n} top.v\n" for n in names)
+    put(folder / "Makefile", f"SRC = top.v\nx.hex: ref.py\n\tpython3 ref.py\nsim: {benches} top.v\n{recipes}")
+    for name, text in {"top.v": "module top; endmodule\n", **files}.items():
+        put(folder / name, text)
+    return tmp_path / "fpga"
+
+
+def one(tmp_path: Path, files: dict[str, str], benches: str = "tb_top.v") -> flatten.Practice:
+    course = generated_course(tmp_path, files, benches)
+    return by_name(flatten.flatten(course, tmp_path / "out", repo=tmp_path))["lesson40_one"]
+
+
+def test_заголовок_схемы_с_именем_tb_остаётся(tmp_path: Path) -> None:
+    files = {
+        "top.v": '`include "tb_helpers.vh"\nmodule top; endmodule\n',
+        "tb_helpers.vh": '`define LOAD $readmemh("x.hex", m);\n',
+        "tb_top.v": "module tb_top; top dut(); endmodule\n",
+    }
+    practice = one(tmp_path, files)
+    assert practice.skipped == {} and practice.generated == ["x.hex"]
+    assert (tmp_path / "out" / "lesson40_one" / "tb_helpers.vh").is_file()
+
+
+def test_имя_файла_в_комментарии_не_чтение(tmp_path: Path) -> None:
+    bench = 'module tb_top; // $readmemh("x.hex", m);\n/* "x.hex"\n "x.hex" */ initial $finish; endmodule\n'
+    practice = one(tmp_path, {"tb_top.v": bench})
+    # The testbench stays; the name still counts for copying and for the report, as before the rule.
+    assert practice.skipped == {} and practice.generated == ["x.hex"]
+    assert (tmp_path / "out" / "lesson40_one" / "tb_top.v").is_file()
+
+
+def test_тестбенч_читает_файл_через_вложенный_include(tmp_path: Path) -> None:
+    files = {
+        "tb_top.v": '`include "load.vh"\nmodule tb_top; top dut(); endmodule\n',
+        "load.vh": '`define LOAD $readmemh("x.hex", m);\n',
+    }
+    practice = one(tmp_path, files)
+    assert practice.skipped == {"tb_top.v": ["x.hex"]} and practice.generated == []
+    assert sorted(p.name for p in (tmp_path / "out" / "lesson40_one").iterdir()) == ["fpgasim.json", "top.v"]
+
+
+def test_файл_который_пишет_другой_тестбенч_не_спасает_читателя(tmp_path: Path) -> None:
+    """The server runs one chosen testbench: what another testbench writes is not there."""
+    files = {
+        "tb_writer.v": 'module tb_writer; integer f; initial f = $fopen("x.hex", "w"); endmodule\n',
+        "tb_reader.v": 'module tb_reader; initial $readmemh("x.hex", m); endmodule\n',
+        "tb_both.v": 'module tb_both; initial begin f = $fopen("x.hex", "w"); $readmemh("x.hex", m); end endmodule\n',
+    }
+    practice = one(tmp_path, files, benches="tb_writer.v tb_reader.v tb_both.v")
+    assert practice.skipped == {"tb_reader.v": ["x.hex"]} and practice.generated == []
+    assert sorted(p.name for p in (tmp_path / "out" / "lesson40_one").iterdir()) == [
+        "fpgasim.json",
+        "tb_both.v",
+        "tb_writer.v",
+        "top.v",
+    ]
+
+
+def test_тестбенч_открывает_файл_на_чтение_и_не_берётся(tmp_path: Path) -> None:
+    bench = 'module tb_top; integer g; initial g = $fopen("x.hex", "r"); endmodule\n'
+    assert one(tmp_path, {"tb_top.v": bench}).skipped == {"tb_top.v": ["x.hex"]}
+
+
+def test_две_косые_черты_в_строке_не_комментарий(tmp_path: Path) -> None:
+    top = 'module top; initial begin $display("https://x.test \\" //"); $readmemh("present.hex", m); end endmodule\n'
+    practice = one(tmp_path, {"top.v": top, "present.hex": "42\n", "tb_top.v": "module tb_top; endmodule\n"})
+    assert practice.missing == [] and practice.generated == []
+    assert (tmp_path / "out" / "lesson40_one" / "present.hex").read_text() == "42\n"
+
+
+def test_пропущенный_тестбенч_остаётся_когда_его_включает_другой(tmp_path: Path) -> None:
+    files = {
+        "tb_helper.v": '`define DONE $finish\nmodule tb_helper; initial $readmemh("x.hex", m); endmodule\n',
+        "tb_main.v": '`include "tb_helper.v"\nmodule tb_main; initial f = $fopen("x.hex", "w"); endmodule\n',
+    }
+    practice = one(tmp_path, files, benches="tb_helper.v tb_main.v")
+    assert practice.skipped == {} and practice.generated == []
+    assert (tmp_path / "out" / "lesson40_one" / "tb_helper.v").is_file()
+    assert (tmp_path / "out" / "lesson40_one" / "tb_main.v").is_file()
+
+
+def test_файл_названный_только_в_комментарии_копируется_как_раньше(tmp_path: Path) -> None:
+    top = 'module top; wire \\net//suffix ; initial $readmemh("a.hex", m); // data: "b.hex"\nendmodule\n'
+    files = {"top.v": top, "a.hex": "01\n", "b.hex": "02\n", "tb_top.v": "module tb_top; endmodule\n"}
+    practice = one(tmp_path, files)
+    assert practice.missing == [] and practice.generated == []
+    assert (tmp_path / "out" / "lesson40_one" / "a.hex").is_file()
+    assert (tmp_path / "out" / "lesson40_one" / "b.hex").is_file()
