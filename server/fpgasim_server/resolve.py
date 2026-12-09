@@ -62,6 +62,7 @@ MAX_PORT_BITS = 4096
 MAX_CONFIG_ITEMS = 1000
 MAX_CONFIG_ERRORS = 100
 MAX_PORT_NAME = 255  # characters of a port name
+PORT_DIRS = ("In", "Out", "InOut")  # as server/job/shimgen.py names them
 # C code insertions in a design (decision 42): $c and the `systemc_* directives. The third part catches a "$"
 # that is not followed by a letter: this is how the name $c is assembled by pasting in a macro ($``c).
 # [$] and [$:N] are allowed.
@@ -157,15 +158,22 @@ def _oversized(config: object) -> str | None:
     The schema check makes a record for each wrong element, and oneOf collects them all before it answers: a
     settings file of the maximum size with tens of thousands of wrong elements took more than a second.
     """
-    stack: list[tuple[str, object]] = [("", config)]
+    # A path is a chain of (parent, key) links and becomes text only for the element that is named: text for
+    # every element would cost the sum of all path lengths, which long keys make far larger than the file.
+    type Link = tuple[Link, object] | None
+    stack: list[tuple[Link, object]] = [(None, config)]
     while stack:
-        where, node = stack.pop()
+        link, node = stack.pop()
         if not isinstance(node, dict | list):
             continue
         if len(node) > MAX_CONFIG_ITEMS:
-            return where
+            keys: list[str] = []
+            while link is not None:
+                link, key = link
+                keys.append(str(key)[:80])
+            return "/".join(reversed(keys))[:500]
         children = node.items() if isinstance(node, dict) else enumerate(node)
-        stack += [(f"{where}/{key}".lstrip("/"), child) for key, child in children]
+        stack += [((link, key), child) for key, child in children]
     return None
 
 
@@ -615,13 +623,13 @@ def bind(res: Resolution, job_ports: list[dict[str, Any]]) -> list[Diagnostic]:
         isinstance(p, dict)
         and all(type(p.get(k)) is int for k in ("width", "msb", "lsb"))
         and abs(p["msb"] - p["lsb"]) + 1 == p["width"]
-        and isinstance(p.get("dir"), str)
+        and p.get("dir") in PORT_DIRS
+        and isinstance(p.get("name"), str)
         for p in job_ports
     ):
         return [diag("toolchain", "error", "TOOLCHAIN_FAILED", "Задание вернуло повреждённый список портов")]
     # A port name is repeated in the record of each of its bits, so its length is bounded too.
-    names = [p.get("name") for p in job_ports]
-    if not all(isinstance(n, str) and len(n) <= MAX_PORT_NAME for n in names):
+    if any(len(p["name"]) > MAX_PORT_NAME for p in job_ports):
         return [
             diag("project", "error", "PORT_NAME_TOO_LONG",
                  f"Имя порта модуля {top} длиннее {MAX_PORT_NAME} знаков", file=res.resolved.get("topFile"),

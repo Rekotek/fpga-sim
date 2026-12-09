@@ -4548,7 +4548,8 @@ and 43 made project parsing linear; these four paths were not covered by their t
   compared (numbers mixed with strings), compares them in pairs: 55 KB of `design.files` took 4 s, and 512 KB is
   allowed. Three bounds: `resolve.py` checks `uniqueItems` itself, by a set of the strings (every array with this
   keyword holds strings, and `items` rejects the rest); an array or an object of `fpgasim.json` holds at most
-  1,000 elements (`MAX_CONFIG_ITEMS`; above that `CONFIG_INVALID` names its path, and the schema is not run); at
+  1,000 elements (`MAX_CONFIG_ITEMS`; above that `CONFIG_INVALID` names its path, and the schema is not run; the
+  path text is made only for the element named, not for every element on the way); at
   most 100 schema errors are collected (`MAX_CONFIG_ERRORS`), ten are shown as before. Without the last two a
   file of 60,000 wrong elements still took 1.2 s: `oneOf` collects every error of a branch before it answers.
   The schema file did not change.
@@ -4556,32 +4557,37 @@ and 43 made project parsing linear; these four paths were not covered by their t
   parsed on the event loop before the file count was checked: 0.3 s without any other request served and about
   425 MB for the file records. The request models now stop the file list at `max_files` (the answer stays 413
   `PROJECT_TOO_LARGE`, `tooManyFiles`; a broken entry past the limit is no longer reported as 400). A project or
-  sync body is parsed in a thread, two at a time (`PARSES_AT_ONCE`), and the first error is taken there without
-  the input value: for a list past its limit the value is the whole list. What stays: the JSON parser reads the
-  whole body before the limit applies, about 0.15 s and 150 MB for the largest one, and a request waiting for
-  its turn holds its body; the requests-per-minute limits bound both.
+  sync body is read and parsed two at a time (`PARSES_AT_ONCE`, `Service.read_body`), parsed in a thread, and
+  the first error is taken there without the input value: for a list past its limit the value is the whole
+  list. The place is taken before the body is read and given back when the thread ends, also for a dropped
+  request: a request that waits holds no body, so the memory does not grow with the number of requests (parsing
+  on the event loop had held the other bodies back by itself; a thread alone would not). A body that does not
+  arrive in 30 s (`BODY_SECONDS`) gives its place back with 400: nginx sends a body whole, so only a sender that
+  bypasses it is that slow. What stays: the JSON parser reads the whole body before the limit applies, about
+  0.15 s and 150 MB for the largest one, at most two at a time.
 - **Wide ports.** `bind` built a record for each unbound bit of each port, on the event loop, from widths that
   come from the job folder: 1,000 ports of 4,096 bits took 944 MB and gave a 149 MB reply, again on each cache
   hit. Now, before anything is built from the list: the bits of all ports of the top module together are at most
   4,096 (`MAX_PORT_BITS`, new message `TOP_PORTS_TOO_WIDE`), and a port name is at most 255 characters
   (`MAX_PORT_NAME`, new message `PORT_NAME_TOO_LONG`): the name is repeated in the record of each bit. 4,096 is
   a limit of the simulator, chosen far above what a board with under a hundred pins needs; a design above it
-  that built before does not build now. A port record of the wrong shape (not an object, a width that is not a
-  positive integer or does not match the bounds) is `TOOLCHAIN_FAILED`. In these cases `resolved` gets no
+  that built before does not build now. A port record of the wrong shape (not an object, a name that is not
+  text, a direction other than `In`, `Out`, `InOut`, a width that is not a positive integer or does not match
+  the bounds) is `TOOLCHAIN_FAILED`. In these cases `resolved` gets no
   `ports`, `pins`, `unbound` or `clock`. Rejected: cutting the `unbound` list silently (the interface would show
   a design that does not match the reply). Not done: the same check inside the job before compilation; the build
   of such a design still runs once and is cached, within the build limits.
-- **Review.** The second agent (Codex) read the plan and the first commit. Taken from it: the port name bound,
-  the error taken without the input value, the string-only `uniqueItems`, the exact `strip_code`, the shape
-  check of port records. Not taken: admission before the body is read (the body was buffered before this change
-  too, and the per-minute limits bound it).
+- **Review.** The second agent (Codex) read the plan and two versions of the change. Taken from it: the port
+  name bound, the error taken without the input value, the string-only `uniqueItems`, the exact `strip_code`
+  (it checked the equivalence argument and ran 75,987 comparisons of its own), the shape check of port records,
+  the place taken before the body is read, the path of the settings check made lazily.
 - **Spec.** Section 8.5 of `docs/tz-v1.md`, `spec/diagnostics.json` (`TOP_PORTS_TOO_WIDE`,
   `PORT_NAME_TOO_LONG`). The new limits are constants, not `Limits` fields: nothing in a deployment depends on
   them.
 - **Tests.** `test_resolve_time_is_linear` (the escaped-quotes case),
   `test_strip_code_reads_text_as_before_the_linear_version`, `test_config_check_time_is_linear`,
   `test_config_repeated_items_are_still_an_error`, `test_bind_refuses_ports_wider_than_the_limit`,
-  `test_file_limit_follows_the_settings`, the cut file list in `test_project_too_large`, and a design with a
+  `test_file_limit_follows_the_settings`, `test_bodies_are_read_two_at_a_time`, the cut file list in `test_project_too_large`, and a design with a
   4,097-bit port through the build container in `test_unexpected_inputs_get_json_errors`. Before the fix the
   first and the third ran for minutes.
 - **Not done here.** The other findings of the check are the author's next tasks; their list is kept outside

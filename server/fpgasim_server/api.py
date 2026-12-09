@@ -63,7 +63,8 @@ HTTP_CODES = {
     404: "NOT_FOUND",
     405: "METHOD_NOT_ALLOWED",
 }
-PARSES_AT_ONCE = 2  # project-sized bodies parsed at a time (Service.parse_body)
+PARSES_AT_ONCE = 2  # project-sized bodies read and parsed at a time (Service.read_body)
+BODY_SECONDS = 30  # a project-sized body arrives within this time: nginx sends it whole, a slow sender holds a place
 MAX_SMALL_BODY = 64 * 1024  # body of login and user operation requests
 MAX_ASSISTANT_BODY = 1024 * 1024  # the conversation sent to the assistant (decision 175)
 MAX_LLM_BODY = 2 * 1024 * 1024  # one model call of the agent lab (decision 216)
@@ -284,6 +285,7 @@ class Service:
             model: bounded_files(model, settings.limits.max_files) for model in (BuildRequest, TestbenchRequest)
         }
         self.parses = asyncio.Semaphore(PARSES_AT_ONCE)
+        self.parse_pool = ThreadPoolExecutor(PARSES_AT_ONCE, "parse")
         # Model calls wait on the network for up to 100 s: their own threads keep the shared pool free for
         # logins and builds. Owners with a call in flight: one call each, the daily check sees its result.
         self.assistant_pool = ThreadPoolExecutor(settings.limits.assistant_calls_at_once, "assistant")
@@ -456,12 +458,19 @@ class Service:
         ):
             raise ApiError(429, "ASSISTANT_LIMIT", "Дневной лимит помощника исчерпан, он обновится в 00:00 UTC")
 
-    async def parse_body[M: BaseModel](self, model: type[M], body: bytearray) -> M:
-        """Parsing of a project-sized body: in a thread, and not more than PARSES_AT_ONCE at a time.
+    async def read_body[M: BaseModel](self, request: Request, max_body: int, model: type[M]) -> M:
+        """A project-sized body, read and parsed: not more than PARSES_AT_ONCE requests at a time, parsed in a thread.
 
-        A body of the maximum size takes a noticeable fraction of a second and many times its size in memory; on
-        the event loop it would hold every other request, and unbounded in threads it would add up in memory.
+        A body of the maximum size takes a noticeable fraction of a second to parse and many times its size in
+        memory. On the event loop it would hold every other request. The place is taken before the body is read:
+        a request that waits for its turn holds no body, so the bodies in memory do not add up with the number of
+        requests. The place is given back when the parsing thread ends, also if the request is dropped meanwhile.
         """
+        too_large = ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > max_body:
+            raise too_large
+        body = bytearray()
 
         def parse() -> M:
             try:
@@ -471,8 +480,23 @@ class Service:
                 first = e.errors(include_input=False, include_context=False, include_url=False)[0]
                 raise BodyNotParsed(first["type"], tuple(first["loc"]), first["msg"]) from None
 
-        async with self.parses:
-            return await asyncio.to_thread(parse)
+        await self.parses.acquire()
+        try:
+            async with asyncio.timeout(BODY_SECONDS):
+                async for chunk in request.stream():
+                    body += chunk
+                    if len(body) > max_body:
+                        raise too_large
+            done = self.parse_pool.submit(parse)
+        except TimeoutError:
+            self.parses.release()
+            raise BodyNotParsed("timeout", (), "тело запроса не получено вовремя") from None
+        except BaseException:
+            self.parses.release()
+            raise
+        loop = asyncio.get_running_loop()
+        done.add_done_callback(lambda _: loop.call_soon_threadsafe(self.parses.release))
+        return await asyncio.wrap_future(done)
 
     async def read_sync(self, request: Request) -> tuple[SyncRequest, int]:
         """The body of a sync request and the size of the sent changes (the projectBytes field of the log).
@@ -482,16 +506,8 @@ class Service:
         """
         limits = self.settings.limits
         max_body = limits.max_project_bytes * 6 + 1024 * 1024  # as in read_project: JSON is larger than the project
-        declared = request.headers.get("content-length", "")
-        if declared.isdigit() and int(declared) > max_body:
-            raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
-        body = bytearray()
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > max_body:
-                raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
         try:
-            req = await self.parse_body(SyncRequest, body)
+            req = await self.read_body(request, max_body, SyncRequest)
         except BodyNotParsed as e:
             # The field value does not go into the error text: it may be file content.
             where = ".".join(str(p) for p in e.loc) or "тело"
@@ -559,16 +575,8 @@ class Service:
             limits = dataclasses.replace(limits, max_project_bytes=self.settings.guest.max_project_bytes)
         # A JSON body is larger than the project: control and non-ASCII characters may be written through \u.
         max_body = limits.max_project_bytes * 6 + 1024 * 1024
-        declared = request.headers.get("content-length", "")
-        if declared.isdigit() and int(declared) > max_body:
-            raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
-        body = bytearray()
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > max_body:
-                raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
         try:
-            req = await self.parse_body(self.project_models[model], body)
+            req = await self.read_body(request, max_body, self.project_models[model])
         except BodyNotParsed as e:
             if e.kind == "too_long" and e.loc == ("files",):
                 raise ApiError(

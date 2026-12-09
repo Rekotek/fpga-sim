@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -14,8 +15,9 @@ import httpx
 import pytest
 from conftest import Env, codes, load_project, one
 from fastapi.testclient import TestClient
-from fpgasim_server.api import create_app
+from fpgasim_server.api import ApiError, Service, create_app
 from fpgasim_server.jobs import docker_command
+from pydantic import BaseModel
 
 # --- Keys and request limits -----------------------------------------------------------
 
@@ -417,6 +419,48 @@ def test_file_limit_follows_the_settings(make_env: Any) -> None:  # noqa: ANN401
 
     assert post(4) == (413, {"reason": "tooManyFiles", "limit": 3})
     assert post(3) == (400, {"reason": "pathInvalid", "path": "../f0.v"})  # the list itself is accepted
+
+
+def test_bodies_are_read_two_at_a_time(env: Env) -> None:
+    """A project body is read only when a place is free, and the place is held until the parsing thread ends
+    (decision 226): requests that wait hold no body."""
+    service = Service(env.settings)
+    release = threading.Event()
+    started: list[int] = []
+
+    class Slow(BaseModel):
+        @classmethod
+        def model_validate_json(cls, *args: Any, **kwargs: Any) -> Slow:  # noqa: ANN401
+            release.wait(10)
+            return cls()
+
+    class FakeRequest:
+        headers: dict[str, str] = {}
+
+        def __init__(self, number: int) -> None:
+            self.number = number
+
+        async def stream(self) -> Any:  # noqa: ANN401
+            started.append(self.number)
+            yield b"{}"
+
+    async def run() -> None:
+        tasks = [asyncio.create_task(service.read_body(FakeRequest(i), 100, Slow)) for i in range(3)]  # type: ignore[arg-type]
+        await asyncio.sleep(0.2)
+        assert started == [0, 1]  # the third request has not read its body
+        tasks[0].cancel()  # a dropped request: its thread still parses, so its place stays taken
+        await asyncio.sleep(0.2)
+        assert started == [0, 1]
+        release.set()
+        await asyncio.gather(*tasks[1:])
+        assert started == [0, 1, 2]
+        # A body past the limit and a sender that stops give the place back.
+        for _ in range(3):
+            with pytest.raises(ApiError):
+                await service.read_body(FakeRequest(9), 1, Slow)  # type: ignore[arg-type]
+        assert isinstance(await service.read_body(FakeRequest(9), 100, Slow), Slow)  # type: ignore[arg-type]
+
+    asyncio.run(run())
 
 
 def test_unexpected_inputs_get_json_errors(env: Env) -> None:

@@ -11,6 +11,7 @@ import random
 import re
 import sys
 import time
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -281,7 +282,7 @@ def test_bind_refuses_ports_wider_than_the_limit() -> None:
         assert diagnostics[0]["args"] == {"top": "top", "limit": MAX_PORT_BITS}
         assert not {"ports", "pins", "unbound", "clock"} & set(res.resolved)
     # A port name is repeated for each bit: a long name or a name that is not a string is refused as well.
-    for name in ("n" * 256, "n" * 500_000, None, 5):
+    for name in ("n" * 256, "n" * 500_000):
         res = run_resolve({"top.v": TOP})
         diagnostics = bind(res, [port(name, 4096)])
         assert [(d["code"], d["args"]["limit"]) for d in diagnostics] == [("PORT_NAME_TOO_LONG", 255)]
@@ -293,6 +294,10 @@ def test_bind_refuses_ports_wider_than_the_limit() -> None:
         {**wide, "name": "w", "width": True, "msb": True},
         {**wide, "name": "w", "width": 8},  # the bounds give a width of 1
         {"name": "w", "width": 1},
+        {**wide, "name": None, "width": 1},
+        {**wide, "name": 5, "width": 1},
+        {**wide, "name": "w", "width": 1, "dir": "out"},
+        {**wide, "name": "w", "width": 1, "dir": "x" * 500_000},
         "w",
     ):
         res = run_resolve({"top.v": TOP})
@@ -640,6 +645,18 @@ def test_config_check_time_is_linear(field: str) -> None:
     res = run_resolve({"top.v": TOP}, config)
     assert time.monotonic() - started < 1
     assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"} and len(res.diagnostics) <= 10
+    # Long keys on the way to every element: the path is made only for the element that is named.
+    deep: dict[str, object] = {"format": 1}
+    node = deep
+    for i in range(40):
+        node[f"{i}" + "k" * 5000] = node = {}
+    node.update({f"e{i}": {} for i in range(1000)})
+    started = time.monotonic()
+    tracemalloc.start()
+    res = run_resolve({"top.v": TOP}, deep)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert time.monotonic() - started < 1 and peak < 20 * 1024 * 1024
     # Many wrong values in an object: the errors are collected up to a limit.
     pins = {f"p{i}": 5 for i in range(1000)}
     res = run_resolve({"top.v": TOP}, {"format": 1, "parts": [{"id": f"x{i}", "pins": pins} for i in range(40)]})
