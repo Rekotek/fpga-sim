@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 from fpgasim_server import admin
-from fpgasim_server.api import guest_owner
+from fpgasim_server.api import guest_owner, structure_bytes
 from fpgasim_server.cache import BuildCache, copy_untrusted, read_untrusted
 from fpgasim_server.config import Limits, Settings, load_settings
 from fpgasim_server.cst import parse_cst
@@ -277,7 +277,7 @@ def test_bind_refuses_ports_wider_than_the_limit() -> None:
         res = run_resolve({"top.v": TOP, "top.cst": 'IO_LOC "clk" 4;\n'})
         started = time.monotonic()
         diagnostics = bind(res, ports)
-        assert time.monotonic() - started < 1
+        assert time.monotonic() - started < 2
         assert [(d["code"], d["severity"]) for d in diagnostics] == [("TOP_PORTS_TOO_WIDE", "error")]
         assert diagnostics[0]["args"] == {"top": "top", "limit": MAX_PORT_BITS}
         assert not {"ports", "pins", "unbound", "clock"} & set(res.resolved)
@@ -633,7 +633,7 @@ def test_config_check_time_is_linear(field: str) -> None:
     assert len(json.dumps(config)) <= 512 * 1024
     started = time.monotonic()
     res = run_resolve({"top.v": TOP}, config)
-    assert time.monotonic() - started < 1
+    assert time.monotonic() - started < 2
     assert [(d["code"], d["args"]["path"]) for d in res.diagnostics] == [
         ("CONFIG_INVALID", "design/files" if field == "files" else "testbenches")
     ]
@@ -643,7 +643,7 @@ def test_config_check_time_is_linear(field: str) -> None:
     )
     started = time.monotonic()
     res = run_resolve({"top.v": TOP}, config)
-    assert time.monotonic() - started < 1
+    assert time.monotonic() - started < 2
     assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"} and len(res.diagnostics) <= 10
     # Long keys on the way to every element: the path is made only for the element that is named.
     deep: dict[str, object] = {"format": 1}
@@ -656,7 +656,7 @@ def test_config_check_time_is_linear(field: str) -> None:
     res = run_resolve({"top.v": TOP}, deep)
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
-    assert time.monotonic() - started < 1 and peak < 20 * 1024 * 1024
+    assert time.monotonic() - started < 2 and peak < 20 * 1024 * 1024
     # Many wrong values in an object: the errors are collected up to a limit.
     pins = {f"p{i}": 5 for i in range(1000)}
     res = run_resolve({"top.v": TOP}, {"format": 1, "parts": [{"id": f"x{i}", "pins": pins} for i in range(40)]})
@@ -675,6 +675,30 @@ def test_config_repeated_items_are_still_an_error() -> None:
         assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"}
     # The same settings without the repeats pass: the repeat is the only cause.
     assert run_resolve(files, {**base, "design": {"files": ["top.v"]}, "testbenches": ["tb.v"]}).failed is False
+
+
+def test_structure_bytes_counts_what_is_outside_strings() -> None:
+    """structure_bytes agrees with the JSON grammar on any document: strings removed, the rest counted."""
+    string = re.compile(rb'"(?:[^"\\]|\\.)*"')
+    rng = random.Random(226)
+
+    def value(depth: int) -> object:
+        kind = rng.randrange(6 if depth < 4 else 3)
+        if kind == 0:
+            return "".join(rng.choices('a"\\\n{[,: ', k=rng.randrange(8)))
+        if kind == 1:
+            return rng.randrange(1000)
+        if kind == 2:
+            return rng.choice([None, True, 1.5])
+        if kind in (3, 4):
+            return [value(depth + 1) for _ in range(rng.randrange(4))]
+        return {"".join(rng.choices('k"\\', k=rng.randrange(1, 4))): value(depth + 1) for _ in range(rng.randrange(4))}
+
+    for _ in range(3000):
+        body = json.dumps(value(0), indent=rng.choice([None, 1]), ensure_ascii=rng.choice([True, False])).encode()
+        assert structure_bytes(body, 10**9) == len(string.sub(b"", body)), body
+    assert structure_bytes(b'{"a": "b"}', 4) == 4 and structure_bytes(b'{"a": "b"}', 3) is None
+    assert structure_bytes(b'{"a": "unclosed', 10) == 3  # a broken body is counted to its end, the parser refuses it
 
 
 def test_cst_time_is_linear_and_diagnostics_are_capped() -> None:

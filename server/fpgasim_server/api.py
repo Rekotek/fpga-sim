@@ -64,6 +64,10 @@ HTTP_CODES = {
     405: "METHOD_NOT_ALLOWED",
 }
 PARSES_AT_ONCE = 2  # project-sized bodies read and parsed at a time (Service.read_body)
+# The shape of a project-sized body (structure_bytes): one quote character per this many bytes of the project
+# limit (a .cst file has one per ten), and outside the strings the settings file plus the frame of the file list.
+BYTES_PER_QUOTE = 4
+STRUCTURE_SLACK = 64 * 1024
 BODY_SECONDS = 30  # a project-sized body arrives within this time: nginx sends it whole, a slow sender holds a place
 MAX_SMALL_BODY = 64 * 1024  # body of login and user operation requests
 MAX_ASSISTANT_BODY = 1024 * 1024  # the conversation sent to the assistant (decision 175)
@@ -113,6 +117,29 @@ class TestbenchRequest(BaseModel):
     files: list[FileIn]
     config: dict[str, Any] | None = None
     testbench: str
+
+
+def structure_bytes(body: bytes, max_quotes: int) -> int | None:
+    """The bytes of a JSON body outside its strings; None when the body has more quote characters than max_quotes.
+
+    The JSON parser holds the interpreter lock for the whole body, and its time goes with the number of values, not
+    with the size: 13 MB of empty files stopped every other request for a fraction of a second, also from a thread.
+    A project is a few long strings, so the values of an honest body are bounded by these two numbers, and both are
+    counted without the lock held for long: the count is one fast pass, the loop is plain Python.
+    """
+    if body.count(b'"') > max_quotes:
+        return None
+    total = 0
+    inside = False
+    parts = body.split(b'"')
+    last = len(parts) - 1
+    for i, part in enumerate(parts):
+        if not inside:
+            total += len(part)
+            inside = i != last
+        elif i != last and (len(part) - len(part.rstrip(b"\\"))) % 2 == 0:
+            inside = False  # the quote after an even number of backslashes ends the string
+    return total
 
 
 class BodyNotParsed(Exception):
@@ -472,9 +499,19 @@ class Service:
             raise too_large
         body = bytearray()
 
+        limits = self.settings.limits
+        max_quotes = limits.max_project_bytes // BYTES_PER_QUOTE
+        max_structure = limits.max_file_bytes + STRUCTURE_SLACK
+
         def parse() -> M:
+            data = bytes(body)
+            outside = structure_bytes(data, max_quotes)
+            if outside is None or outside > max_structure:
+                raise ApiError(
+                    413, "PROJECT_TOO_LARGE", "В теле запроса слишком много значений для проекта такого размера"
+                )
             try:
-                return model.model_validate_json(bytes(body))
+                return model.model_validate_json(data)
             except ValidationError as e:
                 # The first error without the input value: for a list past its limit the value is the whole list.
                 first = e.errors(include_input=False, include_context=False, include_url=False)[0]

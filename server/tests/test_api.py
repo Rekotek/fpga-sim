@@ -67,6 +67,24 @@ def test_project_too_large(env: Env) -> None:
         "/v1/testbench", json={"files": [*many, {"path": 5}], "config": None, "testbench": "tb.v"}, headers=env.auth
     )
     assert (r.status_code, r.json()["error"]["args"]) == (413, {"reason": "tooManyFiles", "limit": 200})
+
+    # A body of the maximum size made of small values, not of long strings, is refused before it is parsed
+    # (decision 226): the parser would hold every other request for the whole body.
+    def raw(body: bytes) -> tuple[int, str]:
+        r = env.client.post("/v1/check", content=body, headers=env.auth)
+        return r.status_code, r.json()["error"]["code"]
+
+    empty_files = b",".join([b'{"path":"","content":""}'] * 545_000)
+    assert raw(b'{"files":[' + empty_files + b'],"config":null}') == (413, "PROJECT_TOO_LARGE")
+    numbers = b",".join([b"1"] * 400_000)
+    assert raw(b'{"files":[],"config":{"a":[' + numbers + b"]}}") == (413, "PROJECT_TOO_LARGE")
+    # A binding file is the densest honest text, a quote per ten bytes: a project of the maximum size passes the
+    # body check and is judged as a project.
+    cst = 'IO_LOC "led[0]" 15;\n' * 25_000
+    r = env.client.post(
+        "/v1/check", json={"files": [{"path": f"../f{i}.cst", "content": cst} for i in range(4)]}, headers=env.auth
+    )
+    assert (r.status_code, r.json()["error"]["args"]["reason"]) == (400, "pathInvalid")
     big_config = env.client.post(
         "/v1/build", json={"files": [], "config": {"format": 1, "name": "x" * 600_000}}, headers=env.auth
     )

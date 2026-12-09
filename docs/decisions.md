@@ -4563,8 +4563,14 @@ and 43 made project parsing linear; these four paths were not covered by their t
   request: a request that waits holds no body, so the memory does not grow with the number of requests (parsing
   on the event loop had held the other bodies back by itself; a thread alone would not). A body that does not
   arrive in 30 s (`BODY_SECONDS`) gives its place back with 400: nginx sends a body whole, so only a sender that
-  bypasses it is that slow. What stays: the JSON parser reads the whole body before the limit applies, about
-  0.15 s and 150 MB for the largest one, at most two at a time.
+  bypasses it is that slow. The thread alone was not enough: the JSON parser holds the interpreter lock for the whole body, and the
+  live check showed `/v1/health` waiting 0.36–0.46 s behind one such body. The parser's time goes with the
+  number of values, not with the size, so the shape of the body is checked first (`structure_bytes`): at most
+  one quote character per 4 bytes of the project limit (a binding file, the densest honest text, has one per
+  ten) and, outside the strings, at most the file limit plus 64 KB. A body past either gets 413
+  `PROJECT_TOO_LARGE` unparsed. The check is one fast count and a plain Python loop, which gives the lock up:
+  the event loop waited at most 15 ms behind the worst bodies (measured in the process, 2026-12-10), against
+  177 ms for the parser on the same machine. All 180 projects of the course pass.
 - **Wide ports.** `bind` built a record for each unbound bit of each port, on the event loop, from widths that
   come from the job folder: 1,000 ports of 4,096 bits took 944 MB and gave a 149 MB reply, again on each cache
   hit. Now, before anything is built from the list: the bits of all ports of the top module together are at most
@@ -4587,8 +4593,13 @@ and 43 made project parsing linear; these four paths were not covered by their t
 - **Tests.** `test_resolve_time_is_linear` (the escaped-quotes case),
   `test_strip_code_reads_text_as_before_the_linear_version`, `test_config_check_time_is_linear`,
   `test_config_repeated_items_are_still_an_error`, `test_bind_refuses_ports_wider_than_the_limit`,
-  `test_file_limit_follows_the_settings`, `test_bodies_are_read_two_at_a_time`, the cut file list in `test_project_too_large`, and a design with a
+  `test_file_limit_follows_the_settings`, `test_bodies_are_read_two_at_a_time`,
+  `test_structure_bytes_counts_what_is_outside_strings`, the bodies of small values and the cut file list in `test_project_too_large`, and a design with a
   4,097-bit port through the build container in `test_unexpected_inputs_get_json_errors`. Before the fix the
   first and the third ran for minutes.
+- **Checked.** `make check`. Over HTTP on the local server: the four inputs answer in 0.01–0.63 s. The course:
+  all 180 projects of `~/fpga/sim` pass `/v1/check`; the widest top module has 72 port bits. In the browser:
+  the e2e test of stage 4 builds a design with a 4,097-bit port and reads the message with the module name and
+  the limit.
 - **Not done here.** The other findings of the check are the author's next tasks; their list is kept outside
   Git until they are fixed, because the repository is public.
