@@ -678,7 +678,7 @@ def test_config_repeated_items_are_still_an_error() -> None:
 
 
 def test_structure_bytes_counts_what_is_outside_strings() -> None:
-    """structure_bytes agrees with the JSON grammar on any document: strings removed, the rest counted."""
+    """structure_bytes agrees with the JSON grammar on any document: the content of the strings is not counted."""
     string = re.compile(rb'"(?:[^"\\]|\\.)*"')
     rng = random.Random(226)
 
@@ -696,9 +696,13 @@ def test_structure_bytes_counts_what_is_outside_strings() -> None:
 
     for _ in range(3000):
         body = json.dumps(value(0), indent=rng.choice([None, 1]), ensure_ascii=rng.choice([True, False])).encode()
-        assert structure_bytes(body, 10**9) == len(string.sub(b"", body)), body
-    assert structure_bytes(b'{"a": "b"}', 4) == 4 and structure_bytes(b'{"a": "b"}', 3) is None
-    assert structure_bytes(b'{"a": "unclosed', 10) == 3  # a broken body is counted to its end, the parser refuses it
+        assert structure_bytes(body, 10**9) == len(string.sub(b'""', body)), body
+    assert structure_bytes(b'{"a": "b"}', 4) == 8 and structure_bytes(b'{"a": "b"}', 3) is None
+    # The content of a file costs nothing, whatever it holds: quotes, backslashes, both in runs.
+    for content in ('"' * 1000, "\\" * 1000, '\\"' * 1000, '"\\' * 1000, 'a\\\\"b' * 1000):
+        for ascii_only in (True, False):
+            body = json.dumps({"files": [{"path": "f.v", "content": content}]}, ensure_ascii=ascii_only).encode()
+            assert structure_bytes(body, 100) == 24, content[:4]  # the frame alone
 
 
 def test_cst_time_is_linear_and_diagnostics_are_capped() -> None:

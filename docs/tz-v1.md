@@ -1256,7 +1256,7 @@ Failed builds are cached too (messages without files), except for failures that 
 | Messages in a response | 100 `.cst` notices, 500 Verilator warnings |
 | Ports of the top module | 4,096 bits in total (`TOP_PORTS_TOO_WIDE`); a name of at most 255 characters (`PORT_NAME_TOO_LONG`) (decision 226) |
 | Elements of one array or object of `fpgasim.json` | 1,000; above that `CONFIG_INVALID` (decision 226) |
-| Project and sync bodies read and parsed at a time | 2, parsed in threads; the others wait without their body read; a body arrives within 30 s; the file list is read up to the file limit; a body with more than one quote character per 4 bytes of the project limit, or with more than the file limit plus 64 KB outside its strings, gets 413 `PROJECT_TOO_LARGE` unparsed (decision 226) |
+| Project and sync bodies read and parsed at a time | 2, parsed in threads; the others wait without their body read; a body arrives within 30 s; the file list is read up to the file limit; a body whose bytes outside string content (with the two quotes of each string) exceed the file limit plus 64 KB gets 413 `PROJECT_TOO_LARGE` unparsed (decision 226) |
 | Build cache | 2 GB, least recently used entries are evicted |
 | Assistant requests from one key | 20 per minute |
 | Assistant tokens of one key per UTC day | 400,000 (all four kinds: input, output, cache read, cache write) |

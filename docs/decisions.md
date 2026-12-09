@@ -4565,12 +4565,18 @@ and 43 made project parsing linear; these four paths were not covered by their t
   arrive in 30 s (`BODY_SECONDS`) gives its place back with 400: nginx sends a body whole, so only a sender that
   bypasses it is that slow. The thread alone was not enough: the JSON parser holds the interpreter lock for the whole body, and the
   live check showed `/v1/health` waiting 0.36–0.46 s behind one such body. The parser's time goes with the
-  number of values, not with the size, so the shape of the body is checked first (`structure_bytes`): at most
-  one quote character per 4 bytes of the project limit (a binding file, the densest honest text, has one per
-  ten) and, outside the strings, at most the file limit plus 64 KB. A body past either gets 413
-  `PROJECT_TOO_LARGE` unparsed. The check is one fast count and a plain Python loop, which gives the lock up:
-  the event loop waited at most 15 ms behind the worst bodies (measured in the process, 2026-12-10), against
-  177 ms for the parser on the same machine. All 180 projects of the course pass.
+  number of values, not with the size, so the shape of the body is checked first (`structure_bytes`): the
+  bytes that are not string content (what stands outside the strings plus the two quotes of each string) are
+  at most the file limit plus 64 KB, since the settings file is the only part of a body that is not a few
+  long strings. A body past it gets 413 `PROJECT_TOO_LARGE` unparsed. The content of a file costs nothing,
+  whatever it holds: the first version capped the quote characters of the whole body, and the review showed
+  an honest project of comments with quoted text refused. Indentation of the body counts: a client that
+  pretty-prints a settings file near its size limit can be refused; the interface and `tools/` send compact
+  JSON. Measured in the process on 2026-12-10, twelve bodies (the worst refused ones, the costliest that pass,
+  honest 2 MB projects of quotes, backslashes, control characters and escaped Cyrillic): the check takes at
+  most 34 ms and the parser at most 20 ms for a body that passes, against 177 ms for the parser on the worst
+  body before. These are measurements, not a bound: a guaranteed one needs the parser in another process.
+  All 180 projects of the course pass.
 - **Wide ports.** `bind` built a record for each unbound bit of each port, on the event loop, from widths that
   come from the job folder: 1,000 ports of 4,096 bits took 944 MB and gave a 149 MB reply, again on each cache
   hit. Now, before anything is built from the list: the bits of all ports of the top module together are at most

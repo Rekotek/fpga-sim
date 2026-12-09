@@ -78,13 +78,12 @@ def test_project_too_large(env: Env) -> None:
     assert raw(b'{"files":[' + empty_files + b'],"config":null}') == (413, "PROJECT_TOO_LARGE")
     numbers = b",".join([b"1"] * 400_000)
     assert raw(b'{"files":[],"config":{"a":[' + numbers + b"]}}") == (413, "PROJECT_TOO_LARGE")
-    # A binding file is the densest honest text, a quote per ten bytes: a project of the maximum size passes the
-    # body check and is judged as a project.
-    cst = 'IO_LOC "led[0]" 15;\n' * 25_000
-    r = env.client.post(
-        "/v1/check", json={"files": [{"path": f"../f{i}.cst", "content": cst} for i in range(4)]}, headers=env.auth
-    )
-    assert (r.status_code, r.json()["error"]["args"]["reason"]) == (400, "pathInvalid")
+    # The content of the files does not count: a project of the maximum size made of quotes and backslashes
+    # passes the body check and is judged as a project.
+    for content in ('"' * 500_000, '\\"' * 250_000, 'IO_LOC "led[0]" 15;\n' * 25_000):
+        files = [{"path": f"../f{i}.cst", "content": content} for i in range(4)]
+        r = env.client.post("/v1/check", json={"files": files}, headers=env.auth)
+        assert (r.status_code, r.json()["error"]["args"]["reason"]) == (400, "pathInvalid")
     big_config = env.client.post(
         "/v1/build", json={"files": [], "config": {"format": 1, "name": "x" * 600_000}}, headers=env.auth
     )

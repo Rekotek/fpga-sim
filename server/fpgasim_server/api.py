@@ -64,9 +64,8 @@ HTTP_CODES = {
     405: "METHOD_NOT_ALLOWED",
 }
 PARSES_AT_ONCE = 2  # project-sized bodies read and parsed at a time (Service.read_body)
-# The shape of a project-sized body (structure_bytes): one quote character per this many bytes of the project
-# limit (a .cst file has one per ten), and outside the strings the settings file plus the frame of the file list.
-BYTES_PER_QUOTE = 4
+# The shape of a project-sized body (structure_bytes): what is not string content is at most the settings file
+# (its size limit is the file limit) plus this much for the frame of the file list or of the sync changes.
 STRUCTURE_SLACK = 64 * 1024
 BODY_SECONDS = 30  # a project-sized body arrives within this time: nginx sends it whole, a slow sender holds a place
 MAX_SMALL_BODY = 64 * 1024  # body of login and user operation requests
@@ -119,27 +118,22 @@ class TestbenchRequest(BaseModel):
     testbench: str
 
 
-def structure_bytes(body: bytes, max_quotes: int) -> int | None:
-    """The bytes of a JSON body outside its strings; None when the body has more quote characters than max_quotes.
+def structure_bytes(body: bytes, limit: int) -> int | None:
+    """The bytes of a JSON body that are not string content: what stands outside the strings plus the two quotes
+    of each string. None when the quotes alone are more than limit.
 
     The JSON parser holds the interpreter lock for the whole body, and its time goes with the number of values, not
     with the size: 13 MB of empty files stopped every other request for a fraction of a second, also from a thread.
-    A project is a few long strings, so the values of an honest body are bounded by these two numbers, and both are
-    counted without the lock held for long: the count is one fast pass, the loop is plain Python.
+    A project is a few long strings, so this number bounds the values of a body. Escaped backslashes and escaped
+    quotes are removed first, in that order: a run of backslashes loses its pairs, and a backslash left before a
+    quote escapes it. The quotes that remain open and close the strings by turns. The content of a file, with any
+    number of quotes in it, costs nothing.
     """
-    if body.count(b'"') > max_quotes:
+    plain = body.replace(b"\\\\", b"").replace(b'\\"', b"")
+    quotes = plain.count(b'"')
+    if quotes > limit:
         return None
-    total = 0
-    inside = False
-    parts = body.split(b'"')
-    last = len(parts) - 1
-    for i, part in enumerate(parts):
-        if not inside:
-            total += len(part)
-            inside = i != last
-        elif i != last and (len(part) - len(part.rstrip(b"\\"))) % 2 == 0:
-            inside = False  # the quote after an even number of backslashes ends the string
-    return total
+    return quotes + sum(map(len, plain.split(b'"')[::2]))
 
 
 class BodyNotParsed(Exception):
@@ -499,14 +493,12 @@ class Service:
             raise too_large
         body = bytearray()
 
-        limits = self.settings.limits
-        max_quotes = limits.max_project_bytes // BYTES_PER_QUOTE
-        max_structure = limits.max_file_bytes + STRUCTURE_SLACK
+        max_structure = self.settings.limits.max_file_bytes + STRUCTURE_SLACK
 
         def parse() -> M:
             data = bytes(body)
-            outside = structure_bytes(data, max_quotes)
-            if outside is None or outside > max_structure:
+            structure = structure_bytes(data, max_structure)
+            if structure is None or structure > max_structure:
                 raise ApiError(
                     413, "PROJECT_TOO_LARGE", "В теле запроса слишком много значений для проекта такого размера"
                 )
