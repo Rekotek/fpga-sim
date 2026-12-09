@@ -159,7 +159,11 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   settings array of mixed value types, a body of hundreds of thousands of empty files and a top module with
   thousands of wide ports each stopped the service for everyone; all four are bounded now, each with a test. New
   messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; an array or object of `fpgasim.json` holds at most 1,000
-  elements. Reviewed by a second agent (Codex). Postponed: the other findings of the check (section "Open: deferred").
+  elements. Reviewed by a second agent (Codex). `make check` passes. Live check over HTTP on the
+  local server: the four inputs answer in 0.01–0.63 s (the first took minutes), `/v1/health` answers meanwhile;
+  the interface was not opened: the two new messages come from the table like the others. Not deployed: needs
+  `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`). Seen in the live check, not fixed: during a
+  design of 1,000 ports `/v1/health` once took 0.6 s; the cause is not found. Postponed: the other findings of the check (section "Open: deferred").
 
 ## Deployments
 
