@@ -362,6 +362,24 @@ def test_без_программы_процессора_сводка_назыв�
     assert sorted(blink.generated) == ["prog.hex", "prog_sim.hex"]
 
 
+def test_файл_который_пишет_тестбенч_не_считается_недостающим(tmp_path: Path) -> None:
+    """Lesson 17 shape: tb_layer.v writes fpga_h.hex with $fopen, the clean rule deletes it."""
+    code = tmp_path / "fpga" / "lesson17" / "code"
+    makefile = "sim:\n\tiverilog -o tb.vvp tb_layer.v top.v\n\nclean:\n\trm -f tb.vvp fpga_h.hex\n"
+    bench = 'module tb_layer; integer f, g; initial begin f = $fopen("fpga_h.hex", "w"); %s end endmodule\n'
+    put(code / "layer" / "Makefile", makefile)
+    put(code / "layer" / "top.v", "module top; endmodule\n")
+    put(code / "layer" / "tb_layer.v", bench % 'g = $fopen("log.hex", "a");')
+    # A file opened for reading is still an input: make deletes in.hex, so the summary names it.
+    put(code / "read" / "Makefile", makefile.replace("fpga_h.hex", "fpga_h.hex in.hex"))
+    put(code / "read" / "top.v", "module top; endmodule\n")
+    put(code / "read" / "tb_layer.v", bench % 'g = $fopen("in.hex", "r"); $readmemh("lost.hex", m);')
+    practices = by_name(flatten.flatten(tmp_path / "fpga", tmp_path / "out", repo=tmp_path))
+    layer, read = practices["lesson17_layer"], practices["lesson17_read"]
+    assert layer.generated == [] and layer.missing == []
+    assert read.generated == ["in.hex"] and read.missing == ["lost.hex"]
+
+
 STEPS_MAKEFILE = """\
 SIM_SRC = top.v
 STEPS   = step1.hex step2.hex
