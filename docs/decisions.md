@@ -4488,8 +4488,8 @@ chose the general rule over a list of names in the script and over leaving the w
   34–35 and `tb_ottens.v` of `lesson35_ottens` read `test.hex`: built from the Dormann test (GPL-3.0), which the
   course downloads and does not keep; without it `tb_dormann.v` prints "ОСТАНОВ ЯДРА: код xx" and exits with 0,
   and `tb_ottens.v` does not compile (the Ottens core is downloaded too). These three outcomes were run in local
-  Icarus by the reviewing agent and not repeated; decision 209 saw the same on the server. With the file `tb_dormann.v` is expected
-  to stop with `TB_TIMEOUT` on the server: the README of lesson 34 gives 25 minutes in Icarus on the author's
+  Icarus by the reviewing agent and not repeated; decision 209 saw the same on the server. With the file
+  `tb_dormann.v` is expected to stop with `TB_TIMEOUT` on the server: the README of lesson 34 gives 25 minutes in Icarus on the author's
   machine against the 90 s limit (decision 222). This is a forecast: the run with the file was not made, and
   lesson 35 uses another build of the test. The server lists and runs these testbenches, so the user saw
   testbenches that cannot pass.
@@ -4511,12 +4511,10 @@ chose the general rule over a list of names in the script and over leaving the w
   make (under `$test$plusargs`, in an inactive `` `ifdef ``) counts as a read: such a testbench is left out
   though it would pass. `//` inside an escaped identifier is taken for a comment in the question of who uses a
   file; copying is not affected.
-- **Review.** The first version decided by the `tb_` prefix of the reading file and read comments. A review by a
-  second agent found a design header lost, a testbench dropped for a commented-out `$readmemh`, and a testbench
-  kept when it read through a nested include or when another testbench wrote the file. Each has a test. A second
-  pass found that the comment filter cut `//` inside a string literal (a data file after it on the line was
-  lost) and that a left-out testbench was removed even when a taken testbench includes it; both fixed, with tests. A third pass found a copied file lost when its name stood only in a comment
-  or after `//` inside an escaped identifier: copying went back to the whole text.
+- **Why by reach and without comments.** Deciding by the `tb_` prefix of the reading file loses a design header
+  called `tb_*.vh` and misses a read through a nested include; a name in a comment must not leave a testbench out.
+  Copying keeps reading the whole text: with comments cut, a file named only in a comment, or after `//` inside
+  an escaped identifier, was no longer copied. Found by a second agent's review; each case has a test.
 - **Cost.** If the course loses a reference it used to keep, the testbench leaves the folder; only the report
   line says so. `lesson24_dive` is left without a testbench.
 - **On the course** (the script from `main` and from the branch into two folders, `diff -rq`): 14 files leave 13
