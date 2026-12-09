@@ -454,7 +454,7 @@ def test_bodies_are_read_two_at_a_time(env: Env) -> None:
         release.set()
         await asyncio.gather(*tasks[1:])
         assert started == [0, 1, 2]
-        # A body past the limit and a sender that stops give the place back.
+        # A body past the limit gives the place back.
         for _ in range(3):
             with pytest.raises(ApiError):
                 await service.read_body(FakeRequest(9), 1, Slow)  # type: ignore[arg-type]
