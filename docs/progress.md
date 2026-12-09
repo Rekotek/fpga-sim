@@ -3,15 +3,16 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-07)
+## Where we are now (2026-12-10)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work (2026-12-07): the testbench time limit is 90 s (decision 222, deployed); the course keeps the reference
-frames of lessons 25–26 and `flatten.py` copies the memory files of `sim` (decision 223); `~/fpga/sim` was refreshed
-by the author after both merges.
+Latest work (2026-12-10): `flatten.py` leaves out a testbench that lacks a data file made by `make` (decision 225)
+and no longer reports a file the testbench writes; the author refreshed `~/fpga/sim` on 2026-12-10. Before it
+(2026-12-07): the testbench time limit is 90 s (decision 222, deployed); the course keeps the reference frames of
+lessons 25–26 (decision 223).
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11). The
 plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision: the repository is public); decisions
@@ -19,7 +20,7 @@ plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision: th
 the lab network and site actions, the "Agent lab" tab, builds without an account, the lab's bridge). The server part
 went to production with the deployment `20261207-1845-cea2431`, switched off: `/v1/health` answers `"guest": false`
 and `/v1/info` answers `"llm": {"enabled": false}`. The interface part is not deployed: the static files are still
-`20261203-2257-c75a48d` (on 2026-12-07 `/site-actions.js` of the production URL answers the index page). Open: the author's answer on a guest entry in the interface, the staging deployment and the
+`20261203-2257-c75a48d` (on 2026-12-10 `/site-actions.js` of the production URL still answers the index page). Open: the author's answer on a guest entry in the interface, the staging deployment and the
 live checks (section "Open: deferred → Hackathon").
 
 Hosting: the build server runs on a dedicated host since 2026-12-01; the earlier hosts were cleaned on 2026-12-06, so
@@ -145,31 +146,30 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-07.** `docs/submission.md` and `docs/video-script.md` leave Git by the author's command (decision 224);
   the author's copies are in `docs/plans/first-hackathon/` (ignored).
 - **2026-12-09.** `flatten.py` no longer reports a file the practice's own testbench writes (`$fopen` with a write
-  or append mode) as "made by make, absent from the course": `lesson17_layer` and `lesson17_mac2` named
-  `fpga_h.hex`, which `tb_layer.v` writes. Checked on the course: the summary differs in these two lines only and
-  the output folders are identical. `make test-tools` and `make lint-py` pass; `make check` not run: the change
-  touches only `tools/lessons`. Not deployed: the script runs on the author's machine.
-- **2026-12-10.** `flatten.py` does not copy a testbench that reads a file made by `make` and absent from the
-  course when no design file reads it (decision 225): `tb_dormann.v` of lessons 34–35, `tb_ottens.v`, `tb_top.v`
-  of `lesson24_dive`. The report names the testbench in place of "made by make, absent from the course". Checked on
-  the course: 14 files leave 13 folders, the other 167 are identical. `make test-tools` and `make lint-py` pass;
-  `make check` not run: the change touches only `tools/lessons`. Not deployed. `~/fpga/sim` is refreshed by the
-  author.
+  or append mode) as made by make: `fpga_h.hex` of `lesson17_layer` and `lesson17_mac2` (`cc32368`).
+- **2026-12-10.** `flatten.py` does not copy a testbench that names a file made by `make` and absent from the
+  course when the design does not name it (decision 225): 14 testbenches leave 13 folders (`tb_dormann.v` of
+  lessons 34–35, `tb_ottens.v`, `tb_top.v` of `lesson24_dive`), the other 167 folders are identical. `make check`
+  not run for either change: they touch only `tools/lessons`. The author refreshed `~/fpga/sim`.
+- **2026-12-10.** Documents checked against the live server: `/v1/health`, `/v1/info`, the release list, the R2
+  copy log and the running image match "Deployments"; the dates there and in "Where we are now" updated, the
+  entries of 2026-12-09 and 2026-12-10 shortened, decision 225 keeps the rule without the review history
+  (`git show d4b0f97:docs/decisions.md`). Not checked: the static files label (the Cloudflare panel).
 - **2026-12-10. Security check of the server; four fixes** (decision 226): a string without its closing quote, a
-  settings array of mixed value types, a body of hundreds of thousands of empty files and a top module with
-  thousands of wide ports each stopped the service for everyone; all four are bounded now, each with a test. New
-  messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; an array or object of `fpgasim.json` holds at most 1,000
-  elements. Reviewed by a second agent (Codex). `make check` passes. Live check over HTTP on the
-  local server: the four inputs answer in 0.01–0.63 s (the first took minutes). All 180 course projects pass
-  `/v1/check` with the new limits. In the browser: an e2e test reads the new message. Not deployed: needs
-  `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`).
+  settings array of mixed value types, a body of hundreds of thousands of small values and a top module with
+  thousands of wide ports each stopped the service for everyone; all four are bounded, each with a test. New
+  messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; new limits in spec section 8.5. Reviewed by a second
+  agent (Codex), five passes. Checked: `make check` (one e2e test of the lab failed once, see "Open: deferred",
+  Tests); the four inputs over HTTP on the local server answer in 0.01–0.63 s (the first took minutes); all 180
+  course projects pass `/v1/check`; an e2e test reads the new message in the browser. Not deployed: needs
+  `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`). Postponed: the other findings of the check.
 
 ## Deployments
 
-Now (2026-12-07): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
+Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
 UTC time) and static files `20261203-2257-c75a48d` (the interface was not part of this deployment). The deployment
 also carried the server changes of the hackathon work merged before it, switched off: `/v1/health` answers
-`"guest": false`, `/v1/info` answers `"llm": {"enabled": false}` (checked 2026-12-07). After the deployment `/v1/info` answers `tb_seconds: 90`; `make e2e-prod`: 39 of 39; on production
+`"guest": false`, `/v1/info` answers `"llm": {"enabled": false}` (checked 2026-12-10). After the deployment `/v1/info` answers `tb_seconds: 90`; `make e2e-prod`: 39 of 39; on production
 the testbenches of `lesson15_uart` (25 s) and `lesson18_hdmi` (59 s) print «ТЕСТ ПРОЙДЕН». `/etc/fpgasim/config.toml`
 has no `[limits]` section, so the default applies. Not checked: a testbench that waited in the queue up to 60 s and
 then ran 90 s answers after the 100 s Cloudflare timeout, with a gateway error instead of `TB_TIMEOUT` (decision 222).
@@ -188,7 +188,7 @@ model's answer. Without `FPGASIM_USER_LOGIN` and
 password is the keychain service `fpgasim-e2e-prod-user`.
 
 The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC into the bucket `fpgasim-backups`; on
-2026-12-06 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261206.db`, matches,
+2026-12-09 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261209.db`, matches,
 "сбоев: 0".
 Restore from R2 was checked on 2026-11-20 (`docs/deploy-server.md`, section "Copy in R2").
 
@@ -253,6 +253,10 @@ Security check of 2026-12-09:
 
 Tests:
 
+- 2026-12-10: `e2e/tests/lab.spec.ts` ("лаборатория: пример, сборка, прогон…") depends on processor load. Alone it
+  failed 2 times in 15 runs and once inside `make check`; with ten busy loops beside it, 2 times in 6. The failures
+  are in simulated-time checks that the server takes no part in: `frequency_hz` of `led0` is `null` after
+  `run_for` 1000 ms, `uart_send` reports 0 of 2 bytes sent in 10 ms. Not fixed: not part of the task.
 - 2026-12-07: one full `make check` run had 105 of 167 `test-examples` runs fail with `fetch failed`: the local
   build server stopped answering in the middle of the run. The repeated `make test-examples` passed (167 of 167).
   The cause is not known; if it repeats, keep the server container's log (`tools/dev/server.sh with`).
