@@ -407,6 +407,18 @@ def test_leftovers_of_previous_run_are_removed(make_env: Any) -> None:  # noqa: 
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
 
 
+def test_file_limit_follows_the_settings(make_env: Any) -> None:  # noqa: ANN401
+    env = make_env(max_files=3)
+
+    def post(count: int) -> tuple[int, dict[str, Any]]:
+        files = [{"path": f"../f{i}.v", "content": ""} for i in range(count)]
+        r = env.client.post("/v1/check", json={"files": files, "config": None}, headers=env.auth)
+        return r.status_code, r.json()["error"]["args"]
+
+    assert post(4) == (413, {"reason": "tooManyFiles", "limit": 3})
+    assert post(3) == (400, {"reason": "pathInvalid", "path": "../f0.v"})  # the list itself is accepted
+
+
 def test_unexpected_inputs_get_json_errors(env: Env) -> None:
     """Inputs that used to give a 500 without a body and without a log line."""
     top = next(f for f in load_project("ok")["files"] if f["path"] == "top.v")
@@ -431,6 +443,12 @@ def test_unexpected_inputs_get_json_errors(env: Env) -> None:
     files = [{"path": "t.v", "content": "module t; endmodule\n"}]
     r = env.client.post("/v1/check", json={"files": files, "config": config}, headers=env.auth)
     assert r.status_code == 200 and [d["code"] for d in r.json()["diagnostics"]] == ["TOP_NO_PORTS"]
+    # Ports wider than the limit together: no record per port bit is built (decision 226).
+    wide = "module top (input wire clk, output wire [4096:0] w);\n  assign w = 0;\nendmodule\n"
+    status, body = post([{"path": "top.v", "content": wide}])
+    assert status == 200 and body["status"] == "failed", body
+    assert "TOP_PORTS_TOO_WIDE" in [d["code"] for d in body["diagnostics"]], body
+    assert "unbound" not in body["resolved"] and len(json.dumps(body)) < 5000
 
 
 def test_internal_error_is_json_and_logged(make_env: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN401

@@ -4535,35 +4535,54 @@ chose the general rule over a list of names in the script and over leaving the w
 four requests that one holder of a key or an account could send to stop the service for everyone. Decisions 37
 and 43 made project parsing linear; these four paths were not covered by their tests.
 
-- **A string without its closing quote** (`STRIP_RE` in `server/fpgasim_server/resolve.py`). The search for the
-  closing quote started again from every quote of such a run: a one-line file of a quote and escaped quotes took
-  2.3 s at 32 KB and minutes at the 512 KB limit, and one `re` call holds the interpreter lock, so the thread of
-  decision 37 did not help. The pattern now matches the unclosed run in one step. The run is left as written,
-  not blanked: its text stays visible to the C code check (decision 42), and comments inside it are not removed.
-  Verilator and Icarus reject an unterminated string, so such a file does not build either way.
-- **`uniqueItems` of the settings schema.** The `jsonschema` library sorts the array to find repeats and, when
-  the values cannot be compared (numbers mixed with strings), compares them in pairs: 55 KB of `design.files`
-  took 4 s, and 512 KB is allowed. `resolve.py` now checks `uniqueItems` itself, by a set of the items' JSON
-  text. The schema did not change. `1` and `1.0` now count as different items; every array with this keyword
-  holds strings.
+- **A string without its closing quote** (`strip_code` in `server/fpgasim_server/resolve.py`). The search for
+  the closing quote started again from every quote of such a run: a one-line file of a quote and escaped quotes
+  took 2.3 s at 32 KB and minutes at the 512 KB limit, and one `re` call holds the interpreter lock, so the thread
+  of decision 37 did not help. The pattern now matches the unclosed run in one step, and `strip_code` reads the
+  run as code in which only comments are looked for. The result is the same as before for every text: no quote
+  inside such a run can start a string, because the earlier search already passed over it. A test compares the
+  two versions on every text of up to six of the characters that matter and on 20,000 random ones. The first
+  version of the fix left the whole run as written; the review found that a comment on a line with an escaped
+  identifier ending in a quote (valid Verilog) then stayed visible to the module search.
+- **The settings check.** The `jsonschema` library sorts an array to find repeats and, when the values cannot be
+  compared (numbers mixed with strings), compares them in pairs: 55 KB of `design.files` took 4 s, and 512 KB is
+  allowed. Three bounds: `resolve.py` checks `uniqueItems` itself, by a set of the strings (every array with this
+  keyword holds strings, and `items` rejects the rest); an array or an object of `fpgasim.json` holds at most
+  1,000 elements (`MAX_CONFIG_ITEMS`; above that `CONFIG_INVALID` names its path, and the schema is not run); at
+  most 100 schema errors are collected (`MAX_CONFIG_ERRORS`), ten are shown as before. Without the last two a
+  file of 60,000 wrong elements still took 1.2 s: `oneOf` collects every error of a branch before it answers.
+  The schema file did not change.
 - **The request body.** A body may be 13 MB (decision 37), which holds about 545,000 empty files. The body was
   parsed on the event loop before the file count was checked: 0.3 s without any other request served and about
   425 MB for the file records. The request models now stop the file list at `max_files` (the answer stays 413
-  `PROJECT_TOO_LARGE`, `tooManyFiles`; a broken entry past the limit is no longer reported as 400), and a
-  project or sync body is parsed in a thread, two at a time (`PARSES_AT_ONCE`). What stays: the JSON parser
-  still reads the whole body before the limit applies, about 0.15 s for the largest one.
+  `PROJECT_TOO_LARGE`, `tooManyFiles`; a broken entry past the limit is no longer reported as 400). A project or
+  sync body is parsed in a thread, two at a time (`PARSES_AT_ONCE`), and the first error is taken there without
+  the input value: for a list past its limit the value is the whole list. What stays: the JSON parser reads the
+  whole body before the limit applies, about 0.15 s and 150 MB for the largest one, and a request waiting for
+  its turn holds its body; the requests-per-minute limits bound both.
 - **Wide ports.** `bind` built a record for each unbound bit of each port, on the event loop, from widths that
   come from the job folder: 1,000 ports of 4,096 bits took 944 MB and gave a 149 MB reply, again on each cache
-  hit. The bits of all ports of the top module together are now at most 4,096 (`MAX_PORT_BITS`): a board has
-  under a hundred pins. Above the limit, or with a width that is not a positive integer, the build fails with
-  the new message `TOP_PORTS_TOO_WIDE` and `resolved` gets no `ports`, `pins`, `unbound` or `clock`. Rejected:
-  cutting the `unbound` list silently (the interface would show a design that does not match the reply) and a
-  check in the job (the service must not trust the job's numbers in any case, decision 37).
-- **Spec.** Section 8.5 of `docs/tz-v1.md` (port bits, body parsing), `spec/diagnostics.json`
-  (`TOP_PORTS_TOO_WIDE`). The limit is a constant, not a `Limits` field: nothing in a deployment depends on it.
-- **Tests.** `test_resolve_time_is_linear` (the escaped-quotes case), `test_strip_code_keeps_an_unclosed_string`,
-  `test_config_check_time_is_linear`, `test_config_repeated_items_are_still_an_error`,
-  `test_bind_refuses_ports_wider_than_the_limit`, and the cut file list in `test_project_too_large`. Before the
-  fix the first and the third ran for minutes.
+  hit. Now, before anything is built from the list: the bits of all ports of the top module together are at most
+  4,096 (`MAX_PORT_BITS`, new message `TOP_PORTS_TOO_WIDE`), and a port name is at most 255 characters
+  (`MAX_PORT_NAME`, new message `PORT_NAME_TOO_LONG`): the name is repeated in the record of each bit. 4,096 is
+  a limit of the simulator, chosen far above what a board with under a hundred pins needs; a design above it
+  that built before does not build now. A port record of the wrong shape (not an object, a width that is not a
+  positive integer or does not match the bounds) is `TOOLCHAIN_FAILED`. In these cases `resolved` gets no
+  `ports`, `pins`, `unbound` or `clock`. Rejected: cutting the `unbound` list silently (the interface would show
+  a design that does not match the reply). Not done: the same check inside the job before compilation; the build
+  of such a design still runs once and is cached, within the build limits.
+- **Review.** The second agent (Codex) read the plan and the first commit. Taken from it: the port name bound,
+  the error taken without the input value, the string-only `uniqueItems`, the exact `strip_code`, the shape
+  check of port records. Not taken: admission before the body is read (the body was buffered before this change
+  too, and the per-minute limits bound it).
+- **Spec.** Section 8.5 of `docs/tz-v1.md`, `spec/diagnostics.json` (`TOP_PORTS_TOO_WIDE`,
+  `PORT_NAME_TOO_LONG`). The new limits are constants, not `Limits` fields: nothing in a deployment depends on
+  them.
+- **Tests.** `test_resolve_time_is_linear` (the escaped-quotes case),
+  `test_strip_code_reads_text_as_before_the_linear_version`, `test_config_check_time_is_linear`,
+  `test_config_repeated_items_are_still_an_error`, `test_bind_refuses_ports_wider_than_the_limit`,
+  `test_file_limit_follows_the_settings`, the cut file list in `test_project_too_large`, and a design with a
+  4,097-bit port through the build container in `test_unexpected_inputs_get_json_errors`. Before the fix the
+  first and the third ran for minutes.
 - **Not done here.** The other findings of the check are the author's next tasks; their list is kept outside
   Git until they are fixed, because the repository is public.

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import itertools
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -20,7 +22,16 @@ from fpgasim_server.cst import parse_cst
 from fpgasim_server.diagnostics import load_gowin_primitives, parse_verilator
 from fpgasim_server.jobs import Busy, FairSlots
 from fpgasim_server.keys import KeyStore, read_keys
-from fpgasim_server.resolve import MAX_PORT_BITS, _canonical, bind, find_modules, order_ports, resolve, resolve_testbench, strip_code
+from fpgasim_server.resolve import (
+    MAX_PORT_BITS,
+    _canonical,
+    bind,
+    find_modules,
+    order_ports,
+    resolve,
+    resolve_testbench,
+    strip_code,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).resolve().parent / "data"
@@ -252,12 +263,14 @@ def test_bind_ports_clock_and_unbound() -> None:
 def test_bind_refuses_ports_wider_than_the_limit() -> None:
     """The port list comes from the job; one record per port bit is built only for a design within the limit."""
     wide = {"cname": "w", "dir": "Out", "msb": 0, "lsb": 0, "ctype": "VlWide"}
+
+    def port(name: object, width: int) -> dict[str, object]:
+        return {**wide, "name": name, "width": width, "msb": width - 1}
+
     cases = [
-        [{**wide, "name": "w", "width": 2**40}],
-        [{**wide, "name": f"w{i}", "width": 4096} for i in range(1000)],
-        [{**wide, "name": "a", "width": MAX_PORT_BITS}, {**wide, "name": "b", "width": 1}],
-        [{**wide, "name": "w", "width": -1}],
-        [{**wide, "name": "w", "width": "8"}],
+        [port("w", 2**40)],
+        [port(f"w{i}", 4096) for i in range(1000)],
+        [port("a", MAX_PORT_BITS), port("b", 1)],
     ]
     for ports in cases:
         res = run_resolve({"top.v": TOP, "top.cst": 'IO_LOC "clk" 4;\n'})
@@ -267,8 +280,26 @@ def test_bind_refuses_ports_wider_than_the_limit() -> None:
         assert [(d["code"], d["severity"]) for d in diagnostics] == [("TOP_PORTS_TOO_WIDE", "error")]
         assert diagnostics[0]["args"] == {"top": "top", "limit": MAX_PORT_BITS}
         assert not {"ports", "pins", "unbound", "clock"} & set(res.resolved)
+    # A port name is repeated for each bit: a long name or a name that is not a string is refused as well.
+    for name in ("n" * 256, "n" * 500_000, None, 5):
+        res = run_resolve({"top.v": TOP})
+        diagnostics = bind(res, [port(name, 4096)])
+        assert [(d["code"], d["args"]["limit"]) for d in diagnostics] == [("PORT_NAME_TOO_LONG", 255)]
+        assert "unbound" not in res.resolved
+    # A port record of the wrong shape is a failure of the job, not a property of the design.
+    for broken in (
+        {**wide, "name": "w", "width": -1},
+        {**wide, "name": "w", "width": "8"},
+        {**wide, "name": "w", "width": True, "msb": True},
+        {**wide, "name": "w", "width": 8},  # the bounds give a width of 1
+        {"name": "w", "width": 1},
+        "w",
+    ):
+        res = run_resolve({"top.v": TOP})
+        assert [d["code"] for d in bind(res, [broken])] == ["TOOLCHAIN_FAILED"]  # type: ignore[list-item]
+        assert "unbound" not in res.resolved
     res = run_resolve({"top.v": TOP})
-    diagnostics = bind(res, [{**wide, "name": "w", "width": MAX_PORT_BITS, "msb": MAX_PORT_BITS - 1}])
+    diagnostics = bind(res, [port("w", MAX_PORT_BITS)])
     assert [d["code"] for d in diagnostics] == ["PORT_UNBOUND"] and len(res.resolved["unbound"]) == MAX_PORT_BITS
 
 
@@ -563,11 +594,27 @@ def test_resolve_time_is_linear(text: str) -> None:
     assert time.monotonic() - started < 3
 
 
-def test_strip_code_keeps_an_unclosed_string() -> None:
-    """A closed string is blanked; a string without the closing quote stays as written, so the C code check reads it."""
-    assert strip_code('a "b\\"c" d') == "a " + " " * 6 + " d"
-    assert strip_code('x = "abc; $c("y");\nmodule m;') == "x = " + " " * 10 + 'y");\nmodule m;'
-    assert strip_code('"\\"\\" $c\nwire w; // note') == '"\\"\\" $c\nwire w;' + " " * 8
+def test_strip_code_reads_text_as_before_the_linear_version() -> None:
+    """The linear strip_code gives the result of the pattern it replaced (decision 226) on every short text of the
+    characters that matter and on random longer ones."""
+    old = re.compile(r'//[^\n]*|/\*(?:.*?\*/|.*\Z)|"(?:\\.|[^"\\\n])*"', re.S)
+
+    def before(text: str) -> str:
+        return old.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+    alphabet = '"\\/*\na'
+    for length in range(7):
+        for chars in itertools.product(alphabet, repeat=length):
+            text = "".join(chars)
+            assert strip_code(text) == before(text), repr(text)
+    rng = random.Random(226)
+    for _ in range(20_000):
+        text = "".join(rng.choices(alphabet + " $c", k=rng.randrange(7, 60)))
+        assert strip_code(text) == before(text), repr(text)
+    # An escaped identifier that ends in a quote, with a comment on its line (valid Verilog): the comment is removed.
+    line = 'wire \\a" ; // module fake(input x);\nmodule top(input b); endmodule\n'
+    assert strip_code(line) == before(line) and "fake" not in strip_code(line)
+    # A quote without its pair does not hide the text after it from the C code check.
     res = run_resolve({"top.v": TOP, "note.mem": '"\\"\\" $c;\n'})
     assert "C_CODE_UNSUPPORTED" in [d["code"] for d in res.diagnostics]
 
@@ -581,8 +628,22 @@ def test_config_check_time_is_linear(field: str) -> None:
     assert len(json.dumps(config)) <= 512 * 1024
     started = time.monotonic()
     res = run_resolve({"top.v": TOP}, config)
-    assert time.monotonic() - started < 3
-    assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"}
+    assert time.monotonic() - started < 1
+    assert [(d["code"], d["args"]["path"]) for d in res.diagnostics] == [
+        ("CONFIG_INVALID", "design/files" if field == "files" else "testbenches")
+    ]
+    # An array within the element limit goes through the schema: the mixed value types are named, in order.
+    config["design" if field == "files" else "testbenches"] = (
+        {"files": items[:1000]} if field == "files" else items[:1000]
+    )
+    started = time.monotonic()
+    res = run_resolve({"top.v": TOP}, config)
+    assert time.monotonic() - started < 1
+    assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"} and len(res.diagnostics) <= 10
+    # Many wrong values in an object: the errors are collected up to a limit.
+    pins = {f"p{i}": 5 for i in range(1000)}
+    res = run_resolve({"top.v": TOP}, {"format": 1, "parts": [{"id": f"x{i}", "pins": pins} for i in range(40)]})
+    assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"} and len(res.diagnostics) == 10
 
 
 def test_config_repeated_items_are_still_an_error() -> None:

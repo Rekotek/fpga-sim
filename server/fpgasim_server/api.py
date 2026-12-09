@@ -114,6 +114,14 @@ class TestbenchRequest(BaseModel):
     testbench: str
 
 
+class BodyNotParsed(Exception):
+    """The first error of a body that did not parse (Service.parse_body): its kind, place and text."""
+
+    def __init__(self, kind: str, loc: tuple[int | str, ...], msg: str) -> None:
+        super().__init__(msg)
+        self.kind, self.loc, self.msg = kind, loc, msg
+
+
 def bounded_files[R: BaseModel](model: type[R], max_files: int) -> type[R]:
     """The request model that stops reading the file list at the limit: a body of the maximum size can hold
     hundreds of thousands of empty files, and a record for each of them took hundreds of megabytes."""
@@ -454,8 +462,17 @@ class Service:
         A body of the maximum size takes a noticeable fraction of a second and many times its size in memory; on
         the event loop it would hold every other request, and unbounded in threads it would add up in memory.
         """
+
+        def parse() -> M:
+            try:
+                return model.model_validate_json(bytes(body))
+            except ValidationError as e:
+                # The first error without the input value: for a list past its limit the value is the whole list.
+                first = e.errors(include_input=False, include_context=False, include_url=False)[0]
+                raise BodyNotParsed(first["type"], tuple(first["loc"]), first["msg"]) from None
+
         async with self.parses:
-            return await asyncio.to_thread(model.model_validate_json, bytes(body))
+            return await asyncio.to_thread(parse)
 
     async def read_sync(self, request: Request) -> tuple[SyncRequest, int]:
         """The body of a sync request and the size of the sent changes (the projectBytes field of the log).
@@ -475,14 +492,13 @@ class Service:
                 raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
         try:
             req = await self.parse_body(SyncRequest, body)
-        except ValidationError as e:
+        except BodyNotParsed as e:
             # The field value does not go into the error text: it may be file content.
-            first = e.errors()[0]
-            where = ".".join(str(p) for p in first["loc"]) or "тело"
+            where = ".".join(str(p) for p in e.loc) or "тело"
             raise ApiError(
                 400,
                 "BAD_REQUEST",
-                f"Запрос не разобран: {where}: {first['type']}",
+                f"Запрос не разобран: {where}: {e.kind}",
                 reason="requestNotParsed",
                 field=where if where not in ("", "тело") else "body",
             ) from None
@@ -553,9 +569,8 @@ class Service:
                 raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
         try:
             req = await self.parse_body(self.project_models[model], body)
-        except ValidationError as e:
-            first = e.errors()[0]
-            if first["type"] == "too_long" and first["loc"] == ("files",):
+        except BodyNotParsed as e:
+            if e.kind == "too_long" and e.loc == ("files",):
                 raise ApiError(
                     413,
                     "PROJECT_TOO_LARGE",
@@ -563,11 +578,11 @@ class Service:
                     reason="tooManyFiles",
                     limit=limits.max_files,
                 ) from None
-            where = ".".join(str(p) for p in first["loc"])
+            where = ".".join(str(p) for p in e.loc)
             raise ApiError(
                 400,
                 "BAD_REQUEST",
-                f"Запрос не разобран: {where}: {first['msg']}",
+                f"Запрос не разобран: {where}: {e.msg}",
                 reason="requestNotParsed",
                 field=where if where not in ("", "тело") else "body",
             ) from None

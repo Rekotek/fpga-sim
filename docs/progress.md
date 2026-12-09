@@ -158,7 +158,8 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-10. Security check of the server; four fixes** (decision 226): a string without its closing quote, a
   settings array of mixed value types, a body of hundreds of thousands of empty files and a top module with
   thousands of wide ports each stopped the service for everyone; all four are bounded now, each with a test. New
-  message `TOP_PORTS_TOO_WIDE`. Postponed: the other findings of the check (section "Open: deferred").
+  messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; an array or object of `fpgasim.json` holds at most 1,000
+  elements. Reviewed by a second agent (Codex). Postponed: the other findings of the check (section "Open: deferred").
 
 ## Deployments
 

@@ -721,6 +721,17 @@
         "en": "The ports of the top module go to board pins, and a board has under a hundred of them. Remove wide buses from the ports of the top module: keep them as internal signals and view them on the “Signals” tab."
       }
     },
+    "PORT_NAME_TOO_LONG": {
+      "level": "important",
+      "text": {
+        "ru": "Имя порта модуля `{top}` длиннее {limit} знаков",
+        "en": "A port name of module `{top}` is longer than {limit} characters"
+      },
+      "explain": {
+        "ru": "Сервер принимает имена портов верхнего модуля не длиннее указанного. Дайте порту короткое имя.",
+        "en": "The server accepts port names of the top module up to this length. Give the port a short name."
+      }
+    },
     "BUILD_DISK_LIMIT": {
       "level": "important",
       "text": {

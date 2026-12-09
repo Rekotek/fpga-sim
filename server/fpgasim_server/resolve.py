@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import bisect
 import hashlib
+import itertools
 import json
 import re
 from collections.abc import Iterator
@@ -37,10 +38,12 @@ V_STANDARD = "1364-2005"
 # Comments and strings are replaced with spaces of the same length: positions and line numbers stay.
 # An unclosed /* comment eats the text to the end in one step: otherwise each "/*" would force
 # a search for its pair to the end of the file, and parsing a file of only "/*" would take quadratic time.
-# A string without its closing quote is matched too, in one step, and left as written: otherwise each quote of
-# such a run would start a new search to the end of the line, and a file of escaped quotes would take quadratic
-# time. Leaving it as written keeps its text visible to the C code check.
+# A string without its closing quote is matched too, in one step (group 1 is empty): strip_code leaves it as written
+# and looks only for comments inside it. Without this each quote of such a run started a new search for its pair to
+# the end of the line, and a line of escaped quotes took quadratic time.
 STRIP_RE = re.compile(r'//[^\n]*|/\*(?:.*?\*/|.*\Z)|"(?:\\.|[^"\\\n])*("?)', re.S)
+COMMENT_START_RE = re.compile(r"/[/*]")
+COMMENT_RE = re.compile(r"//[^\n]*|/\*(?:.*?\*/|.*\Z)", re.S)
 NOT_NEWLINE_RE = re.compile(r"[^\n]")
 WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
 ENDMODULE_RE = re.compile(r"\bendmodule\b")
@@ -55,6 +58,10 @@ IMPORT_RE = re.compile(r"\s*import\b[^;]*;")
 # The bits of all ports of the top module together. A board has under a hundred pins; the reply and the interface
 # hold a record per port bit, so a design of thousands of wide ports would take gigabytes in the service.
 MAX_PORT_BITS = 4096
+# Elements of one array or object of fpgasim.json, and the schema errors collected from one file (decision 226).
+MAX_CONFIG_ITEMS = 1000
+MAX_CONFIG_ERRORS = 100
+MAX_PORT_NAME = 255  # characters of a port name
 # C code insertions in a design (decision 42): $c and the `systemc_* directives. The third part catches a "$"
 # that is not followed by a letter: this is how the name $c is assembled by pasting in a macro ($``c).
 # [$] and [$:N] are allowed.
@@ -114,29 +121,71 @@ class Resolution:
 
 
 def strip_code(text: str) -> str:
-    def blank(m: re.Match[str]) -> str:
-        found = m.group(0)
-        if found[0] == '"' and not m.group(1):
-            return found  # an unclosed string
-        return NOT_NEWLINE_RE.sub(" ", found)
+    """Comments and strings replaced with spaces. A quote without its pair on the line is not a string start, and
+    neither are the escaped quotes after it: the text after it is read as code, with its comments."""
+    out: list[str] = []
+    copied = 0  # the text before this position is in out
+    pos = 0
+    quiet = 0  # no string starts before this position: the end of a string without its closing quote
+    while True:
+        if pos < quiet:
+            # Inside the unclosed run only comments count. The search for a comment start stops at the end of the
+            # run; the comment itself may go past it.
+            start = COMMENT_START_RE.search(text, pos, min(len(text), quiet + 1))
+            if start is None or start.start() >= quiet:
+                pos = quiet
+                continue
+            m = COMMENT_RE.match(text, start.start())
+            assert m is not None
+        else:
+            m = STRIP_RE.search(text, pos)
+            if m is None:
+                break
+            if text[m.start()] == '"' and not m.group(1):
+                pos, quiet = m.start() + 1, m.end()
+                continue
+        out.append(text[copied : m.start()])
+        out.append(NOT_NEWLINE_RE.sub(" ", m.group(0)))
+        copied = pos = m.end()
+    out.append(text[copied:])
+    return "".join(out)
 
-    return STRIP_RE.sub(blank, text)
+
+def _oversized(config: object) -> str | None:
+    """The path of an array or an object of fpgasim.json with more than MAX_CONFIG_ITEMS elements, if there is one.
+
+    The schema check makes a record for each wrong element, and oneOf collects them all before it answers: a
+    settings file of the maximum size with tens of thousands of wrong elements took more than a second.
+    """
+    stack: list[tuple[str, object]] = [("", config)]
+    while stack:
+        where, node = stack.pop()
+        if not isinstance(node, dict | list):
+            continue
+        if len(node) > MAX_CONFIG_ITEMS:
+            return where
+        children = node.items() if isinstance(node, dict) else enumerate(node)
+        stack += [(f"{where}/{key}".lstrip("/"), child) for key, child in children]
+    return None
 
 
 def _unique_items(
     validator: jsonschema.Draft202012Validator, wanted: bool, instance: object, schema: dict[str, Any]
 ) -> Iterator[jsonschema.ValidationError]:
-    """uniqueItems in linear time. The library compares the items of an array of mixed value types in pairs:
-    an array of the maximum fpgasim.json size took minutes."""
+    """uniqueItems in linear time, for arrays of strings. The library compares the items of an array of mixed value
+    types in pairs: an array of the maximum fpgasim.json size took minutes. Every array with this keyword in
+    spec/fpgasim.schema.json holds strings, and its items rule rejects the other values, so only strings are compared.
+    """
     if not wanted or not isinstance(instance, list):
         return
     seen: set[str] = set()
     for item in instance:
-        key = json.dumps(item, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            yield jsonschema.ValidationError(f"{instance[:8]!r} has non-unique elements"[:200])
+        if not isinstance(item, str):
+            continue
+        if item in seen:
+            yield jsonschema.ValidationError(f"{item[:80]!r} is repeated: the array has non-unique elements")
             return
-        seen.add(key)
+        seen.add(item)
 
 
 ConfigValidator = jsonschema.validators.extend(jsonschema.Draft202012Validator, {"uniqueItems": _unique_items})
@@ -257,8 +306,16 @@ def _project_files(
         config = {}
     else:
         schema = json.loads((share_dir / "spec" / "fpgasim.schema.json").read_text(encoding="utf-8"))
+        if (where := _oversized(config)) is not None:
+            out.append(
+                diag("project", "error", "CONFIG_INVALID",
+                     f"В массиве или объекте больше {MAX_CONFIG_ITEMS} элементов", file=CONFIG_FILE, path=where)
+            )  # fmt: skip
+            return None
         validator = ConfigValidator(schema)
-        errors = sorted(validator.iter_errors(config), key=lambda e: [str(p) for p in e.absolute_path])
+        # Not more errors than MAX_CONFIG_ERRORS are collected: each costs a record, and ten are shown.
+        found = itertools.islice(validator.iter_errors(config), MAX_CONFIG_ERRORS)
+        errors = sorted(found, key=lambda e: [str(p) for p in e.absolute_path])
     if errors:
         for e in errors[:10]:
             where = "/".join(str(p) for p in e.absolute_path)
@@ -553,9 +610,25 @@ def bind(res: Resolution, job_ports: list[dict[str, Any]]) -> list[Diagnostic]:
     source = "cst" if res.binding_prefix == "CST" else "project"
     # The widths come from the job folder, which is untrusted data (decision 37), and the lists below hold one
     # record per port bit: the sum is checked before anything is built from it.
+    top = res.resolved["top"]
+    if not all(
+        isinstance(p, dict)
+        and all(type(p.get(k)) is int for k in ("width", "msb", "lsb"))
+        and abs(p["msb"] - p["lsb"]) + 1 == p["width"]
+        and isinstance(p.get("dir"), str)
+        for p in job_ports
+    ):
+        return [diag("toolchain", "error", "TOOLCHAIN_FAILED", "Задание вернуло повреждённый список портов")]
+    # A port name is repeated in the record of each of its bits, so its length is bounded too.
+    names = [p.get("name") for p in job_ports]
+    if not all(isinstance(n, str) and len(n) <= MAX_PORT_NAME for n in names):
+        return [
+            diag("project", "error", "PORT_NAME_TOO_LONG",
+                 f"Имя порта модуля {top} длиннее {MAX_PORT_NAME} знаков", file=res.resolved.get("topFile"),
+                 top=top, limit=MAX_PORT_NAME)
+        ]  # fmt: skip
     widths = [p.get("width") for p in job_ports]
     if not all(type(w) is int and 0 < w <= MAX_PORT_BITS for w in widths) or sum(widths) > MAX_PORT_BITS:
-        top = res.resolved["top"]
         return [
             diag("project", "error", "TOP_PORTS_TOO_WIDE",
                  f"У портов модуля {top} больше {MAX_PORT_BITS} разрядов", file=res.resolved.get("topFile"),
