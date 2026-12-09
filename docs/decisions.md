@@ -4570,9 +4570,12 @@ and 43 made project parsing linear; these four paths were not covered by their t
   at most the file limit plus 64 KB, since the settings file is the only part of a body that is not a few
   long strings. A body past it gets 413 `PROJECT_TOO_LARGE` unparsed. The content of a file costs nothing,
   whatever it holds: the first version capped the quote characters of the whole body, and the review showed
-  an honest project of comments with quoted text refused. Indentation of the body counts: a client that
-  pretty-prints a settings file near its size limit can be refused; the interface and `tools/` send compact
-  JSON. Measured in the process on 2026-12-10, twelve bodies (the worst refused ones, the costliest that pass,
+  an honest project of comments with quoted text refused. The number is a limit of the request as sent, a new one, and not
+  the file limit seen from another side: indentation of the body counts, and JavaScript writes some numbers
+  longer than Python does (`1e20` as 21 digits), so a settings file of hundreds of kilobytes of such numbers
+  can pass the file size check, which measures Python's text, and fail this one (the review built a 470 KB
+  one). The settings files of the examples and the course are a few kilobytes. Widening the number fourfold to
+  cover that case was rejected: the parser's time for the costliest accepted body grows with it. Measured in the process on 2026-12-10, twelve bodies (the worst refused ones, the costliest that pass,
   honest 2 MB projects of quotes, backslashes, control characters and escaped Cyrillic): the check takes at
   most 34 ms and the parser at most 20 ms for a body that passes, against 177 ms for the parser on the worst
   body before. These are measurements, not a bound: a guaranteed one needs the parser in another process.
