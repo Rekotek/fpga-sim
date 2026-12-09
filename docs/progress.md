@@ -149,6 +149,12 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   `fpga_h.hex`, which `tb_layer.v` writes. Checked on the course: the summary differs in these two lines only and
   the output folders are identical. `make test-tools` and `make lint-py` pass; `make check` not run: the change
   touches only `tools/lessons`. Not deployed: the script runs on the author's machine.
+- **2026-12-10.** `flatten.py` does not copy a testbench that reads a file made by `make` and absent from the
+  course when no design file reads it (decision 225): `tb_dormann.v` of lessons 34–35, `tb_ottens.v`, `tb_top.v`
+  of `lesson24_dive`. The report names the testbench in place of "made by make, absent from the course". Checked on
+  the course: 14 files leave 13 folders, the other 167 are identical. `make test-tools` and `make lint-py` pass;
+  `make check` not run: the change touches only `tools/lessons`. Not deployed. `~/fpga/sim` is refreshed by the
+  author.
 
 ## Deployments
 
@@ -275,9 +281,10 @@ Server and core:
   may answer after Cloudflare's 100 s with a gateway error instead of `TB_TIMEOUT` (not checked).
 - A project with a `.sv` file runs its testbench in `-g2012`, where an initial value in a declaration does not wake
   `always @(*)` at time 0 (decision 207): Icarus 12 has no language per file.
-- Course testbenches that still lack files in the simulator (decision 209): `lesson35_ottens` (the downloaded Ottens
-  core) and lessons 34–35 (`test.hex`, made from the GPL Dormann test, which the course does not keep);
-  `lesson24_dive` (`dive_all.hex`, 900 KB, above the 512 KB file limit of the server).
+- Course testbenches that lack files and are not copied to the simulator folders (decisions 209, 225):
+  `tb_ottens.v` of `lesson35_ottens` (the downloaded Ottens core), `tb_dormann.v` of lessons 34–35 (`test.hex`,
+  made from the GPL Dormann test, which the course does not keep) and `tb_top.v` of `lesson24_dive`
+  (`dive_all.hex`, 900 KB, above the 512 KB file limit of the server).
 - Compiling `.c`/`.S` on the server is a separate task that changes the format and the protocol; lesson 20 takes
   `prog.hex` ready-made from the course (decision 194).
 
