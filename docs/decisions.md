@@ -304,6 +304,7 @@ starts with a pointer to a later decision.
 **2026-12-10. Author's tasks**
 
 - 225. `flatten.py` does not copy a testbench that lacks a data file made by `make`
+- 226. Four inputs that stopped the service: string parsing, the settings check, the request body, wide ports
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4527,3 +4528,42 @@ chose the general rule over a list of names in the script and over leaving the w
   design reads the file or the course has it. Two older expectations changed with the rule: in the lesson 20
   shape without programs `prog_sim.hex` is read only by `tb_top.v`, so the testbench is now skipped and only
   `prog.hex` is reported as made by make; the `$fopen` read case got a design reader to keep its meaning.
+
+### 226. Four inputs that stopped the service: string parsing, the settings check, the request body, wide ports
+
+2026-12-10. A security check of the server (four reviewing agents, then each finding rechecked by a run) found
+four requests that one holder of a key or an account could send to stop the service for everyone. Decisions 37
+and 43 made project parsing linear; these four paths were not covered by their tests.
+
+- **A string without its closing quote** (`STRIP_RE` in `server/fpgasim_server/resolve.py`). The search for the
+  closing quote started again from every quote of such a run: a one-line file of a quote and escaped quotes took
+  2.3 s at 32 KB and minutes at the 512 KB limit, and one `re` call holds the interpreter lock, so the thread of
+  decision 37 did not help. The pattern now matches the unclosed run in one step. The run is left as written,
+  not blanked: its text stays visible to the C code check (decision 42), and comments inside it are not removed.
+  Verilator and Icarus reject an unterminated string, so such a file does not build either way.
+- **`uniqueItems` of the settings schema.** The `jsonschema` library sorts the array to find repeats and, when
+  the values cannot be compared (numbers mixed with strings), compares them in pairs: 55 KB of `design.files`
+  took 4 s, and 512 KB is allowed. `resolve.py` now checks `uniqueItems` itself, by a set of the items' JSON
+  text. The schema did not change. `1` and `1.0` now count as different items; every array with this keyword
+  holds strings.
+- **The request body.** A body may be 13 MB (decision 37), which holds about 545,000 empty files. The body was
+  parsed on the event loop before the file count was checked: 0.3 s without any other request served and about
+  425 MB for the file records. The request models now stop the file list at `max_files` (the answer stays 413
+  `PROJECT_TOO_LARGE`, `tooManyFiles`; a broken entry past the limit is no longer reported as 400), and a
+  project or sync body is parsed in a thread, two at a time (`PARSES_AT_ONCE`). What stays: the JSON parser
+  still reads the whole body before the limit applies, about 0.15 s for the largest one.
+- **Wide ports.** `bind` built a record for each unbound bit of each port, on the event loop, from widths that
+  come from the job folder: 1,000 ports of 4,096 bits took 944 MB and gave a 149 MB reply, again on each cache
+  hit. The bits of all ports of the top module together are now at most 4,096 (`MAX_PORT_BITS`): a board has
+  under a hundred pins. Above the limit, or with a width that is not a positive integer, the build fails with
+  the new message `TOP_PORTS_TOO_WIDE` and `resolved` gets no `ports`, `pins`, `unbound` or `clock`. Rejected:
+  cutting the `unbound` list silently (the interface would show a design that does not match the reply) and a
+  check in the job (the service must not trust the job's numbers in any case, decision 37).
+- **Spec.** Section 8.5 of `docs/tz-v1.md` (port bits, body parsing), `spec/diagnostics.json`
+  (`TOP_PORTS_TOO_WIDE`). The limit is a constant, not a `Limits` field: nothing in a deployment depends on it.
+- **Tests.** `test_resolve_time_is_linear` (the escaped-quotes case), `test_strip_code_keeps_an_unclosed_string`,
+  `test_config_check_time_is_linear`, `test_config_repeated_items_are_still_an_error`,
+  `test_bind_refuses_ports_wider_than_the_limit`, and the cut file list in `test_project_too_large`. Before the
+  fix the first and the third ran for minutes.
+- **Not done here.** The other findings of the check are the author's next tasks; their list is kept outside
+  Git until they are fixed, because the repository is public.

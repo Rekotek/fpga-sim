@@ -710,6 +710,17 @@
         "en": "A module without ports is a testbench, not a design: it has no inputs and outputs to assign to board pins. Set a design module with the `design.top` field in `fpgasim.json`, and run the testbench on the “Testbench” tab."
       }
     },
+    "TOP_PORTS_TOO_WIDE": {
+      "level": "important",
+      "text": {
+        "ru": "У портов модуля `{top}` больше {limit} разрядов",
+        "en": "The ports of module `{top}` have more than {limit} bits"
+      },
+      "explain": {
+        "ru": "Порты верхнего модуля идут на выводы платы, а у платы их меньше сотни. Уберите широкие шины из портов верхнего модуля: оставьте их внутренними сигналами и смотрите на вкладке «Сигналы».",
+        "en": "The ports of the top module go to board pins, and a board has under a hundred of them. Remove wide buses from the ports of the top module: keep them as internal signals and view them on the “Signals” tab."
+      }
+    },
     "BUILD_DISK_LIMIT": {
       "level": "important",
       "text": {

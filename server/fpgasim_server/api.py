@@ -27,7 +27,7 @@ from typing import Any, Literal
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, ValidationError, create_model
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
 
@@ -63,6 +63,7 @@ HTTP_CODES = {
     404: "NOT_FOUND",
     405: "METHOD_NOT_ALLOWED",
 }
+PARSES_AT_ONCE = 2  # project-sized bodies parsed at a time (Service.parse_body)
 MAX_SMALL_BODY = 64 * 1024  # body of login and user operation requests
 MAX_ASSISTANT_BODY = 1024 * 1024  # the conversation sent to the assistant (decision 175)
 MAX_LLM_BODY = 2 * 1024 * 1024  # one model call of the agent lab (decision 216)
@@ -111,6 +112,12 @@ class TestbenchRequest(BaseModel):
     files: list[FileIn]
     config: dict[str, Any] | None = None
     testbench: str
+
+
+def bounded_files[R: BaseModel](model: type[R], max_files: int) -> type[R]:
+    """The request model that stops reading the file list at the limit: a body of the maximum size can hold
+    hundreds of thousands of empty files, and a record for each of them took hundreds of megabytes."""
+    return create_model(model.__name__, __base__=model, files=(list[FileIn], Field(max_length=max_files)))
 
 
 class Strict(BaseModel):
@@ -264,6 +271,11 @@ class Service:
         self.model: Model | None = make_model(a) if self.guard is not None else None
         self.guard_on_failure = a.guard_on_failure  # "block" or "pass"; tests change it here
         self.usage = UsageStore(settings.data_dir / "assistant" / "usage.db", lambda: self.accounts.clock())
+        # The request models with the file list cut at the limit (bounded_files).
+        self.project_models: dict[type[BaseModel], type[Any]] = {
+            model: bounded_files(model, settings.limits.max_files) for model in (BuildRequest, TestbenchRequest)
+        }
+        self.parses = asyncio.Semaphore(PARSES_AT_ONCE)
         # Model calls wait on the network for up to 100 s: their own threads keep the shared pool free for
         # logins and builds. Owners with a call in flight: one call each, the daily check sees its result.
         self.assistant_pool = ThreadPoolExecutor(settings.limits.assistant_calls_at_once, "assistant")
@@ -436,6 +448,15 @@ class Service:
         ):
             raise ApiError(429, "ASSISTANT_LIMIT", "Дневной лимит помощника исчерпан, он обновится в 00:00 UTC")
 
+    async def parse_body[M: BaseModel](self, model: type[M], body: bytearray) -> M:
+        """Parsing of a project-sized body: in a thread, and not more than PARSES_AT_ONCE at a time.
+
+        A body of the maximum size takes a noticeable fraction of a second and many times its size in memory; on
+        the event loop it would hold every other request, and unbounded in threads it would add up in memory.
+        """
+        async with self.parses:
+            return await asyncio.to_thread(model.model_validate_json, bytes(body))
+
     async def read_sync(self, request: Request) -> tuple[SyncRequest, int]:
         """The body of a sync request and the size of the sent changes (the projectBytes field of the log).
 
@@ -453,7 +474,7 @@ class Service:
             if len(body) > max_body:
                 raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
         try:
-            req = SyncRequest.model_validate_json(bytes(body))
+            req = await self.parse_body(SyncRequest, body)
         except ValidationError as e:
             # The field value does not go into the error text: it may be file content.
             first = e.errors()[0]
@@ -531,9 +552,17 @@ class Service:
             if len(body) > max_body:
                 raise ApiError(413, "PROJECT_TOO_LARGE", "Проект больше допустимого размера")
         try:
-            req = model.model_validate_json(bytes(body))
+            req = await self.parse_body(self.project_models[model], body)
         except ValidationError as e:
             first = e.errors()[0]
+            if first["type"] == "too_long" and first["loc"] == ("files",):
+                raise ApiError(
+                    413,
+                    "PROJECT_TOO_LARGE",
+                    f"В проекте больше {limits.max_files} файлов",
+                    reason="tooManyFiles",
+                    limit=limits.max_files,
+                ) from None
             where = ".".join(str(p) for p in first["loc"])
             raise ApiError(
                 400,
@@ -542,14 +571,6 @@ class Service:
                 reason="requestNotParsed",
                 field=where if where not in ("", "тело") else "body",
             ) from None
-        if len(req.files) > limits.max_files:
-            raise ApiError(
-                413,
-                "PROJECT_TOO_LARGE",
-                f"В проекте больше {limits.max_files} файлов",
-                reason="tooManyFiles",
-                limit=limits.max_files,
-            )
         files: dict[str, str] = {}
         total = 0
         for f in req.files:

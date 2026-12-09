@@ -1254,6 +1254,8 @@ Failed builds are cached too (messages without files), except for failures that 
 | Testbench runs from one key | 30 per minute, counted separately |
 | Check requests from one key | 240 per minute |
 | Messages in a response | 100 `.cst` notices, 500 Verilator warnings |
+| Port bits of the top module | 4,096 in total; above that the build fails with `TOP_PORTS_TOO_WIDE` (decision 226) |
+| Project and sync bodies parsed at a time | 2, in threads; the file list is read up to the file limit (decision 226) |
 | Build cache | 2 GB, least recently used entries are evicted |
 | Assistant requests from one key | 20 per minute |
 | Assistant tokens of one key per UTC day | 400,000 (all four kinds: input, output, cache read, cache write) |

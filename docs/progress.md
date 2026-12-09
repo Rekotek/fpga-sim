@@ -155,6 +155,10 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   the course: 14 files leave 13 folders, the other 167 are identical. `make test-tools` and `make lint-py` pass;
   `make check` not run: the change touches only `tools/lessons`. Not deployed. `~/fpga/sim` is refreshed by the
   author.
+- **2026-12-10. Security check of the server; four fixes** (decision 226): a string without its closing quote, a
+  settings array of mixed value types, a body of hundreds of thousands of empty files and a top module with
+  thousands of wide ports each stopped the service for everyone; all four are bounded now, each with a test. New
+  message `TOP_PORTS_TOO_WIDE`. Postponed: the other findings of the check (section "Open: deferred").
 
 ## Deployments
 
@@ -236,6 +240,12 @@ Checks that an agent cannot do. None of them blocks work.
 
 A summary list. Version 1 items beyond spec section 15.2; some are repeated in section 7 of
 `docs/v1-report.md`.
+
+Security check of 2026-12-09:
+
+- The findings other than the four of decision 226 are not fixed. Their list is kept outside Git until they are
+  fixed (the repository is public): the author's folder `docs/plans/security-audit-2026-12-09/`, file `TODO.md`.
+  The author named them the next tasks.
 
 Tests:
 

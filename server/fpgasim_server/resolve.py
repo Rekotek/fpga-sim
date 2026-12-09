@@ -12,11 +12,13 @@ import bisect
 import hashlib
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import jsonschema
+import jsonschema.validators
 
 from .cst import parse_cst
 from .diagnostics import Diagnostic, diag, has_errors
@@ -35,7 +37,11 @@ V_STANDARD = "1364-2005"
 # Comments and strings are replaced with spaces of the same length: positions and line numbers stay.
 # An unclosed /* comment eats the text to the end in one step: otherwise each "/*" would force
 # a search for its pair to the end of the file, and parsing a file of only "/*" would take quadratic time.
-STRIP_RE = re.compile(r'//[^\n]*|/\*(?:.*?\*/|.*\Z)|"(?:\\.|[^"\\\n])*"', re.S)
+# A string without its closing quote is matched too, in one step, and left as written: otherwise each quote of
+# such a run would start a new search to the end of the line, and a file of escaped quotes would take quadratic
+# time. Leaving it as written keeps its text visible to the C code check.
+STRIP_RE = re.compile(r'//[^\n]*|/\*(?:.*?\*/|.*\Z)|"(?:\\.|[^"\\\n])*("?)', re.S)
+NOT_NEWLINE_RE = re.compile(r"[^\n]")
 WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
 ENDMODULE_RE = re.compile(r"\bendmodule\b")
 MODULE_RE = re.compile(r"\b(?:macro)?module\s+(?:(?:static|automatic)\s+)?([A-Za-z_][A-Za-z0-9_$]*)")
@@ -46,6 +52,9 @@ TB_NAME_RE = re.compile(r"^(tb_.*|.*_tb)$")
 BOARD_ID_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 PIN_NUMBER_RE = re.compile(r"[0-9]{1,6}")
 IMPORT_RE = re.compile(r"\s*import\b[^;]*;")
+# The bits of all ports of the top module together. A board has under a hundred pins; the reply and the interface
+# hold a record per port bit, so a design of thousands of wide ports would take gigabytes in the service.
+MAX_PORT_BITS = 4096
 # C code insertions in a design (decision 42): $c and the `systemc_* directives. The third part catches a "$"
 # that is not followed by a letter: this is how the name $c is assembled by pasting in a macro ($``c).
 # [$] and [$:N] are allowed.
@@ -105,7 +114,32 @@ class Resolution:
 
 
 def strip_code(text: str) -> str:
-    return STRIP_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+    def blank(m: re.Match[str]) -> str:
+        found = m.group(0)
+        if found[0] == '"' and not m.group(1):
+            return found  # an unclosed string
+        return NOT_NEWLINE_RE.sub(" ", found)
+
+    return STRIP_RE.sub(blank, text)
+
+
+def _unique_items(
+    validator: jsonschema.Draft202012Validator, wanted: bool, instance: object, schema: dict[str, Any]
+) -> Iterator[jsonschema.ValidationError]:
+    """uniqueItems in linear time. The library compares the items of an array of mixed value types in pairs:
+    an array of the maximum fpgasim.json size took minutes."""
+    if not wanted or not isinstance(instance, list):
+        return
+    seen: set[str] = set()
+    for item in instance:
+        key = json.dumps(item, sort_keys=True, ensure_ascii=False)
+        if key in seen:
+            yield jsonschema.ValidationError(f"{instance[:8]!r} has non-unique elements"[:200])
+            return
+        seen.add(key)
+
+
+ConfigValidator = jsonschema.validators.extend(jsonschema.Draft202012Validator, {"uniqueItems": _unique_items})
 
 
 def _balanced(text: str, at: int) -> int:
@@ -223,7 +257,7 @@ def _project_files(
         config = {}
     else:
         schema = json.loads((share_dir / "spec" / "fpgasim.schema.json").read_text(encoding="utf-8"))
-        validator = jsonschema.Draft202012Validator(schema)
+        validator = ConfigValidator(schema)
         errors = sorted(validator.iter_errors(config), key=lambda e: [str(p) for p in e.absolute_path])
     if errors:
         for e in errors[:10]:
@@ -517,6 +551,16 @@ def bind(res: Resolution, job_ports: list[dict[str, Any]]) -> list[Diagnostic]:
     out: list[Diagnostic] = []
     assert res.board is not None
     source = "cst" if res.binding_prefix == "CST" else "project"
+    # The widths come from the job folder, which is untrusted data (decision 37), and the lists below hold one
+    # record per port bit: the sum is checked before anything is built from it.
+    widths = [p.get("width") for p in job_ports]
+    if not all(type(w) is int and 0 < w <= MAX_PORT_BITS for w in widths) or sum(widths) > MAX_PORT_BITS:
+        top = res.resolved["top"]
+        return [
+            diag("project", "error", "TOP_PORTS_TOO_WIDE",
+                 f"У портов модуля {top} больше {MAX_PORT_BITS} разрядов", file=res.resolved.get("topFile"),
+                 top=top, limit=MAX_PORT_BITS)
+        ]  # fmt: skip
     ports = order_ports(job_ports, res.top_text)
     by_name = {p["name"]: p for p in ports}
     res.resolved["ports"] = [

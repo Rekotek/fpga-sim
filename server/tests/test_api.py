@@ -56,6 +56,15 @@ def test_project_too_large(env: Env) -> None:
     assert status([{"path": "big.v", "content": chunk * 513}]) == (413, "PROJECT_TOO_LARGE")  # the file is over 512 KB
     assert status([{"path": f"f{i}.txt", "content": ""} for i in range(201)]) == (413, "PROJECT_TOO_LARGE")
     assert status([{"path": "huge.v", "content": "x" * (14 * 1024 * 1024)}]) == (413, "PROJECT_TOO_LARGE")
+    # The file list is cut at the limit: an entry past it is not read, so a body of many small files costs no more
+    # than the limit allows (a broken entry past the limit would otherwise answer 400).
+    many = [{"path": f"f{i}.txt", "content": ""} for i in range(250)]
+    r = env.client.post("/v1/build", json={"files": [*many, {"path": 5}], "config": None}, headers=env.auth)
+    assert (r.status_code, r.json()["error"]["args"]) == (413, {"reason": "tooManyFiles", "limit": 200})
+    r = env.client.post(
+        "/v1/testbench", json={"files": [*many, {"path": 5}], "config": None, "testbench": "tb.v"}, headers=env.auth
+    )
+    assert (r.status_code, r.json()["error"]["args"]) == (413, {"reason": "tooManyFiles", "limit": 200})
     big_config = env.client.post(
         "/v1/build", json={"files": [], "config": {"format": 1, "name": "x" * 600_000}}, headers=env.auth
     )

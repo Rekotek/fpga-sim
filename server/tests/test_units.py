@@ -20,7 +20,7 @@ from fpgasim_server.cst import parse_cst
 from fpgasim_server.diagnostics import load_gowin_primitives, parse_verilator
 from fpgasim_server.jobs import Busy, FairSlots
 from fpgasim_server.keys import KeyStore, read_keys
-from fpgasim_server.resolve import _canonical, bind, find_modules, order_ports, resolve, resolve_testbench, strip_code
+from fpgasim_server.resolve import MAX_PORT_BITS, _canonical, bind, find_modules, order_ports, resolve, resolve_testbench, strip_code
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).resolve().parent / "data"
@@ -247,6 +247,29 @@ def test_bind_ports_clock_and_unbound() -> None:
     ]
     assert res.resolved["unbound"] == [{"port": "led", "bit": 0}]
     assert [(d["code"], d["args"]["port"], d["args"]["bits"]) for d in diagnostics] == [("PORT_UNBOUND", "led", [0])]
+
+
+def test_bind_refuses_ports_wider_than_the_limit() -> None:
+    """The port list comes from the job; one record per port bit is built only for a design within the limit."""
+    wide = {"cname": "w", "dir": "Out", "msb": 0, "lsb": 0, "ctype": "VlWide"}
+    cases = [
+        [{**wide, "name": "w", "width": 2**40}],
+        [{**wide, "name": f"w{i}", "width": 4096} for i in range(1000)],
+        [{**wide, "name": "a", "width": MAX_PORT_BITS}, {**wide, "name": "b", "width": 1}],
+        [{**wide, "name": "w", "width": -1}],
+        [{**wide, "name": "w", "width": "8"}],
+    ]
+    for ports in cases:
+        res = run_resolve({"top.v": TOP, "top.cst": 'IO_LOC "clk" 4;\n'})
+        started = time.monotonic()
+        diagnostics = bind(res, ports)
+        assert time.monotonic() - started < 1
+        assert [(d["code"], d["severity"]) for d in diagnostics] == [("TOP_PORTS_TOO_WIDE", "error")]
+        assert diagnostics[0]["args"] == {"top": "top", "limit": MAX_PORT_BITS}
+        assert not {"ports", "pins", "unbound", "clock"} & set(res.resolved)
+    res = run_resolve({"top.v": TOP})
+    diagnostics = bind(res, [{**wide, "name": "w", "width": MAX_PORT_BITS, "msb": MAX_PORT_BITS - 1}])
+    assert [d["code"] for d in diagnostics] == ["PORT_UNBOUND"] and len(res.resolved["unbound"]) == MAX_PORT_BITS
 
 
 def test_bind_errors() -> None:
@@ -524,9 +547,10 @@ def test_job_output_symlinks_are_rejected(tmp_path: Path) -> None:
         "module m;\n" * 50_000,  # declarations without endmodule
         "".join(f"module m{i} (input a); endmodule\n" for i in range(15_000)),  # thousands of candidates
         '"' + "a" * 500_000,  # unclosed string
+        '"' + '\\"' * 250_000,  # a string of escaped quotes that never closes
         "module top (" + ", ".join(f"input p{i}" for i in range(30_000)) + "); endmodule\n",
     ],
-    ids=["comments", "no-endmodule", "many-modules", "open-string", "many-ports"],
+    ids=["comments", "no-endmodule", "many-modules", "open-string", "escaped-quotes", "many-ports"],
 )
 def test_resolve_time_is_linear(text: str) -> None:
     """Parsing a project of the maximum size takes a fraction of a second with any content."""
@@ -537,6 +561,42 @@ def test_resolve_time_is_linear(text: str) -> None:
     if res.resolved.get("top"):
         order_ports([{"name": f"p{i}"} for i in range(30_000)], res.top_text)
     assert time.monotonic() - started < 3
+
+
+def test_strip_code_keeps_an_unclosed_string() -> None:
+    """A closed string is blanked; a string without the closing quote stays as written, so the C code check reads it."""
+    assert strip_code('a "b\\"c" d') == "a " + " " * 6 + " d"
+    assert strip_code('x = "abc; $c("y");\nmodule m;') == "x = " + " " * 10 + 'y");\nmodule m;'
+    assert strip_code('"\\"\\" $c\nwire w; // note') == '"\\"\\" $c\nwire w;' + " " * 8
+    res = run_resolve({"top.v": TOP, "note.mem": '"\\"\\" $c;\n'})
+    assert "C_CODE_UNSUPPORTED" in [d["code"] for d in res.diagnostics]
+
+
+@pytest.mark.parametrize("field", ["files", "testbenches"])
+def test_config_check_time_is_linear(field: str) -> None:
+    """An array of mixed value types in fpgasim.json of the maximum size is rejected in a fraction of a second."""
+    items: list[object] = [i if i % 2 else str(i) for i in range(60_000)]
+    config: dict[str, object] = {"format": 1, "name": "x"}
+    config |= {"design": {"files": items}} if field == "files" else {"testbenches": items}
+    assert len(json.dumps(config)) <= 512 * 1024
+    started = time.monotonic()
+    res = run_resolve({"top.v": TOP}, config)
+    assert time.monotonic() - started < 3
+    assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"}
+
+
+def test_config_repeated_items_are_still_an_error() -> None:
+    base = {"format": 1, "name": "x"}
+    files = {"top.v": TOP, "tb.v": "module tb; endmodule\n"}
+    for config in (
+        {"design": {"files": ["top.v", "top.v"]}},
+        {"testbenches": ["tb.v", "tb.v"]},
+        {"design": {"visibility": "selected", "signals": ["top.a", "top.a"]}},
+    ):
+        res = run_resolve(files, {**base, **config})
+        assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"}
+    # The same settings without the repeats pass: the repeat is the only cause.
+    assert run_resolve(files, {**base, "design": {"files": ["top.v"]}, "testbenches": ["tb.v"]}).failed is False
 
 
 def test_cst_time_is_linear_and_diagnostics_are_capped() -> None:
