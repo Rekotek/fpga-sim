@@ -144,6 +144,11 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   checked: the static files label (the Cloudflare panel). `make check` not run: it reads no Markdown.
 - **2026-12-07.** `docs/submission.md` and `docs/video-script.md` leave Git by the author's command (decision 224);
   the author's copies are in `docs/plans/first-hackathon/` (ignored).
+- **2026-12-09.** `flatten.py` no longer reports a file the practice's own testbench writes (`$fopen` with a write
+  or append mode) as "made by make, absent from the course": `lesson17_layer` and `lesson17_mac2` named
+  `fpga_h.hex`, which `tb_layer.v` writes. Checked on the course: the summary differs in these two lines only and
+  the output folders are identical. `make test-tools` and `make lint-py` pass; `make check` not run: the change
+  touches only `tools/lessons`. Not deployed: the script runs on the author's machine.
 
 ## Deployments
 

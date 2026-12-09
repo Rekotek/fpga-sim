@@ -84,6 +84,8 @@ RULE = re.compile(r"^([^\s=:#][^=:#]*?)\s*:(?!=)")
 
 QUOTED_DATA = re.compile(r'"([^"\s/%]+\.(?:hex|mem))"')
 INCLUDE = re.compile(r'`include\s+"([^"]+)"')
+# A file a testbench creates: $fopen with a write or append mode ("r+" needs the file to exist).
+FOPEN_WRITE = re.compile(r'\$fopen\s*\(\s*"([^"]+)"\s*,\s*"[wa][^"]*"')
 
 # A file pinned by a course README: the download URL and the SHA-256 of the content.
 CURL = re.compile(r"\bcurl\s+(?:-[A-Za-z]+\s+)*(https://\S+/([^/\s]+))")
@@ -471,6 +473,7 @@ class Course:
 
         queue = unique(wanted)
         seen: set[str] = set()
+        written: set[str] = set()
         while queue:
             name = queue.pop(0)
             if name in seen:
@@ -486,6 +489,11 @@ class Course:
             if path.suffix in (".v", ".sv", ".vh", ".svh"):
                 text = path.read_text(encoding="utf-8", errors="replace")
                 queue += [n for n in QUOTED_DATA.findall(text) + INCLUDE.findall(text) if n not in seen]
+                written.update(FOPEN_WRITE.findall(text))
+        # A file the practice's own Verilog writes is an output of the run, not an input the course lacks
+        # (lesson 17: tb_layer.v writes fpga_h.hex).
+        practice.generated = [n for n in practice.generated if n not in written]
+        practice.missing = [n for n in practice.missing if n not in written]
 
         config = folder / "fpgasim.json"
         example = repo / "examples" / "lessons" / practice.name / "fpgasim.json"
