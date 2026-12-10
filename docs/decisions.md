@@ -306,6 +306,7 @@ starts with a pointer to a later decision.
 - 225. `flatten.py` does not copy a testbench that lacks a data file made by `make`
 - 226. Four inputs that stopped the service: string parsing, the settings check, the request body, wide ports
 - 227. A byte quota of an account; an erased project loses the records of its deleted files
+- 228. The job queue: owners with a backlog take turns, 8 jobs and one running testbench per owner
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4666,3 +4667,39 @@ erased project kept 1000 records, 6 MB with long paths; 10,000 project rows are 
   as UTF-16. The service creates its database as UTF-8; only a restored foreign file could be UTF-16.
 
 Deployment: `make deploy-server` and `make deploy-web` (the new text of the refusal is in the dictionaries).
+
+### 228. The job queue: owners with a backlog take turns, 8 jobs and one running testbench per owner
+
+2026-12-10. The security check of 2026-12-09 found two ways in which the fair queue of decision 165 did not
+keep its promise ("a single waiter without jobs gets a slot no later than the end of one job").
+
+- **Two owners with a backlog passed the slots between themselves.** The owner who released a slot had no job
+  running at that moment, so its own earlier request won over an owner who came later. A model of the queue
+  with two owners sending requests without a pause and jobs of 20 s: a third owner got no slot in 8 requests of
+  8. The rule now: a freed slot goes first to an owner with no jobs running, then to one with jobs running; in
+  each group to the owner who got a slot longest ago, and among equals to whoever queued earlier. An owner with no job running or waiting counts
+  as never served. The owner who releases keeps its turn number until the slot is handed over. The same model
+  with two, three and five such owners: 8 of 8. Rejected: choosing the next waiter before the releasing owner
+  is dropped from the running ones (the model: it holds against two such owners and fails against three).
+- **One owner with two testbenches held both slots longer than the others wait.** A testbench runs up to 93 s
+  (decision 222), the queue wait is 60 s. The model with one owner sending testbenches of 93 s: another owner was
+  refused. The rule now (the author's choice): one owner runs one testbench at a time
+  (`testbenches_per_owner`); the next one waits in the queue, also while a slot is free, and runs when the first
+  ends. Its wait is the same 60 s: behind a testbench that runs longer, the second one gets `BUSY` (a learner
+  who starts two long testbenches in two tabs sees it). While it waits it gives way: a freed slot goes to the
+  waiters that may run. A build or a check of the same owner still takes the free slot, as decision 165 wanted. The model: 8 of
+  8. The limit is per owner: it does not bound the testbenches of different owners. Rejected by the author: one slot
+  of the two for all testbenches (testbenches of different learners would run one by one); a queue wait of 95 s
+  (Cloudflare cuts a response after 100 s).
+- **One owner has at most 8 jobs running and waiting** (`jobs_per_owner`). The next request gets 429
+  `RATE_LIMITED` at once, a code the interface already shows; before, the number of waiting requests of an
+  owner had no bound but the per-minute limits. Eight leaves room for a key shared by several people (the
+  judges' key of decision 171) and for a check at every save next to a build. A request that joins a build
+  already running for the same project takes no slot and is not counted; if the owner who started that build
+  is refused by this limit, those who joined get `BUSY`, not the other owner's refusal.
+- **A guest gets a freed slot only when no key or account that may run waits**, as spec section 8.5 says
+  (a testbench waiting for its owner's running one does not keep the slot idle). The code gave a
+  guest without jobs the slot before an account that had a job running; the order now follows the spec.
+- The protocol and the error codes did not change. The values are in `Limits` and in the site's
+  `config.toml`; as with decision 227, remove the new names from the file before starting an older image.
+

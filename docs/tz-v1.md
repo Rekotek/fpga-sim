@@ -1249,7 +1249,9 @@ Failed builds are cached too (messages without files), except for failures that 
 | Testbench output | 256 KB, truncated beyond that |
 | Testbench waveform file | 20 MB |
 | Stored testbench waveform files | 1 GB in total, 1 hour; when exceeded, the oldest are deleted |
-| Concurrent jobs | 2; the rest wait up to 60 s, then `BUSY`. A freed slot goes first to a key or an account with no jobs running (decision 165) |
+| Concurrent jobs | 2; the rest wait up to 60 s, then `BUSY`. A freed slot goes first to a key or an account with no jobs running, then to one with jobs running; in each group to the one that got a slot longest ago (decisions 165, 228) |
+| Jobs of one key | 8 running and waiting; the next request gets 429 `RATE_LIMITED` at once (decision 228) |
+| Testbenches of one key running at a time | 1; the next one waits in the queue up to the same 60 s, also while a slot is free, then `BUSY` (decision 228) |
 | Build requests from one key | 30 per minute |
 | Testbench runs from one key | 30 per minute, counted separately |
 | Check requests from one key | 240 per minute |
@@ -1267,7 +1269,7 @@ Failed builds are cached too (messages without files), except for failures that 
 | Lab model calls in flight | 4 per key or account (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
 
 | Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds a UTC day that took a job (a build from the cache is not counted; 429 `RATE_LIMITED`); a project of at most 1 MB |
-| Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; a freed slot goes to a guest only when no key or account waits |
+| Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; a freed slot goes to a guest only when no key or account that may run waits (decision 228) |
 
 The "from one key" limits also apply to an account: the count is kept separately for each key and each account (decision 121). The limits for login, session, projects on the server and account operations are in section 3.6 of `docs/tz-accounts.md` and decisions 121 and 127.
 

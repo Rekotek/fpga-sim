@@ -182,6 +182,14 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   Needs `make deploy-server` and `make deploy-web` (the dictionaries). Postponed: "Open: deferred", Projects on
   the server.
 
+- **2026-12-10. The job queue** (decision 228, a finding of the security check): owners that keep a backlog
+  get slots in turn with the others; one owner has at most 8 jobs running and waiting (429 `RATE_LIMITED`
+  past that) and runs one testbench at a time. New limits `jobs_per_owner` and `testbenches_per_owner` in spec
+  section 8.5. Reviewed by a second agent (Codex): the waited count and the wording of the rules fixed.
+  Checked: `make check`; a model of the queue with two, three and five loading owners and with one owner of
+  93 s testbenches serves another owner 8 times of 8 (the earlier queue: 0 of 8 and refusals). Not checked in
+  a browser: no visible element changed. Needs `make deploy-server`.
+
 ## Deployments
 
 Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is

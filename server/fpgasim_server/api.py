@@ -47,7 +47,7 @@ from .cache import ARTIFACTS, TB_DUMP, BuildCache, TestbenchStore
 from .config import Settings, load_settings
 from .diagnostics import Diagnostic, diag, has_errors, load_gowin_primitives, parse_iverilog, parse_verilator
 from .guard import MAX_QUESTION, Guard, GuardFailed, Verdict, make_guard
-from .jobs import Busy, JobOutcome, JobRunner
+from .jobs import Busy, JobOutcome, JobRunner, TooMany
 from .keys import KeyStore
 from .llm import LabModel, make_lab_model, to_anthropic, to_openai_stream
 from .projects import Change, ProjectStore
@@ -782,7 +782,10 @@ class Service:
             return meta, False
         except BaseException as e:
             if not future.done():
-                future.set_exception(e if isinstance(e, Exception) else Busy())
+                # Those who wait for this build get the failure too; the limit of the first owner's own jobs is
+                # not theirs, for them the server is busy.
+                shared = isinstance(e, Exception) and not isinstance(e, TooMany)
+                future.set_exception(e if shared else Busy())
             raise
         finally:
             del self._inflight[res.build_id]
@@ -981,6 +984,9 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         except Busy:
             record["result"] = "BUSY"
             response = failure(503, "BUSY", "Сервер занят, повторите позже")
+        except TooMany:
+            record["result"] = "RATE_LIMITED"
+            response = failure(429, "RATE_LIMITED", "Слишком много ваших заданий сразу, дождитесь ответа на предыдущие")
         except ClientDisconnect:
             record["result"] = "DISCONNECTED"
             response = failure(400, "BAD_REQUEST", "Запрос оборван", {"reason": "requestCut"})

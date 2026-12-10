@@ -595,6 +595,23 @@ def test_busy_when_queue_does_not_clear(make_env: Any) -> None:  # noqa: ANN401
     assert busy.json()["error"]["code"] == "BUSY"
 
 
+def test_rate_limited_when_owner_has_too_many_jobs(make_env: Any) -> None:  # noqa: ANN401
+    """Past the limit of jobs of one owner (decision 228) the answer comes at once, without the queue wait."""
+    env = make_env(concurrent_jobs=1, jobs_per_owner=1)
+    projects = [load_project("ok"), load_project("buttons")]
+
+    async def run() -> list[httpx.Response]:
+        transport = httpx.ASGITransport(app=env.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test", timeout=180) as client:
+            return await asyncio.gather(*(client.post("/v1/build", json=p, headers=env.auth) for p in projects))
+
+    responses = asyncio.run(run())
+    assert sorted(r.status_code for r in responses) == [200, 429]
+    refused = next(r for r in responses if r.status_code == 429)
+    assert refused.json()["error"]["code"] == "RATE_LIMITED"
+    assert env.app.state.service.runner.stats.started == 1
+
+
 # --- Job limits ---------------------------------------------------------------------------
 
 

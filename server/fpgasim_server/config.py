@@ -49,6 +49,8 @@ class Limits:
     job_disk_bytes: int = 512 * 1024 * 1024
     concurrent_jobs: int = 2
     queue_seconds: float = 60
+    jobs_per_owner: int = 8  # jobs of one key or account, running and waiting (decision 228)
+    testbenches_per_owner: int = 1  # testbenches of one key or account running at a time (decision 228)
     builds_per_minute: int = 30
     checks_per_minute: int = 240
     cache_bytes: int = 2 * 1024 * 1024 * 1024
