@@ -65,9 +65,9 @@ class FairSlots:
     A free slot is taken at once. A freed slot goes first to an owner who has no jobs running now, then to one
     who has; in each group, to the owner who got a slot longest ago (one who has no job running or waiting counts
     as never served and goes first), and among equals to whoever queued earlier. On an idle server one owner
-    takes all the slots, but does not hold them while other owners wait, and owners that keep a backlog get slots in turn with the
-    others. One owner has at most per_owner jobs running and waiting (0: no limit). The owner is the key or the
-    account, as with the per-minute limits (decision 121).
+    takes all the slots, but does not hold them while other owners wait, and owners that keep a backlog get
+    slots in turn with the others. One owner has at most per_owner jobs running and waiting (0: no limit). The
+    owner is the key or the account, as with the per-minute limits (decision 121).
 
     A long job is one that may run longer than the queue wait (a testbench). One owner runs at most
     long_per_owner of them at a time (0: no limit); the next one waits, also while a slot is free, and gives
