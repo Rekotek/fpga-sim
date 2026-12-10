@@ -1,31 +1,11 @@
 // Acceptance criteria of stage 2 of docs/tz-accounts.md: login, account menu, the "Users" page,
 // visibility of projects by account. The state is read through window.__fpgasim and data-testid.
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
-import {
-  ADMIN,
-  KEY,
-  SERVER,
-  USER,
-  createFromExample,
-  openAs,
-  openWithKey,
-  signIn,
-  signOut,
-  sim,
-} from "./stand";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { ADMIN, KEY, SERVER, USER, createFromExample, openAs, openWithKey, signIn, signOut, sim } from "./stand";
 
-test.skip(
-  !ADMIN.password || !USER.password,
-  "стенд не завёл учётные записи (e2e/run.sh)",
-);
+test.skip(!ADMIN.password || !USER.password, "стенд не завёл учётные записи (e2e/run.sh)");
 
-const stored = (page: Page, name: string) =>
-  page.evaluate((key) => localStorage.getItem(key), name);
+const stored = (page: Page, name: string) => page.evaluate((key) => localStorage.getItem(key), name);
 const account = (page: Page) => sim(page, (api) => api.account());
 const users = (page: Page) => sim(page, (api) => api.users());
 
@@ -37,25 +17,16 @@ function freshLogin(prefix: string): string {
 }
 
 // Login through the server, without the interface: response code and session label.
-async function serverLogin(
-  request: APIRequestContext,
-  login: string,
-  password: string,
-) {
+async function serverLogin(request: APIRequestContext, login: string, password: string) {
   const response = await request.post(`${SERVER}/v1/auth/login`, {
     data: { login, password },
   });
-  const body = response.ok()
-    ? ((await response.json()) as { token: string })
-    : null;
+  const body = response.ok() ? ((await response.json()) as { token: string }) : null;
   return { status: response.status(), token: body?.token ?? null };
 }
 
 // A user account created by the bench administrator through the server; returns the password.
-async function createUser(
-  request: APIRequestContext,
-  login: string,
-): Promise<string> {
+async function createUser(request: APIRequestContext, login: string): Promise<string> {
   const { token } = await serverLogin(request, ADMIN.login, ADMIN.password);
   const response = await request.post(`${SERVER}/v1/admin/users`, {
     headers: { Authorization: `Bearer ${token ?? ""}` },
@@ -73,34 +44,18 @@ async function openUsers(page: Page): Promise<void> {
   await expect.poll(async () => (await users(page)).length).toBeGreaterThan(0);
 }
 
-async function rowMenu(
-  page: Page,
-  login: string,
-  action: string,
-): Promise<void> {
-  await page
-    .locator(`[data-testid="user-row"][data-login="${login}"]`)
-    .getByTestId("user-menu")
-    .click();
+async function rowMenu(page: Page, login: string, action: string): Promise<void> {
+  await page.locator(`[data-testid="user-row"][data-login="${login}"]`).getByTestId("user-menu").click();
   await page.getByTestId(action).click();
 }
 
-const projectNames = (page: Page) =>
-  page.getByTestId("project-open").allTextContents();
+const projectNames = (page: Page) => page.getByTestId("project-open").allTextContents();
 
-test("без сеанса и ключа виден вход; вход сохраняется после перезагрузки; «Выйти» стирает метку", async ({
-  page,
-}) => {
+test("без сеанса и ключа виден вход; вход сохраняется после перезагрузки; «Выйти» стирает метку", async ({ page }) => {
   await page.goto("/?debug=1");
   await expect(page.getByTestId("login-form")).toBeVisible();
-  await expect(page.getByTestId("login-name")).toHaveAttribute(
-    "autocomplete",
-    "username",
-  );
-  await expect(page.getByTestId("login-password")).toHaveAttribute(
-    "autocomplete",
-    "current-password",
-  );
+  await expect(page.getByTestId("login-name")).toHaveAttribute("autocomplete", "username");
+  await expect(page.getByTestId("login-password")).toHaveAttribute("autocomplete", "current-password");
   expect(await account(page)).toMatchObject({ kind: "none" });
 
   await signIn(page, USER.login, USER.password);
@@ -126,24 +81,18 @@ test("без сеанса и ключа виден вход; вход сохра
   await expect(page.getByTestId("login-form")).toBeVisible();
 });
 
-test("неверный пароль показывает текст отказа; метки в localStorage нет", async ({
-  page,
-}) => {
+test("неверный пароль показывает текст отказа; метки в localStorage нет", async ({ page }) => {
   await page.goto("/?debug=1");
   await page.getByTestId("login-name").fill(USER.login);
   await page.getByTestId("login-password").fill("wrong-password");
   await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("login-problem")).toHaveText(
-    "Неверный логин или пароль",
-  );
+  await expect(page.getByTestId("login-problem")).toHaveText("Неверный логин или пароль");
   await expect(page.getByTestId("example-menu")).toHaveCount(0);
   expect(await stored(page, "fpgasim.session")).toBeNull();
   expect(await account(page)).toMatchObject({ kind: "none" });
 });
 
-test("ссылка #key=… открывает приложение без формы входа; в меню ключа только «Выйти»", async ({
-  page,
-}) => {
+test("ссылка #key=… открывает приложение без формы входа; в меню ключа только «Выйти»", async ({ page }) => {
   await openWithKey(page);
   await expect(page.getByTestId("login-form")).toHaveCount(0);
   expect(await account(page)).toMatchObject({ kind: "key", login: null });
@@ -165,12 +114,9 @@ test("администратор создаёт пользователя; пок
   await page.getByTestId("user-add-login").fill(login);
   await page.getByTestId("user-add-name").fill("Новый ученик");
   await page.getByTestId("user-add-submit").click();
-  await expect(page.getByTestId("user-shown-dialog")).toContainText(
-    "Пароль показан один раз",
-  );
+  await expect(page.getByTestId("user-shown-dialog")).toContainText("Пароль показан один раз");
   await expect(page.getByTestId("shown-login")).toHaveText(login);
-  const password =
-    (await page.getByTestId("shown-password").textContent()) ?? "";
+  const password = (await page.getByTestId("shown-password").textContent()) ?? "";
   expect(password).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
   await page.getByTestId("shown-close").click();
   await expect
@@ -198,9 +144,7 @@ test("администратор создаёт пользователя; пок
   // The login time of the new user shows in the table after the list is read again.
   await page.getByTestId("users-back").click();
   await openUsers(page);
-  expect(
-    (await users(page)).find((u) => u.login === login)?.lastLogin,
-  ).not.toBeNull();
+  expect((await users(page)).find((u) => u.login === login)?.lastLogin).not.toBeNull();
 });
 
 test("«Новый пароль»: старый пароль не действует, открытый сеанс пользователя видит полосу «Сеанс закончился»", async ({
@@ -222,17 +166,14 @@ test("«Новый пароль»: старый пароль не действу
     await openUsers(page);
     await rowMenu(page, login, "user-reset");
     await page.getByTestId("user-reset-confirm").click();
-    const fresh =
-      (await page.getByTestId("shown-password").textContent()) ?? "";
+    const fresh = (await page.getByTestId("shown-password").textContent()) ?? "";
     expect(fresh).not.toBe(old);
     await page.getByTestId("shown-close").click();
     expect((await serverLogin(request, login, old)).status).toBe(401);
 
     // The user's open project: the build gets 401, the project stays open, the bar shows.
     await student.getByTestId("build").click();
-    await expect(student.getByTestId("session-banner")).toContainText(
-      "Сеанс закончился",
-    );
+    await expect(student.getByTestId("session-banner")).toContainText("Сеанс закончился");
     expect(await account(student)).toMatchObject({ expired: true, login });
     expect(await sim(student, (api) => api.project()?.name)).toBe("blink3");
     expect(await stored(student, "fpgasim.session")).toBeNull();
@@ -264,34 +205,19 @@ test("«Отключить»: вход пользователя отвергае
   await openUsers(page);
 
   // You cannot disable or delete your own account: the menu items are off.
-  await page
-    .locator(`[data-testid="user-row"][data-login="${ADMIN.login}"]`)
-    .getByTestId("user-menu")
-    .click();
-  await expect(page.getByTestId("user-disable")).toHaveAttribute(
-    "data-disabled",
-    "",
-  );
-  await expect(page.getByTestId("user-delete")).toHaveAttribute(
-    "data-disabled",
-    "",
-  );
+  await page.locator(`[data-testid="user-row"][data-login="${ADMIN.login}"]`).getByTestId("user-menu").click();
+  await expect(page.getByTestId("user-disable")).toHaveAttribute("data-disabled", "");
+  await expect(page.getByTestId("user-delete")).toHaveAttribute("data-disabled", "");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   await rowMenu(page, login, "user-disable");
-  await expect
-    .poll(
-      async () => (await users(page)).find((u) => u.login === login)?.enabled,
-    )
-    .toBe(false);
+  await expect.poll(async () => (await users(page)).find((u) => u.login === login)?.enabled).toBe(false);
   expect((await serverLogin(request, login, password)).status).toBe(401);
 
   await rowMenu(page, login, "user-delete");
   const confirm = page.getByTestId("user-delete-confirm");
-  await expect(page.getByTestId("user-delete-text")).toContainText(
-    "Проектов: 0",
-  );
+  await expect(page.getByTestId("user-delete-text")).toContainText("Проектов: 0");
   await expect(confirm).toBeDisabled();
   await page.getByTestId("user-delete-input").fill("not-this-login");
   await expect(confirm).toBeDisabled();
@@ -299,14 +225,10 @@ test("«Отключить»: вход пользователя отвергае
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(page.getByTestId("user-delete-dialog")).toHaveCount(0);
-  await expect
-    .poll(async () => (await users(page)).some((u) => u.login === login))
-    .toBe(false);
+  await expect.poll(async () => (await users(page)).some((u) => u.login === login)).toBe(false);
 });
 
-test("пользователь без роли администратора пункта «Пользователи» не видит", async ({
-  page,
-}) => {
+test("пользователь без роли администратора пункта «Пользователи» не видит", async ({ page }) => {
   await openAs(page, USER);
   await page.getByTestId("account-menu").click();
   await expect(page.getByTestId("account-password")).toBeVisible();
@@ -314,10 +236,7 @@ test("пользователь без роли администратора пу
   await expect(page.getByTestId("account-users")).toHaveCount(0);
 });
 
-test("проект записи a не виден под записью b в том же браузере и снова виден под a", async ({
-  page,
-  request,
-}) => {
+test("проект записи a не виден под записью b в том же браузере и снова виден под a", async ({ page, request }) => {
   const a = { login: freshLogin("a"), password: "" };
   const b = { login: freshLogin("b"), password: "" };
   a.password = await createUser(request, a.login);
@@ -337,10 +256,7 @@ test("проект записи a не виден под записью b в т�
   await expect.poll(() => projectNames(page)).toEqual(["blink3"]);
 });
 
-test("проект, созданный при входе по ключу, после входа записи виден под ней", async ({
-  page,
-  request,
-}) => {
+test("проект, созданный при входе по ключу, после входа записи виден под ней", async ({ page, request }) => {
   const a = { login: freshLogin("k"), password: "" };
   a.password = await createUser(request, a.login);
 
@@ -352,10 +268,7 @@ test("проект, созданный при входе по ключу, пос
 
   await signIn(page, a.login, a.password);
   await expect.poll(() => projectNames(page)).toEqual(["blink3"]);
-  await expect(page.getByTestId("adopted-notice")).toHaveAttribute(
-    "data-count",
-    "1",
-  );
+  await expect(page.getByTestId("adopted-notice")).toHaveAttribute("data-count", "1");
   // After this the key sees only unowned projects: the accepted project went to the account.
   await signOut(page);
   await page.goto("about:blank");
@@ -365,9 +278,7 @@ test("проект, созданный при входе по ключу, пос
 });
 
 // Decision 230: a link must not sign its opener out or into another account.
-test("ссылка с ключом не трогает сеанс вошедшего; вход по логину стирает ключ", async ({
-  page,
-}) => {
+test("ссылка с ключом не трогает сеанс вошедшего; вход по логину стирает ключ", async ({ page }) => {
   await openAs(page, USER);
   const session = await stored(page, "fpgasim.session");
   expect(session).toBeTruthy();
@@ -397,10 +308,7 @@ test("ссылка с ключом не трогает сеанс вошедше
   expect(await stored(page, "fpgasim.session")).toBeTruthy();
 });
 
-test("смена своего пароля: новый пароль действует, старый — нет", async ({
-  page,
-  request,
-}) => {
+test("смена своего пароля: новый пароль действует, старый — нет", async ({ page, request }) => {
   const login = freshLogin("pw");
   const old = await createUser(request, login);
   await openAs(page, { login, password: old });
@@ -411,9 +319,7 @@ test("смена своего пароля: новый пароль действ
   await page.getByTestId("password-new").fill("new-password-1");
   await page.getByTestId("password-repeat").fill("new-password-2");
   await page.getByTestId("password-submit").click();
-  await expect(page.getByTestId("password-problem")).toHaveText(
-    "Новые пароли не совпадают",
-  );
+  await expect(page.getByTestId("password-problem")).toHaveText("Новые пароли не совпадают");
 
   await page.getByTestId("password-repeat").fill("new-password-1");
   await page.getByTestId("password-submit").click();
@@ -422,17 +328,13 @@ test("смена своего пароля: новый пароль действ
   expect(await account(page)).toMatchObject({ kind: "session", login });
 
   expect((await serverLogin(request, login, old)).status).toBe(401);
-  expect((await serverLogin(request, login, "new-password-1")).status).toBe(
-    200,
-  );
+  expect((await serverLogin(request, login, "new-password-1")).status).toBe(200);
 });
 
 // The colors of the login form and the "Users" page come from the theme: background and text equal the variables
 // --background and --foreground of the chosen theme and change with it. Color literals in the sources
 // are checked by the unit test web/src/app/accounts.test.ts.
-test("светлая и тёмная тема: форма входа и страница «Пользователи» берут цвета из темы", async ({
-  page,
-}) => {
+test("светлая и тёмная тема: форма входа и страница «Пользователи» берут цвета из темы", async ({ page }) => {
   const colors = (testid: string) =>
     page.evaluate((id) => {
       const probe = document.createElement("div");
@@ -490,9 +392,7 @@ test("ссылка с токеном чужого сеанса не входит
     expect(token).toBeTruthy();
 
     await page.goto(`/?debug=1#key=${encodeURIComponent(token ?? "")}`);
-    await expect(page.getByTestId("login-problem")).toContainText(
-      "Ключ из ссылки не действует",
-    );
+    await expect(page.getByTestId("login-problem")).toContainText("Ключ из ссылки не действует");
     await expect(page.getByTestId("example-menu")).toHaveCount(0);
     expect(await stored(page, "fpgasim.session")).toBeNull();
     expect(await stored(page, "fpgasim.key")).toBeNull();
