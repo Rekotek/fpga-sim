@@ -245,6 +245,7 @@
   "refusal.tooManyFiles": "The project has more than {limit} files",
   "refusal.fileTooLarge": "File {path} is larger than {kilobytes} KB",
   "refusal.projectTooLarge": "The project is larger than {megabytes} MB",
+  "refusal.accountTooLarge": "The projects of the account take more than {megabytes} MB: delete files or projects you do not need",
   "refusal.requestCut": "The server rejected the request: it was cut off",
   "refusal.adminOnly": "Only an administrator can do this",
   "refusal.passwordSignIn": "This is available only after a sign-in with a login and a password",
