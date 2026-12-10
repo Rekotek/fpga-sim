@@ -207,7 +207,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 
 - **2026-12-10. The link with a key** (decision 230, a finding of the security check): a value from a `#key=…`
   link is saved only after the server accepted it as a key and does not replace a session; a session token in a
-  link is refused. Interface only. Needs `make deploy-web`.
+  link is refused. Interface only. Reviewed by a second agent (Codex): the retry after an outage runs the whole
+  sign-in order, a late answer changes nothing, a value that cannot be a header is refused in the browser. Needs
+  `make deploy-web`. Not done: a notice to a signed-in user that the key from the link was not applied.
 
 ## Deployments
 

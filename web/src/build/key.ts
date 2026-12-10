@@ -38,9 +38,10 @@ export function forgetSession(): void {
 
 // The key from the page address. Returns it and erases it from the address bar and from history.
 export function takeKeyFromUrl(): string | null {
-  const match = /^#key=(.+)$/.exec(location.hash);
-  if (!match?.[1]) return null;
+  const match = /^#key=(.*)$/.exec(location.hash);
+  if (!match) return null;
   history.replaceState(null, "", location.pathname + location.search);
+  if (!match[1]) return null; // an empty value: no key was given
   try {
     return decodeURIComponent(match[1]);
   } catch {

@@ -413,3 +413,68 @@ test("ссылка с токеном чужого сеанса не входит
     await context.close();
   }
 });
+
+test("значение из ссылки не сохраняется до ответа сервера; негодное значение не уходит на сервер", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/v1/info", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/?debug=1#key=${encodeURIComponent(KEY)}`);
+  await expect.poll(() => page.url()).not.toContain("#key=");
+  expect(await stored(page, "fpgasim.key")).toBeNull();
+  release();
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  expect(await stored(page, "fpgasim.key")).toBe(KEY);
+  await page.unroute("**/v1/info");
+
+  // A value that cannot be an Authorization header is refused as a key, not shown as a server that does not answer;
+  // the saved key goes on working. An empty value leaves the address bar too.
+  for (const value of ["ключ", "a b", "a%0Ab", ""]) {
+    await page.goto("about:blank");
+    await page.goto(`/?debug=1#key=${value}`);
+    await expect(page.getByTestId("example-menu")).toBeVisible();
+    expect(page.url()).not.toContain("#key=");
+    expect(await stored(page, "fpgasim.key")).toBe(KEY);
+  }
+  await signOut(page);
+  await page.goto("about:blank");
+  await page.goto("/?debug=1#key=ключ");
+  await expect(page.getByTestId("login-problem")).toContainText("Ключ из ссылки не действует");
+});
+
+test("сервер не ответил при ссылке: повтор проходит весь порядок входа", async ({ page }) => {
+  // A saved key and a link with a refused value: after the outage the saved key works.
+  await openWithKey(page);
+  await page.route("**/v1/info", (route) => route.abort());
+  await page.goto("about:blank");
+  await page.goto("/?debug=1#key=not-a-key");
+  await expect(page.getByTestId("login-retry")).toBeVisible();
+  expect(await stored(page, "fpgasim.key")).toBe(KEY);
+  await page.unroute("**/v1/info");
+  await page.getByTestId("login-retry").click();
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  expect(await account(page)).toMatchObject({ kind: "key" });
+  expect(await stored(page, "fpgasim.key")).toBe(KEY);
+
+  // A saved session that the server no longer takes and a link with a valid key: after the outage the key applies.
+  await signOut(page);
+  await page.evaluate(() => {
+    localStorage.setItem("fpgasim.session", "ended-session");
+    localStorage.setItem("fpgasim.login", "someone");
+  });
+  await page.route("**/v1/info", (route) => route.abort());
+  await page.goto("about:blank");
+  await page.goto(`/?debug=1#key=${encodeURIComponent(KEY)}`);
+  await expect(page.getByTestId("login-retry")).toBeVisible();
+  expect(await stored(page, "fpgasim.session")).toBe("ended-session");
+  expect(await stored(page, "fpgasim.key")).toBeNull();
+  await page.unroute("**/v1/info");
+  await page.getByTestId("login-retry").click();
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  expect(await stored(page, "fpgasim.session")).toBeNull();
+  expect(await stored(page, "fpgasim.key")).toBe(KEY);
+});

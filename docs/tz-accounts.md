@@ -627,7 +627,8 @@ key form:
   the key by "Sign out" and the link again.
 - Order at startup: the saved session token; if there is none or the server refused it, the key from
   the link; otherwise the saved key; otherwise the sign-in form. A browser in which a key was saved
-  before this work keeps working with the key until "Sign out" is pressed.
+  before this work keeps working with the key until "Sign out" is pressed. A retry after the server
+  did not answer runs the same order again.
 - A value from the link that the server did not accept as a key (unknown, or a session token): it is
   not saved. A browser with a saved key goes on with that key; otherwise the sign-in form shows the
   text "The key from the link is not valid".

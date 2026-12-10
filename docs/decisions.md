@@ -4767,7 +4767,16 @@ Decided, the last point by the author:
 - A browser that works with a saved key and opens a link with a refused value goes on with the saved key. A link
   with another valid key replaces the saved key, as before: both are keys, and a jury member gets a new key this
   way.
-- The value leaves the address bar at once in every case.
+- The value leaves the address bar at once in every case, an empty one too. A value that cannot be sent as a
+  header (a space, a line break, a character outside ASCII) is refused in the browser and does not reach the server.
+- An answer of the server without `auth: "key"` does not make a link value a key.
+- When the server does not answer, a retry (the button, the network coming back, every 30 s) runs the whole order
+  again and reads the saved data anew, so a refusal after the outage still falls back to the next step.
+- An answer that comes after the user signed in or out meanwhile, here or in another tab (a saved session
+  appeared), changes nothing.
+
+Found by the review of this change by a second agent: the retry that dropped the rest of the order, the late
+answer, the value that cannot be a header.
 
 Section 5.1 of `docs/tz-accounts.md` is changed. The end-to-end test "a key from the link erases the session
 token" checked the removed requirement and is replaced by tests of the new one; this is a replacement because the
