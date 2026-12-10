@@ -307,6 +307,7 @@ starts with a pointer to a later decision.
 - 226. Four inputs that stopped the service: string parsing, the settings check, the request body, wide ports
 - 227. A byte quota of an account; an erased project loses the records of its deleted files
 - 228. The job queue: owners with a backlog take turns, 8 jobs and one running testbench per owner
+- 229. The assistant takes tool results only as the answer to its own tool calls
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4706,4 +4707,31 @@ keep its promise ("a single waiter without jobs gets a slot no later than the en
   guest without jobs the slot before an account that had a job running; the order now follows the spec.
 - The protocol and the error codes did not change. The values are in `Limits` and in the site's
   `config.toml`; as with decision 227, remove the new names from the file before starting an older image.
+
+### 229. The assistant takes tool results only as the answer to its own tool calls
+
+2026-12-10. Decision 188 checks a new question (the last user turn that carries text) and names what the check
+does not see: the browser sends the whole conversation, so text in tool results and in earlier turns is not
+checked. The security check of 2026-12-09 found that the server also took a conversation no interface sends: a
+turn of tool results with no tool call before it, even as the only turn. Such a turn is not a question, so it
+skipped the question check and the limit of 20,000 characters.
+
+The author chose to narrow the shape of the conversation and not to change the protocol:
+
+- `tool_result` blocks are taken only in the user turn that follows an assistant turn with `tool_use` blocks:
+  one result per call, the same ids in the same order, before any text of the turn. A user turn after tool
+  calls must carry their results. This is what the interface sends (`web/src/assistant/conversation.ts`): the
+  results of every call, also for a stopped or cut answer, and the next question after them in the same turn.
+- A result is a string of at most 64,000 characters with the fields `type`, `tool_use_id`, `content` and
+  `is_error`; a text block has `type` and `text`. The interface cuts a result at 60,000 characters. A longer
+  result gets 413 `ASSISTANT_TOO_LONG`, another shape 400 with the reason `conversationInvalid`: codes the
+  interface already shows.
+- An assistant turn may call only the five tools of the assistant, with different ids.
+
+What it does not close, by the nature of the assistant: the assistant turns come from the browser too, so a
+request made by hand can still carry a tool call the model never made and any text as its result, and a project
+file can hold text addressed to the model. The bounds for that stay the system prompt rule of decision 188 and the
+daily token limits of decision 175. Rejected by the author: signing the assistant turns on the server (a change of
+the protocol, the spec and the interface, a signing secret on the server; the text of tool results would stay
+unchecked all the same); leaving the code as it was.
 

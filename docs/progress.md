@@ -197,6 +197,10 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   (`e2e/tests/limits.spec.ts`: the server answer is replaced, the test reads the sync error and the build
   status line); decisions 227 and 228 name the conditions of the measurement and what a shared key shares.
 
+- **2026-12-10. The assistant conversation** (decision 229, a finding of the security check): tool results are
+  taken only as the answer to the tool calls of the assistant turn before them, as strings of at most 64,000
+  characters. Needs `make deploy-server`.
+
 ## Deployments
 
 Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is

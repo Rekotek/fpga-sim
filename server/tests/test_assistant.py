@@ -114,6 +114,57 @@ def test_проверка_разговора() -> None:
         check_messages(long)
 
 
+def result(call: str, content: Any = "{}", **more: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"type": "tool_result", "tool_use_id": call, "content": content, **more}
+
+
+def use(call: str, name: str = "list_files") -> dict[str, Any]:
+    return {"type": "tool_use", "id": call, "name": name, "input": {}}
+
+
+def conversation(assistant: list[Any], user: Any) -> list[dict[str, Any]]:  # noqa: ANN401
+    return [TOOL_TURN[0], {"role": "assistant", "content": assistant}, {"role": "user", "content": user}]
+
+
+def test_результаты_инструментов_только_в_ответ_на_вызовы() -> None:
+    """Decision 229: tool results are the answer to the tool calls of the assistant turn before them."""
+    two = [{"type": "text", "text": "смотрю"}, use("a"), use("b", "get_board")]
+    good = [
+        conversation(two, [result("a"), result("b", "x" * 64_000, is_error=True)]),
+        # A question after a stopped answer follows the results in the same turn.
+        conversation(two, [result("a"), result("b"), {"type": "text", "text": "а это?"}]),
+        conversation([{"type": "text", "text": "ответ"}], [{"type": "text", "text": "ещё вопрос"}]),
+    ]
+    for messages in good:
+        assert check_messages(messages) == messages
+    text = {"type": "text", "text": "вопрос"}
+    bad = [
+        [{"role": "user", "content": [result("a")]}],  # a result with no call before it
+        conversation([{"type": "text", "text": "ответ"}], [result("a")]),  # the assistant called nothing
+        conversation(two, [result("a")]),  # a call without its result
+        conversation(two, [result("b"), result("a")]),  # another order
+        conversation(two, [result("a"), result("a")]),
+        conversation(two, [result("a"), result("b"), result("c")]),
+        conversation(two, "вопрос"),  # text instead of the results
+        conversation(two, [text]),
+        conversation(two, [text, result("a"), result("b")]),  # results come first
+        conversation(two, [result("a"), result("b", [{"type": "text", "text": "x"}])]),  # only a string
+        conversation(two, [result("a"), result("b", is_error="yes")]),
+        conversation(two, [result("a"), result("b", cache_control={"type": "ephemeral"})]),
+        conversation(two, [result("a"), result("b"), {"type": "text", "text": "x", "cache_control": {}}]),
+        conversation(two, [result("a"), result("b"), {"type": "text", "text": 5}]),
+        conversation([use("a", "run_shell")], [result("a")]),  # not a tool of the assistant
+        conversation([use("a"), use("a")], [result("a"), result("a")]),
+        conversation([{"type": "tool_use", "id": 7, "name": "list_files"}], [result("a")]),
+        conversation(["текст"], [text]),
+    ]
+    for messages in bad:
+        with pytest.raises(ValueError):
+            check_messages(messages)
+    with pytest.raises(ValueError, match="длин"):
+        check_messages(conversation(two, [result("a"), result("b", "x" * 64_001)]))
+
+
 def test_тестовая_модель() -> None:
     model = FakeModel()
     first = model.call([{"role": "user", "content": "Почему?"}], "ru")
@@ -235,6 +286,18 @@ def test_длинный_разговор(make_env: Any) -> None:  # noqa: ANN401
     assert broken.status_code == 400
     huge = ask(env, [{"role": "user", "content": "x" * (1024 * 1024 + 1)}])
     assert huge.status_code == 413
+
+
+def test_результат_инструмента_без_вызова_не_доходит_до_модели(make_env: Any) -> None:  # noqa: ANN401
+    """A turn of tool results that answers no call of the assistant is refused before the model (decision 229)."""
+    env = assistant_env(make_env)
+    lone = ask(env, [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "вопрос"}]}])
+    assert (lone.status_code, lone.json()["error"]["code"]) == (400, "BAD_REQUEST")
+    first = ask(env, QUESTION).json()["content"]
+    results = [{"type": "tool_result", "tool_use_id": b["id"], "content": "x" * 64_001} for b in first]
+    long = ask(env, [*QUESTION, {"role": "assistant", "content": first}, {"role": "user", "content": results}])
+    assert (long.status_code, long.json()["error"]["code"]) == (413, "ASSISTANT_TOO_LONG")
+    assert env.service.usage.tokens_today("key:tester") == 120  # the one call that asked the question
 
 
 def test_журнал_без_текста(make_env: Any) -> None:  # noqa: ANN401

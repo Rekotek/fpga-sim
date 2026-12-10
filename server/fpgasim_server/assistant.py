@@ -14,6 +14,9 @@ from .usage import Usage
 
 MAX_MESSAGES = 60
 MAX_TOKENS = 16_000
+# One tool result in the conversation. The browser cuts a result at 60,000 characters and adds a line that says
+# how much was cut (MAX_RESULT_CHARS in web/src/assistant/tools.ts).
+MAX_TOOL_RESULT = 64_000
 MAX_CHANGES = 500  # get_waveform; the browser clamps to the same bound (web/src/assistant/tools.ts)
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 LANGUAGES = {"ru": "Russian", "en": "English"}
@@ -140,12 +143,17 @@ class Model(Protocol):
 def check_messages(messages: Any) -> list[dict[str, Any]]:  # noqa: ANN401 — request data before the check
     """The conversation from the browser: roles alternate, it starts and ends with the user.
 
-    A user turn is text or tool results; assistant turns are what the server returned and pass unchanged.
+    A user turn is text or tool results; assistant turns are what the server returned and pass unchanged,
+    except that the tools they call must be the assistant's. Tool results are taken only as the answer to the
+    tool calls of the assistant turn just before them: one result per call, in the order of the calls, a
+    string of at most MAX_TOOL_RESULT characters (decision 229). Text may follow the results: a question
+    asked after a stopped answer.
     """
     if not isinstance(messages, list) or not messages:
         raise ValueError("Разговор пуст")
     if len(messages) > MAX_MESSAGES:
         raise ValueError("Разговор слишком длинный: начните новый")
+    calls: list[str] = []  # tool calls of the assistant turn before the current user turn
     for i, message in enumerate(messages):
         if not isinstance(message, dict) or message.get("role") != ("user" if i % 2 == 0 else "assistant"):
             raise ValueError("Реплики разговора должны чередоваться, начиная с вопроса")
@@ -153,20 +161,52 @@ def check_messages(messages: Any) -> list[dict[str, Any]]:  # noqa: ANN401 — r
         if message["role"] == "assistant":
             if not isinstance(content, list):
                 raise ValueError("Ответ помощника в разговоре повреждён")
+            calls = tool_calls(content)
             continue
         if isinstance(content, str):
+            if calls:
+                raise ValueError("После вызова инструментов нужны их результаты")
             if not content.strip():
                 raise ValueError("Пустой вопрос")
             continue
-        if (
-            not isinstance(content, list)
-            or not content
-            or not all(isinstance(b, dict) and b.get("type") in ("text", "tool_result") for b in content)
+        if not isinstance(content, list) or not content or not all(isinstance(b, dict) for b in content):
+            raise ValueError("Вопрос может содержать только текст и результаты инструментов")
+        results = [b for b in content if b.get("type") == "tool_result"]
+        texts = content[len(results) :]
+        if content[: len(results)] != results or not all(
+            set(b) == {"type", "text"} and isinstance(b["text"], str) for b in texts
         ):
             raise ValueError("Вопрос может содержать только текст и результаты инструментов")
+        if [b.get("tool_use_id") for b in results] != calls:
+            raise ValueError("Результаты инструментов не отвечают вызовам помощника")
+        for block in results:
+            if not set(block) <= {"type", "tool_use_id", "content", "is_error"} or not isinstance(
+                block.get("is_error", False), bool
+            ):
+                raise ValueError("Результат инструмента повреждён")
+            if not isinstance(block.get("content"), str):
+                raise ValueError("Результат инструмента повреждён")
+            if len(block["content"]) > MAX_TOOL_RESULT:
+                raise ValueError("Результат инструмента слишком длинный")
+        calls = []
     if messages[-1]["role"] != "user":
         raise ValueError("Разговор должен заканчиваться вопросом")
     return messages
+
+
+def tool_calls(content: list[Any]) -> list[str]:
+    """The ids of the tool calls of an assistant turn; the tools are the assistant's five, the ids differ."""
+    known = {tool["name"] for tool in TOOLS}
+    ids: list[str] = []
+    for block in content:
+        if not isinstance(block, dict):
+            raise ValueError("Ответ помощника в разговоре повреждён")
+        if block.get("type") != "tool_use":
+            continue
+        if block.get("name") not in known or not isinstance(block.get("id"), str) or block["id"] in ids:
+            raise ValueError("Ответ помощника в разговоре повреждён")
+        ids.append(block["id"])
+    return ids
 
 
 def last_text(messages: list[dict[str, Any]]) -> str | None:
