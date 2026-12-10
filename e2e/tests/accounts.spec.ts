@@ -384,7 +384,7 @@ test("ссылка с токеном чужого сеанса не входит
   baseURL,
 }) => {
   // The attacker's own valid session token, taken from another browser.
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({ baseURL: baseURL ?? "" });
   try {
     const attacker = await context.newPage();
     await openAs(attacker, USER);
