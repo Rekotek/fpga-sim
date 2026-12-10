@@ -146,6 +146,34 @@ def test_failures_from_one_ipv6_network_lock_the_network(make_env: Any) -> None:
     assert login_response(env, "misha", password, **{"X-Real-IP": "2001:db8:1:3::1"}).status_code == 200
 
 
+def test_ipv4_address_written_as_ipv6_counts_as_that_address(make_env: Any) -> None:  # noqa: ANN401
+    """::ffff:a.b.c.d is the IPv4 address a.b.c.d, not a member of one network of all such addresses."""
+    env = make_env(login_failures_per_address=3)
+    password = env.add_user("misha")
+    for name in ("a1", "a2", "a3"):
+        assert login_response(env, name, "wrong-password", **{"X-Real-IP": "::ffff:203.0.113.5"}).status_code == 401
+    assert login_response(env, "a4", "wrong-password", **{"X-Real-IP": "::ffff:203.0.113.5"}).status_code == 429
+    assert login_response(env, "misha", password, **{"X-Real-IP": "203.0.113.5"}).status_code == 429
+    assert login_response(env, "misha", password, **{"X-Real-IP": "::ffff:203.0.113.6"}).status_code == 200
+
+
+def test_wrong_current_password_counts_for_the_address(make_env: Any) -> None:  # noqa: ANN401
+    """Failures of a password change lock the address group for the sign-in of another account too."""
+    env = make_env(login_failures_per_address=3)
+    password = env.add_user("misha")
+    other = env.add_user("olya")
+    mine = env.login("misha", password)
+    for i in range(4):
+        wrong = env.client.post(
+            "/v1/auth/password",
+            json={"current": f"wrong-password-{i}", "new": "new-password-1"},
+            headers={**mine, "X-Real-IP": f"2001:db8:1:2::{i + 1:x}"},
+        )
+        assert wrong.status_code == 401
+    assert login_response(env, "olya", other, **{"X-Real-IP": "2001:db8:1:2::99"}).status_code == 429
+    assert login_response(env, "olya", other, **{"X-Real-IP": "2001:db8:1:3::1"}).status_code == 200
+
+
 def test_session_expires_after_90_idle_days(acc: Env) -> None:
     password = acc.add_user("misha")
     headers = acc.login("misha", password)

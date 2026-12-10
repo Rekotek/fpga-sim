@@ -232,7 +232,7 @@ Response: `{ "token": "…", "user": { … } }`.
 **`POST /v1/auth/logout`** — deletes the session of the request. Response `{ "status": "ok" }`.
 
 **`POST /v1/auth/password`** — request `{ "current": "…", "new": "…" }`. Wrong current password:
-401 `BAD_CREDENTIALS`, and the failure goes into the login's counter. Success deletes the account's
+401 `BAD_CREDENTIALS`, and the failure goes into the counters of the login and of the address. Success deletes the account's
 other sessions.
 
 **`GET /v1/info`** — these fields are added to the response of section 8.3 of `tz-v1.md`:

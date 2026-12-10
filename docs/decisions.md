@@ -4759,6 +4759,15 @@ Both limits now count by the rule a guest is named by (decision 220): an IPv4 ad
 by its /64 network (`address_group` in `api.py`). The same holds for the failure counter of the password change.
 Section 3.1 of `docs/tz-accounts.md` says so.
 
+An IPv4 address written as IPv6 (`::ffff:a.b.c.d`) counts for the sign-in as that IPv4 address: by the /64 rule
+all such addresses would be one visitor. The name of a guest keeps the rule of decision 220 as it was, so that
+the names do not change; for a guest this form of address is one name for all ("Open: deferred"). Found by the
+review of this change by a second agent.
+
+The limits count what nginx gives in `X-Real-IP`. Behind Cloudflare in proxied mode without the `real_ip` block
+that is the address of a Cloudflare node, shared by unrelated visitors; this was so before the change and is a
+separate finding of the same check (the `real_ip` block of `deploy/nginx-build.conf.example`).
+
 Not changed: more than 10 failures for one login lock that login for everyone for 15 minutes, from any address
 (section 3.1). Anyone who knows a login can keep its owner out this way. A change (a correct password passes from
 an address without failures, or a delay instead of a lock) is a change of section 3.1 and waits for the author:

@@ -307,6 +307,10 @@ Sign-in:
   a login can keep its owner, an administrator too, out of sign-in and password change; `fpgasim-admin` cannot
   clear the lock (the counter is in process memory). Found by the security check of 2026-12-09; decision 231
   leaves it to the author.
+- A guest whose address comes as IPv4 written as IPv6 (`::ffff:a.b.c.d`) shares one guest name with all such
+  addresses (`guest_owner`, decision 220). `LoginGuard` removes stale counters only above 10,000 keys and has no
+  hard cap. The test `test_password_queue_overflow_gives_503` sends all requests from one address, so it reaches
+  the share of one address, not the whole queue. Found by the review of decision 231; not fixed there.
 
 The assistant:
 

@@ -1047,8 +1047,16 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         return principal
 
     def client_address(request: Request) -> str:
-        """The address for the sign-in counters and the password queue: by the same group as a guest (decision 231)."""
-        return address_group(request_address(request))
+        """The address for the sign-in counters and the password queue (decision 231): by the group a guest is named
+        by, and an IPv4 address written as IPv6 (::ffff:a.b.c.d) counts as that IPv4 address, not as the network ::/64
+        that all such addresses share."""
+        address = request_address(request)
+        try:
+            ip = ipaddress.ip_address(address.strip())
+        except ValueError:
+            return address_group(address)
+        mapped = ip.ipv4_mapped if ip.version == 6 else None
+        return str(mapped) if mapped else address_group(address)
 
     @app.post("/v1/auth/login")
     async def login(request: Request) -> JSONResponse:
