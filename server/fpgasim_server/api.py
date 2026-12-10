@@ -218,15 +218,19 @@ def request_address(request: Request) -> str:
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "")
 
 
-def guest_owner(address: str) -> str:
-    """A guest's name (decision 220): a hash of the address; an IPv6 address counts by its /64 network, which one
-    subscriber usually has whole. The address itself is not kept or logged."""
+def address_group(address: str) -> str:
+    """What the limits by address count as one visitor: an IPv4 address, or the /64 network of an IPv6 address, which
+    one subscriber usually has whole (decisions 220 and 231)."""
     try:
         ip = ipaddress.ip_address(address.strip())
-        key = str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else str(ip)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else str(ip)
     except ValueError:
-        key = address.strip()[:64]
-    return hashlib.sha256(key.encode()).hexdigest()[:16]
+        return address.strip()[:64]
+
+
+def guest_owner(address: str) -> str:
+    """A guest's name (decision 220): a hash of the address group. The address itself is not kept or logged."""
+    return hashlib.sha256(address_group(address).encode()).hexdigest()[:16]
 
 
 def error_response(status: int, code: str, text: str, values: dict[str, str | int] | None = None) -> JSONResponse:
@@ -1043,7 +1047,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         return principal
 
     def client_address(request: Request) -> str:
-        return request_address(request)
+        """The address for the sign-in counters and the password queue: by the same group as a guest (decision 231)."""
+        return address_group(request_address(request))
 
     @app.post("/v1/auth/login")
     async def login(request: Request) -> JSONResponse:

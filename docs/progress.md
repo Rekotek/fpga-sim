@@ -204,6 +204,10 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   the assistant runs a conversation with tools in a browser against the new check. Needs `make deploy-server`.
   Postponed: "Open: deferred", The assistant.
 
+- **2026-12-11. The sign-in limits by address** (decision 231, a finding of the security check): the failure
+  counter and the share of the password queue count an IPv6 address by its /64 network. Needs
+  `make deploy-server`.
+
 ## Deployments
 
 Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
@@ -296,6 +300,13 @@ Projects on the server:
 - After a 413 refusal of a `sync` (a project limit or the account quota) the interface stops syncing the open
   project until an edit or a reopening: room freed from another device is not noticed (`web/src/project/sync.ts`,
   the `blocked` set). Found by the review of decision 227.
+
+Sign-in:
+
+- More than 10 failures for one login lock it for everyone for 15 minutes (accounts spec 3.1): anyone who knows
+  a login can keep its owner, an administrator too, out of sign-in and password change; `fpgasim-admin` cannot
+  clear the lock (the counter is in process memory). Found by the security check of 2026-12-09; decision 231
+  leaves it to the author.
 
 The assistant:
 

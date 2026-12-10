@@ -225,7 +225,8 @@ Response: `{ "token": "…", "user": { … } }`.
   whether the login exists.
 - More than 10 failures for one login in 15 minutes, or more than 30 failures from one address in
   15 minutes: 429 `LOGIN_LOCKED` until the end of the window. The address is the `X-Real-IP` header
-  (set by nginx); without it, the connection address. The counters live in process memory. A
+  (set by nginx); without it, the connection address. An IPv6 address counts by its /64
+  network (decision 231). The counters live in process memory. A
   successful sign-in resets the login's counter.
 
 **`POST /v1/auth/logout`** — deletes the session of the request. Response `{ "status": "ok" }`.
