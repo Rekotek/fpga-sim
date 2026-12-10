@@ -1249,7 +1249,9 @@ Failed builds are cached too (messages without files), except for failures that 
 | Testbench output | 256 KB, truncated beyond that |
 | Testbench waveform file | 20 MB |
 | Stored testbench waveform files | 1 GB in total, 1 hour; when exceeded, the oldest are deleted |
-| Concurrent jobs | 2; the rest wait up to 60 s, then `BUSY`. A freed slot goes first to a key or an account with no jobs running (decision 165) |
+| Concurrent jobs | 2; the rest wait up to 60 s, then `BUSY`. A freed slot goes first to a key or an account with no jobs running, and among those to the one that got a slot longest ago (decisions 165, 228) |
+| Jobs of one key | 8 running and waiting; the next request gets 429 `RATE_LIMITED` at once (decision 228) |
+| Testbenches of one key running at a time | 1; the next one waits in the queue, also while a slot is free (decision 228) |
 | Build requests from one key | 30 per minute |
 | Testbench runs from one key | 30 per minute, counted separately |
 | Check requests from one key | 240 per minute |

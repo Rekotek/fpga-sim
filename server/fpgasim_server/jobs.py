@@ -154,8 +154,8 @@ class FairSlots:
         else:
             del self.running[owner]
         while self._waiting and not self.full():
-            # Of the waiters that may run: owners without running jobs first; among them accounts, then guests;
-            # then the turn of the last slot.
+            # Of the waiters that may run: accounts before guests (spec section 8.5); in each, owners without
+            # running jobs first, then the turn of the last slot.
             order = [i for i, (o, _, lng) in enumerate(self._waiting) if self._may_run(o, lng)]
             if not order:
                 break
@@ -167,7 +167,7 @@ class FairSlots:
         self._drop(owner)
 
     def _rank(self, owner: str) -> tuple[bool, bool, int]:
-        return (owner in self.running, is_guest(owner), self._served.get(owner, 0))
+        return (is_guest(owner), owner in self.running, self._served.get(owner, 0))
 
     def _take(self, owner: str, long: bool) -> None:
         self._busy += 1

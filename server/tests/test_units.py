@@ -964,6 +964,28 @@ def test_гость_ждёт_за_учётными_записями_и_очер�
     assert asyncio.run(run()) == ["key:b"]
 
 
+def test_гость_ждёт_и_за_учётной_записью_с_работающим_заданием() -> None:
+    """A freed slot goes to a guest only when no key or account waits (spec section 8.5)."""
+
+    async def run() -> None:
+        slots = FairSlots(2, guests_at_once=1, guests_waiting=1)
+        await slots.acquire("key:a", 1)
+        await slots.acquire("key:a", 1)
+        guest = asyncio.create_task(slots.acquire("guest:1", 1))
+        await asyncio.sleep(0)
+        third = asyncio.create_task(slots.acquire("key:a", 1))  # queued after the guest, its owner has a job running
+        await asyncio.sleep(0)
+        slots.release("key:a")
+        await third
+        assert not guest.done() and slots.running == {"key:a": 2}
+        slots.release("key:a")
+        await guest
+        slots.release("key:a")
+        slots.release("guest:1")
+
+    asyncio.run(run())
+
+
 def test_имя_гостя_по_адресу_ipv6_по_сети_64() -> None:
     assert guest_owner("2001:db8:1:2::5") == guest_owner("2001:db8:1:2:ffff::1")
     assert guest_owner("2001:db8:1:2::5") != guest_owner("2001:db8:1:3::5")
