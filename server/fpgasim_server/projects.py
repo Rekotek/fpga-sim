@@ -64,6 +64,10 @@ def write_file(conn: sqlite3.Connection, project: str, path: str, content: str |
     )
 
 
+def utf8_bytes(text: str | None) -> int:
+    return 0 if text is None else len(text.encode("utf-8", "surrogatepass"))
+
+
 def project_view(row: sqlite3.Row) -> dict[str, Any]:
     """A row of the project list (section 3.2)."""
     return {
@@ -86,6 +90,10 @@ class ProjectStore:
     def __init__(self, accounts: AccountStore, limits: Limits) -> None:
         self.accounts = accounts
         self.limits = limits
+        # The byte counts of accounts (decision 227) are counted anew after a start: a service of an earlier
+        # version, which the deployment may bring back, changes files without them.
+        with self.accounts.db() as conn, transaction(conn):
+            conn.execute("DELETE FROM meta WHERE key LIKE 'bytes:%'")
 
     def now(self) -> int:
         return self.accounts.clock()
@@ -132,6 +140,7 @@ class ProjectStore:
         if meta is not None:
             meta = check_meta(*meta)
         now = self.now()
+        self._count_account(login)
         with self.accounts.db() as conn, transaction(conn):
             gen = generation(conn)
             # Step 1. A foreign project and a nonexistent one get the same answer.
@@ -162,6 +171,7 @@ class ProjectStore:
             # Step 4. File changes.
             applied: list[dict[str, Any]] = []
             conflicts: list[dict[str, Any]] = []
+            grown = 0  # bytes this request adds to the account (may be negative): contents, paths of new records
             for change in changes:
                 current = conn.execute(
                     "SELECT content, rev FROM files WHERE project = ? AND path = ?", (project_id, change.path)
@@ -177,6 +187,9 @@ class ProjectStore:
                 elif current_rev == change.base_rev or (change.base_rev == 0 and deleted_on_server):
                     rev += 1
                     modified = now
+                    grown += utf8_bytes(change.content) - utf8_bytes(current_content)
+                    if current is None:
+                        grown += utf8_bytes(change.path)
                     write_file(conn, project_id, change.path, change.content, rev, now)
                     applied.append({"path": change.path, "rev": rev})
                 elif current_content == change.content:
@@ -189,6 +202,9 @@ class ProjectStore:
             )
             # Step 5. Limits: a violation rolls back the whole request.
             self._check_size(conn, project_id)
+            self._add_bytes(conn, login, grown)
+            if grown > 0:
+                self._check_account_bytes(conn, login)
             # Step 6. Server changes the browser has not received yet.
             answered = {c["path"] for c in applied} | {c["path"] for c in conflicts}
             remote = [
@@ -280,6 +296,71 @@ class ProjectStore:
                 megabytes=limits.max_project_bytes // (1024 * 1024),
             )
 
+    # --- The byte quota of an account (decision 227) ----------------------------------
+    #
+    # The count is the bytes of the contents and paths of all file records of the account's projects, the trash
+    # included. It lives in the meta table under "bytes:<login>" and changes in the transaction that changes
+    # the files. Counting the records on every request would hold the write lock for about 0.1 s on an account
+    # at the quota, and its requests in a row would keep the other accounts from writing.
+
+    def _check_account_bytes(self, conn: sqlite3.Connection, login: str) -> None:
+        """The quota after a request that added bytes.
+
+        Over the quota, the files of the projects deleted earliest are erased first, as with the trash limit.
+        Still over: the refusal rolls the request back, and the trash with it.
+        """
+        limit = self.limits.max_account_bytes
+        if self._account_bytes(conn, login) <= limit:
+            return
+        trash = conn.execute(
+            "SELECT id FROM projects WHERE login = ? AND deleted_at IS NOT NULL AND purged = 0 ORDER BY deleted_at, id",
+            (login,),
+        ).fetchall()
+        for old in trash:
+            self._purge(conn, old["id"])
+            if self._account_bytes(conn, login) <= limit:
+                return
+        raise AccountsError(
+            413,
+            "PROJECT_TOO_LARGE",
+            f"Проекты учётной записи занимают больше {limit // (1024 * 1024)} МБ: удалите ненужные файлы или проекты",
+            reason="accountTooLarge",
+            megabytes=limit // (1024 * 1024),
+        )
+
+    def _count_account(self, login: str) -> None:
+        """Gives an account without a count its count, in a transaction of its own, before a sync.
+
+        Counted inside the sync, the count would be rolled back with a refused request, and every refused
+        request of an account at the quota would sum the records again under the write lock.
+        """
+        key = f"bytes:{login}"
+        with self.accounts.db() as conn:
+            if conn.execute("SELECT 1 FROM meta WHERE key = ?", (key,)).fetchone() is None:
+                with transaction(conn):
+                    self._account_bytes(conn, login)
+
+    def _account_bytes(self, conn: sqlite3.Connection, login: str) -> int:
+        """The count of the account; an account without one gets it from its file records."""
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (f"bytes:{login}",)).fetchone()
+        if row is not None:
+            return int(row[0])
+        total = self._file_bytes(conn, "project IN (SELECT id FROM projects WHERE login = ?)", login)
+        conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", (f"bytes:{login}", str(total)))
+        return total
+
+    @staticmethod
+    def _add_bytes(conn: sqlite3.Connection, login: str, added: int) -> None:
+        """Moves the count of the account. An account without a count has nothing to move: it is counted later."""
+        if added:
+            conn.execute("UPDATE meta SET value = CAST(value AS INTEGER) + ? WHERE key = ?", (added, f"bytes:{login}"))
+
+    @staticmethod
+    def _file_bytes(conn: sqlite3.Connection, where: str, arg: str) -> int:
+        # octet_length reads the size from the row header: the contents are not loaded.
+        size = "octet_length(path) + coalesce(octet_length(content), 0)"
+        return conn.execute(f"SELECT coalesce(sum({size}), 0) FROM files WHERE {where}", (arg,)).fetchone()[0]
+
     def delete(self, login: str, project_id: str) -> None:
         """A project to the trash; a repeated request answers the same and does not shift the trash retention."""
         check_project_id(project_id)
@@ -345,8 +426,10 @@ class ProjectStore:
     def purge_trash(self) -> int:
         """Erases files of projects that stayed in the trash past the retention; returns the project count.
 
-        The project row stays forever (purged = 1); the records of deleted files (content IS NULL)
-        stay too: a device that was offline for long learns about the deletion from them.
+        The project row stays forever (purged = 1): a device that was offline for long learns about the deletion
+        from it (sync step 2). The file rows go, the records of deleted files (content IS NULL) too: an erased
+        project never sends them, and they would grow the database without a bound. Rows left by projects erased
+        before this rule are erased here as well.
         """
         cutoff = self.now() - self.limits.trash_days * DAY_MS
         with self.accounts.db() as conn, transaction(conn):
@@ -358,11 +441,15 @@ class ProjectStore:
             ]
             for project_id in ids:
                 self._purge(conn, project_id)
+            left = conn.execute("DELETE FROM files WHERE project IN (SELECT id FROM projects WHERE purged = 1)")
+            if left.rowcount:
+                conn.execute("DELETE FROM meta WHERE key LIKE 'bytes:%'")  # counted anew at the next request
             return len(ids)
 
-    @staticmethod
-    def _purge(conn: sqlite3.Connection, project_id: str) -> None:
-        conn.execute("DELETE FROM files WHERE project = ? AND content IS NOT NULL", (project_id,))
+    def _purge(self, conn: sqlite3.Connection, project_id: str) -> None:
+        login = conn.execute("SELECT login FROM projects WHERE id = ?", (project_id,)).fetchone()[0]
+        self._add_bytes(conn, login, -self._file_bytes(conn, "project = ?", project_id))
+        conn.execute("DELETE FROM files WHERE project = ?", (project_id,))
         conn.execute("UPDATE projects SET purged = 1 WHERE id = ?", (project_id,))
 
     # --- Section 2.5: database backups -----------------------------------------------

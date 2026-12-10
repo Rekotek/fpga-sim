@@ -77,6 +77,8 @@ class Limits:
     max_file_rows: int = 1000  # file records of a project, including records of deleted ones
     max_trashed_projects: int = 100  # projects of an account in the trash; past the limit the oldest are erased
     max_project_rows: int = 10_000  # projects of an account over all time, including erased ones
+    # Contents and paths of all file records of an account, the trash included (decision 227).
+    max_account_bytes: int = 50 * 1024 * 1024
     # The assistant (decision 175): the same for every account and key, each counted separately.
     assistant_requests_per_minute: int = 20
     assistant_tokens_per_day: int = 400_000  # one key or account per UTC day, all token kinds

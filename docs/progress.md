@@ -171,6 +171,17 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   the limits of spec section 8.5 against the constants in `server/fpgasim_server/`; production still answers
   `"guest": false` and `"llm": {"enabled": false}`. Not checked: the release label (no deployment was run).
 
+- **2026-12-10. A byte quota of an account** (decision 227, a finding of the security check): an erased project
+  loses the records of its deleted files, and the daily cleanup erases those left earlier; an account holds at
+  most 50 MB of file contents and paths, the trash included; over the quota the oldest trash is erased first,
+  then the request gets 413 with the reason `accountTooLarge`. The count of an account is a row of the `meta`
+  table. Reviewed by a second agent (Codex): one defect fixed (the count was rolled back with a refused
+  request). Checked: `make check`; over HTTP an account at the quota does not delay the `sync` of another
+  account (median 4–22 ms; the first version, which summed the records per request, gave 500 to the other
+  account). Not checked in a browser: the refusal text is shown by the existing path of the project limits.
+  Needs `make deploy-server` and `make deploy-web` (the dictionaries). Postponed: "Open: deferred", Projects on
+  the server.
+
 ## Deployments
 
 Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
@@ -257,6 +268,12 @@ Security check of 2026-12-09:
 - The findings other than the four of decision 226 are not fixed. Their list is kept outside Git until they are
   fixed (the repository is public): the author's folder `docs/plans/security-audit-2026-12-09/`, file `TODO.md`.
   The author named them the next tasks.
+
+Projects on the server:
+
+- After a 413 refusal of a `sync` (a project limit or the account quota) the interface stops syncing the open
+  project until an edit or a reopening: room freed from another device is not noticed (`web/src/project/sync.ts`,
+  the `blocked` set). Found by the review of decision 227.
 
 Tests:
 
