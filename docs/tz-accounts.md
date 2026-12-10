@@ -132,7 +132,7 @@ CREATE TABLE files (
   modified INTEGER NOT NULL,
   PRIMARY KEY (project, path)
 );
-CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- row 'generation'
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- row 'generation'; rows 'bytes:<login>' (section 3.6)
 ```
 
 **Database generation** is a random string (16 bytes in base64url) in the `meta` table. The service
@@ -384,6 +384,7 @@ The administrator cannot edit someone else's project: he makes a copy for himsel
 | Projects of an account in the trash | 100; above the limit, the files of the earliest-deleted projects are erased |
 | Projects of an account over all time, including erased | 10,000 |
 | File records of a project, including records of deleted files | 1000 |
+| Bytes of all file records of an account: contents and paths, the trash included | 50 MB |
 | Sync requests from one account | 120 per minute |
 | Other requests of sections 3.1–3.5 from one account | 60 per minute |
 
@@ -391,6 +392,14 @@ The values are in `Limits` (`server/fpgasim_server/config.py`) and are returned 
 Exceeding the number of projects: 413 `PROJECT_TOO_LARGE` with a text about the number of projects.
 Exceeding the number of file records after the changes: rollback and 413 `PROJECT_TOO_LARGE` with a
 text about the number of file records.
+
+The byte limit of an account (decision 227) is checked after a `sync` request that added bytes; a
+request that adds none passes over the limit too. Over the limit, the service first erases the
+files of the account's projects in the trash, from the one deleted earliest (as in section 2.6,
+before the 30 days end), until the account fits. If it still does not fit: rollback, the trash
+included, and 413 `PROJECT_TOO_LARGE` with the reason `accountTooLarge`. The service keeps the count
+of an account in the row `bytes:<login>` of the `meta` table, changes it in the transaction that
+changes the files, and counts it anew from the file records after a start.
 
 ### 3.7. Log
 

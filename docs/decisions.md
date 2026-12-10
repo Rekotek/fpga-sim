@@ -305,6 +305,7 @@ starts with a pointer to a later decision.
 
 - 225. `flatten.py` does not copy a testbench that lacks a data file made by `make`
 - 226. Four inputs that stopped the service: string parsing, the settings check, the request body, wide ports
+- 227. A byte quota of an account; an erased project loses the records of its deleted files
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4611,3 +4612,47 @@ and 43 made project parsing linear; these four paths were not covered by their t
   the limit.
 - **Not done here.** The other findings of the check are the author's next tasks; their list is kept outside
   Git until they are fixed, because the repository is public.
+
+### 227. A byte quota of an account; an erased project loses the records of its deleted files
+
+2026-12-10. The security check of 2026-12-09 found that one account could grow `accounts.db` without a bound
+that matters: the records of deleted files (`content IS NULL`) stayed forever, also after the project was erased
+from the trash, and no limit counted bytes over the projects of an account. Measured on a scratch database: an
+erased project kept 1000 records, 6 MB with long paths; 10,000 project rows are allowed per account (decision
+127), and the service keeps 14 daily copies of the file.
+
+- **An erased project loses all its file rows.** Section 2.6 of the accounts spec kept the records of deleted
+  files "for a device that was offline for long". For an erased project nothing reads them: `sync` answers
+  `deleted` from the project row before it reads a file row (section 3.3, step 2). A project in the trash keeps
+  them, because it can be restored. The daily cleanup also erases the rows that projects erased earlier left.
+- **A byte quota of an account: 50 MB** (`max_account_bytes` in `Limits`, the author's choice). It counts the
+  contents and the paths of all file records of the account, the records of deleted files and the trash
+  included. A path counts because a record of an empty or deleted file with a path of 1 KB takes its place too.
+  Before, the bound was 100 projects of 2 MB outside the trash and as many in it; an account can no longer hold
+  100 projects of the largest size. The value is in the site's `config.toml`, like the other limits.
+- **Only a request that adds bytes is refused.** An account over the quota (the value was lowered, or the count
+  includes old rows) still syncs, edits to a shorter text and deletes.
+- **Over the quota the oldest trash goes first** (the author's choice). The service erases the files of the
+  account's projects in the trash, from the one deleted earliest, until the account fits, as the trash limit
+  of decision 127 does. So a project in the trash can be erased before its 30 days end, but only in an account
+  that is full. Rejected: a trash outside the quota (the bound becomes the quota plus 100 projects of the
+  trash) and a refusal without erasing (a full account could not free room for 30 days: a user cannot empty
+  the trash). If erasing the whole trash would not make room, the request is refused and the trash stays.
+- **The refusal** is 413 `PROJECT_TOO_LARGE` with the reason `accountTooLarge`: the code that the interface
+  already shows for the project limits, with its own text. The protocol did not change.
+- **The count is stored, not computed per request.** The first version summed the file records of the account
+  in every growing request. Measured over HTTP on an account at the quota made of 48,000 records with 1 KB
+  paths: the sum took 0.1–0.2 s under the write lock, two such requests in a row from one account kept another
+  account's `sync` waiting past the 10 s lock timeout, and it got 500 (`database is locked`); on `main` the same
+  load gives 0.24 s at most. Now the count is the row `bytes:<login>` of the `meta` table, changed in the
+  transaction that changes the files. The same load: no refusals, the other account's `sync` has a median of
+  22 ms. Rejected: a column in `projects` (a new schema number: the service of the previous version would not
+  open the database, and there is no host to roll back to); a count in process memory (the `fpgasim-admin`
+  utility changes the database from another process).
+- **The count is counted anew** from the file records when an account has none: after a service start (the
+  rows are erased at start, because a service of an earlier version changes files without them), after the
+  cleanup erased rows left by erased projects, and for a login deleted and made again. That costs one sum per
+  account per start.
+- `max_project_rows` stays 10,000: an erased project is now one project row of at most a few hundred bytes.
+
+Deployment: `make deploy-server` and `make deploy-web` (the new text of the refusal is in the dictionaries).
