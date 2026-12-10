@@ -814,25 +814,27 @@ def test_fair_slots_fifo_among_equals_and_timeout() -> None:
 # --- Fair job queue: owners with a backlog, the limit of one owner (decision 228) -------------
 
 
-def served_under_load(slots: FairSlots, loaders: list[str], job_seconds: float, backlog: int = 3) -> tuple[int, int]:
+def served_under_load(
+    slots: FairSlots, loaders: list[str], job_seconds: float, backlog: int = 3, long: bool = False
+) -> tuple[int, int]:
     """Loaders keep a backlog of jobs; another owner sends 8 jobs one by one, each waits up to 60 s.
 
     Returns how many of the 8 got a slot and how many did not. The clock is 1000 times faster.
     """
     scale = 0.001
 
-    async def job(owner: str, seconds: float) -> bool:
+    async def job(owner: str, seconds: float, long: bool = False) -> bool:
         try:
-            await slots.acquire(owner, 60 * scale)
+            await slots.acquire(owner, 60 * scale, long)
         except (TimeoutError, TooMany):
             return False
         await asyncio.sleep(seconds * scale)
-        slots.release(owner)
+        slots.release(owner, long)
         return True
 
     async def load(owner: str) -> None:
         while True:  # one of the owner's requests that follow each other without a pause
-            await job(owner, job_seconds)
+            await job(owner, job_seconds, long)
 
     async def run() -> tuple[int, int]:
         tasks = [asyncio.create_task(load(o)) for o in loaders for _ in range(backlog)]
@@ -869,6 +871,36 @@ def test_fair_slots_backlog_owners_take_turns() -> None:
         return order
 
     assert asyncio.run(run()) == list("abcabcabc")
+
+
+def test_fair_slots_one_owner_with_long_jobs_leaves_a_slot() -> None:
+    """Testbenches of 93 s against a queue wait of 60 s: one owner does not hold both slots with them."""
+    assert served_under_load(FairSlots(2, long_per_owner=1), ["a"], 93, long=True) == (8, 0)
+    assert served_under_load(FairSlots(2), ["a"], 93, long=True)[1] > 0  # without the limit the others are refused
+
+
+def test_fair_slots_second_long_job_of_an_owner_waits() -> None:
+    async def run() -> None:
+        slots = FairSlots(2, long_per_owner=1)
+        await slots.acquire("a", 1, True)
+        second = asyncio.create_task(slots.acquire("a", 1, True))
+        await asyncio.sleep(0)
+        assert not second.done() and not slots.full()  # it waits while a slot is free
+        await slots.acquire("a", 1)  # a short job of the same owner takes the free slot
+        slots.release("a")
+        await slots.acquire("b", 1, True)  # and so does a long job of another owner
+        assert not second.done()
+        slots.release("b", True)
+        assert not second.done()  # a freed slot does not change it: the owner's long job still runs
+        slots.release("a", True)
+        await second
+        assert slots.running == {"a": 1}
+        with pytest.raises(TimeoutError):
+            await slots.acquire("a", 0.01, True)
+        slots.release("a", True)
+        assert slots.running == {} and slots._long == {} and slots._held == {} and not slots._waiting  # noqa: SLF001
+
+    asyncio.run(run())
 
 
 def test_fair_slots_limit_jobs_of_one_owner() -> None:
