@@ -140,6 +140,7 @@ class ProjectStore:
         if meta is not None:
             meta = check_meta(*meta)
         now = self.now()
+        self._count_account(login)
         with self.accounts.db() as conn, transaction(conn):
             gen = generation(conn)
             # Step 1. A foreign project and a nonexistent one get the same answer.
@@ -327,6 +328,18 @@ class ProjectStore:
             megabytes=limit // (1024 * 1024),
         )
 
+    def _count_account(self, login: str) -> None:
+        """Gives an account without a count its count, in a transaction of its own, before a sync.
+
+        Counted inside the sync, the count would be rolled back with a refused request, and every refused
+        request of an account at the quota would sum the records again under the write lock.
+        """
+        key = f"bytes:{login}"
+        with self.accounts.db() as conn:
+            if conn.execute("SELECT 1 FROM meta WHERE key = ?", (key,)).fetchone() is None:
+                with transaction(conn):
+                    self._account_bytes(conn, login)
+
     def _account_bytes(self, conn: sqlite3.Connection, login: str) -> int:
         """The count of the account; an account without one gets it from its file records."""
         row = conn.execute("SELECT value FROM meta WHERE key = ?", (f"bytes:{login}",)).fetchone()
@@ -340,17 +353,13 @@ class ProjectStore:
     def _add_bytes(conn: sqlite3.Connection, login: str, added: int) -> None:
         """Moves the count of the account. An account without a count has nothing to move: it is counted later."""
         if added:
-            conn.execute(
-                "UPDATE meta SET value = CAST(value AS INTEGER) + ? WHERE key = ?", (added, f"bytes:{login}")
-            )
+            conn.execute("UPDATE meta SET value = CAST(value AS INTEGER) + ? WHERE key = ?", (added, f"bytes:{login}"))
 
     @staticmethod
     def _file_bytes(conn: sqlite3.Connection, where: str, arg: str) -> int:
         # octet_length reads the size from the row header: the contents are not loaded.
-        return conn.execute(
-            f"SELECT coalesce(sum(octet_length(path) + coalesce(octet_length(content), 0)), 0) FROM files WHERE {where}",
-            (arg,),
-        ).fetchone()[0]
+        size = "octet_length(path) + coalesce(octet_length(content), 0)"
+        return conn.execute(f"SELECT coalesce(sum({size}), 0) FROM files WHERE {where}", (arg,)).fetchone()[0]
 
     def delete(self, login: str, project_id: str) -> None:
         """A project to the trash; a repeated request answers the same and does not shift the trash retention."""

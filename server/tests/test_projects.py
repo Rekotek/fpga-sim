@@ -793,6 +793,30 @@ def test_account_byte_count_follows_every_change_of_files(make_env: Any) -> None
     assert account_count(env, "misha") == (4, 4)
 
 
+def test_account_byte_count_survives_a_refused_request(make_env: Any) -> None:  # noqa: ANN401
+    """A refusal rolls back the request and the trash it erased, not the count made for it after a start."""
+    env, misha = quota_env(make_env)
+    old = trashed(env, misha, {"a.v": "small"})
+    create(env, misha, {"a.v": BLOCK, "b.v": BLOCK})
+    pid, body = create(env, misha, {"a.v": "1"})
+    projects.ProjectStore(env.service.accounts, env.service.projects.limits)  # a service start
+    assert account_count(env, "misha")[0] is None
+    over = sync_response(env, misha, pid, {"since": body["rev"], "changes": [change("big.v", BLOCK)]})
+    assert over.status_code == 413
+    stored, real = account_count(env, "misha")
+    assert stored == real and file_rows(env, old) == {"a.v": ("small", 1)}
+    # The trash limit and the quota erase projects: the count follows both.
+    env.service.projects.limits = replace(env.service.projects.limits, max_trashed_projects=1)
+    newer = trashed(env, misha, {"a.v": BLOCK[: 200 * 1024]})
+    assert project_row(env, old)[4] == 1
+    stored, real = account_count(env, "misha")
+    assert stored == real
+    sync(env, misha, pid, body["rev"], [change("big.v", BLOCK[: 100 * 1024])])  # erases the trash to fit
+    assert project_row(env, newer)[4] == 1
+    stored, real = account_count(env, "misha")
+    assert stored == real and real < 1024 * 1024
+
+
 def test_account_byte_count_is_counted_anew(make_env: Any) -> None:  # noqa: ANN401
     """After a service start, after rows left by erased projects are erased, and for an account made again."""
     env, misha = quota_env(make_env)

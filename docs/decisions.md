@@ -4653,6 +4653,16 @@ erased project kept 1000 records, 6 MB with long paths; 10,000 project rows are 
   rows are erased at start, because a service of an earlier version changes files without them), after the
   cleanup erased rows left by erased projects, and for a login deleted and made again. That costs one sum per
   account per start.
+- **An account without a count gets it before the `sync` transaction, in a transaction of its own.** Counted
+  inside, the count would be rolled back with a refused request, and every refused request of an account over
+  the quota would sum its records again under the write lock (found by the review). Measured over HTTP after a
+  start, an account over the quota sending refused requests in a row: the other account's `sync` has a median
+  of 4 ms and 0.4 s at most (the one sum).
 - `max_project_rows` stays 10,000: an erased project is now one project row of at most a few hundred bytes.
+- **Rolling back the service.** A service of the previous version refuses a `config.toml` that names a limit
+  it does not know: remove `max_account_bytes` from the file before starting an older image. The database
+  needs nothing: the older service ignores the count rows.
+- Not done: the count takes the byte sizes from SQLite and from UTF-8 texts, which differ in a database stored
+  as UTF-16. The service creates its database as UTF-8; only a restored foreign file could be UTF-16.
 
 Deployment: `make deploy-server` and `make deploy-web` (the new text of the refusal is in the dictionaries).
