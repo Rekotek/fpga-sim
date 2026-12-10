@@ -4539,9 +4539,9 @@ and 43 made project parsing linear; these four paths were not covered by their t
   of decision 37 did not help. The pattern now matches the unclosed run in one step, and `strip_code` reads the
   run as code in which only comments are looked for. The result is the same as before for every text: no quote
   inside such a run can start a string, because the earlier search already passed over it. A test compares the
-  two versions on every text of up to six of the characters that matter and on 20,000 random ones. The first
-  version of the fix left the whole run as written; the review found that a comment on a line with an escaped
-  identifier ending in a quote (valid Verilog) then stayed visible to the module search.
+  two versions on every text of up to six of the characters that matter and on 20,000 random ones. Rejected: leaving the
+  whole run as written (a comment on a line with an escaped identifier ending in a quote, valid Verilog, would
+  stay visible to the module search).
 - **The settings check.** The `jsonschema` library sorts an array to find repeats and, when the values cannot be
   compared (numbers mixed with strings), compares them in pairs: 55 KB of `design.files` took 4 s, and 512 KB is
   allowed. Three bounds: `resolve.py` checks `uniqueItems` itself, by a set of the strings (every array with this
@@ -4567,12 +4567,11 @@ and 43 made project parsing linear; these four paths were not covered by their t
   bytes that are not string content (what stands outside the strings plus the two quotes of each string) are
   at most the file limit plus 64 KB, since the settings file is the only part of a body that is not a few
   long strings. A body past it gets 413 `PROJECT_TOO_LARGE` unparsed. The content of a file costs nothing,
-  whatever it holds: the first version capped the quote characters of the whole body, and the review showed
-  an honest project of comments with quoted text refused. The number is a limit of the request as sent, a new one, and not
+  whatever it holds; rejected: a cap on the quote characters of the whole body (it refuses an honest project of
+  comments with quoted text). The number is a limit of the request as sent, a new one, and not
   the file limit seen from another side: indentation of the body counts, and JavaScript writes some numbers
   longer than Python does (`1e20` as 21 digits), so a settings file of hundreds of kilobytes of such numbers
-  can pass the file size check, which measures Python's text, and fail this one (the review built a 470 KB
-  one). The settings files of the examples and the course are a few kilobytes. Widening the number fourfold to
+  can pass the file size check, which measures Python's text, and fail this one (a 470 KB one was built). The settings files of the examples and the course are a few kilobytes. Widening the number fourfold to
   cover that case was rejected: the parser's time for the costliest accepted body grows with it. Measured in the process on 2026-12-10, twelve bodies (the worst refused ones, the costliest that pass,
   honest 2 MB projects of quotes, backslashes, control characters and escaped Cyrillic): the check takes at
   most 34 ms and the parser at most 20 ms for a body that passes, against 177 ms for the parser on the worst
@@ -4590,11 +4589,9 @@ and 43 made project parsing linear; these four paths were not covered by their t
   `ports`, `pins`, `unbound` or `clock`. Rejected: cutting the `unbound` list silently (the interface would show
   a design that does not match the reply). Not done: the same check inside the job before compilation; the build
   of such a design still runs once and is cached, within the build limits.
-- **Review.** The second agent (Codex) read the plan and five versions of the change; its last verdict asked
-  for a wider body limit, which is declined above (the limit of the request as sent). Taken from it: the port
-  name bound, the error taken without the input value, the string-only `uniqueItems`, the exact `strip_code`
-  (it checked the equivalence argument and ran 75,987 comparisons of its own), the shape check of port records,
-  the place taken before the body is read, the path of the settings check made lazily.
+- **Review.** A second agent (Codex) read the plan and five versions of the change. Its last request, a wider
+  body limit, is declined above. The versions before the review: `git show 0241be5`, the full text of this entry:
+  `git show 6896ac7:docs/decisions.md`.
 - **Spec.** Section 8.5 of `docs/tz-v1.md`, `spec/diagnostics.json` (`TOP_PORTS_TOO_WIDE`,
   `PORT_NAME_TOO_LONG`). The new limits are constants, not `Limits` fields: nothing in a deployment depends on
   them.
