@@ -508,6 +508,8 @@ class AccountStore:
                 conn, actor, login, row, "удалить", self_reason="selfDelete", last_reason="lastAdminDelete"
             )
             conn.execute("DELETE FROM users WHERE login = ?", (login,))
+            # The byte count of the account's projects (projects.py, decision 227) goes with them.
+            conn.execute("DELETE FROM meta WHERE key = ?", (f"bytes:{login}",))
 
     @staticmethod
     def _check_admin_kept(  # noqa: PLR0913 — the two reasons name the interface strings of the action

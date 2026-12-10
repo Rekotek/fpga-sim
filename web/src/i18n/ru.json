@@ -245,6 +245,7 @@
   "refusal.tooManyFiles": "В проекте больше {limit} файлов",
   "refusal.fileTooLarge": "Файл {path} больше {kilobytes} КБ",
   "refusal.projectTooLarge": "Проект больше {megabytes} МБ",
+  "refusal.accountTooLarge": "Проекты учётной записи занимают больше {megabytes} МБ: удалите ненужные файлы или проекты",
   "refusal.requestCut": "Сервер не принял запрос: он оборвался",
   "refusal.adminOnly": "Это действие доступно только администратору",
   "refusal.passwordSignIn": "Это действие доступно только после входа по логину и паролю",

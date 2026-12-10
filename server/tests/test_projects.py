@@ -9,6 +9,7 @@ import json
 import sqlite3
 import time
 import uuid
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -329,16 +330,32 @@ def test_purge_after_30_days_in_trash(acc: Env, misha: dict[str, str]) -> None:
     assert acc.service.projects.purge_trash() == 0  # exactly 30 days: not older yet
     acc.clock.advance(1)
     assert acc.service.projects.purge_trash() == 1
-    # The files are erased; the deleted file record and the project row stay.
-    assert file_rows(acc, pid) == {"b.v": (None, 3)}
+    # The files and the deleted file records are erased; the project row stays.
+    assert file_rows(acc, pid) == {}
     assert project_row(acc, pid)[3:] == (created["modified"], 1)
     assert project_row(acc, young)[4] == 0
+    assert file_rows(acc, young) != {}  # a project still in the trash keeps its rows: it can be restored
     gone = sync(acc, misha, pid, 0, [change("a.v", "back")], META)
     assert gone["deleted"] is True
-    assert file_rows(acc, pid) == {"b.v": (None, 3)}
+    assert file_rows(acc, pid) == {}
     restore = acc.client.post(f"/v1/admin/projects/{pid}/restore", headers=boss)
     assert (restore.status_code, restore.json()["error"]["code"]) == (404, "NOT_FOUND")
     assert acc.client.get("/v1/projects", headers=misha).json()["projects"][-1]["deleted"] is True
+
+
+def test_purge_erases_rows_left_by_projects_erased_earlier(acc: Env, misha: dict[str, str]) -> None:
+    """A project erased before deleted file records were erased with it loses them at the next daily cleanup."""
+    pid, _ = create(acc, misha, {"a.v": "1"})
+    kept, kept_body = create(acc, misha, {"a.v": "1", "b.v": "1"})
+    sync(acc, misha, kept, kept_body["rev"], [change("b.v", None, 2)])
+    acc.client.delete(f"/v1/projects/{pid}", headers=misha)
+    acc.clock.advance(31 * DAY_MS)
+    assert acc.service.projects.purge_trash() == 1
+    with sqlite3.connect(acc.service.accounts.path) as db:
+        db.execute("INSERT INTO files (project, path, content, rev, modified) VALUES (?, 'old.v', NULL, 9, 0)", (pid,))
+    assert acc.service.projects.purge_trash() == 0
+    assert file_rows(acc, pid) == {}
+    assert file_rows(acc, kept) == {"a.v": ("1", 1), "b.v": (None, 3)}  # a live project keeps its deleted file record
 
 
 def test_backup_created_rotated_and_readable(acc: Env, misha: dict[str, str]) -> None:
@@ -655,3 +672,173 @@ def test_trash_is_limited(make_env: Any) -> None:  # noqa: ANN401
     create(env, headers)
     over = sync_response(env, headers, new_id(), {"since": 0, "meta": META, "changes": []})
     assert (over.status_code, over.json()["error"]["code"]) == (413, "PROJECT_TOO_LARGE")
+
+
+# --- The byte quota of an account (decision 227) -----------------------------------
+
+
+def quota_env(make_env: Any, megabytes: int = 1) -> tuple[Env, dict[str, str]]:  # noqa: ANN401
+    env = make_env(max_account_bytes=megabytes * 1024 * 1024)
+    env.clock = Clock()
+    env.service.accounts.clock = env.clock
+    return env, env.login("misha", env.add_user("misha"))
+
+
+def trashed(env: Env, headers: dict[str, str], files: dict[str, str]) -> str:
+    pid, _ = create(env, headers, files)
+    assert env.client.delete(f"/v1/projects/{pid}", headers=headers).status_code == 200
+    env.clock.advance(1000)
+    return pid
+
+
+BLOCK = "x" * (400 * 1024)
+
+
+def test_account_quota_refuses_growth_and_rolls_back(make_env: Any) -> None:  # noqa: ANN401
+    env, misha = quota_env(make_env)
+    first, _ = create(env, misha, {"a.v": BLOCK, "b.v": BLOCK})
+    second, body = create(env, misha, {"a.v": "1"})
+    over = sync_response(env, misha, second, {"since": body["rev"], "changes": [change("big.v", BLOCK)]})
+    assert (over.status_code, over.json()["error"]["code"]) == (413, "PROJECT_TOO_LARGE")
+    assert over.json()["error"]["args"] == {"reason": "accountTooLarge", "megabytes": 1}
+    assert file_rows(env, second) == {"a.v": ("1", 1)}
+    # A request that adds nothing passes at the quota and over it: edits that shrink, deletions, a plain sync.
+    env.service.projects.limits = replace(env.service.projects.limits, max_account_bytes=10)
+    shrunk = sync(env, misha, first, 2, [change("a.v", "short", 1), change("b.v", None, 2)])
+    assert shrunk["conflicts"] == [] and len(shrunk["applied"]) == 2
+    assert sync(env, misha, second, body["rev"])["deleted"] is False
+    grown = sync_response(env, misha, first, {"since": 4, "changes": [change("a.v", "longer", 3)]})
+    assert grown.status_code == 413
+
+
+def test_account_quota_counts_paths_of_empty_and_deleted_files(make_env: Any) -> None:  # noqa: ANN401
+    env, misha = quota_env(make_env)
+    env.service.projects.limits = replace(env.service.projects.limits, max_account_bytes=3000)
+    names = [f"{i}/" + "/".join(["p" * 200] * 5) for i in range(3)]
+    pid, body = create(env, misha, {names[0]: "", names[1]: ""})
+    gone = sync(env, misha, pid, body["rev"], [change(names[0], None, 1), change(names[1], None, 2)])
+    # The records of the two deleted files still hold their paths.
+    over = sync_response(env, misha, pid, {"since": gone["rev"], "changes": [change(names[2], "")]})
+    assert (over.status_code, over.json()["error"]["args"]["reason"]) == (413, "accountTooLarge")
+
+
+def test_account_quota_erases_oldest_trash_before_refusing(make_env: Any) -> None:  # noqa: ANN401
+    env, misha = quota_env(make_env)
+    oldest = trashed(env, misha, {"a.v": BLOCK})
+    newer = trashed(env, misha, {"a.v": BLOCK})
+    pid, body = create(env, misha, {"a.v": "1"})
+    assert [project_row(env, p)[4] for p in (oldest, newer)] == [0, 0]  # under the quota the trash is not touched
+    sync(env, misha, pid, body["rev"], [change("big.v", BLOCK)])
+    assert [project_row(env, p)[4] for p in (oldest, newer)] == [1, 0]
+    assert file_rows(env, oldest) == {} and file_rows(env, newer) != {}
+
+
+def test_account_quota_refusal_leaves_the_trash(make_env: Any) -> None:  # noqa: ANN401
+    """Erasing the whole trash would not make room: the request is refused and the trash stays."""
+    env, misha = quota_env(make_env)
+    old = trashed(env, misha, {"a.v": "small"})
+    create(env, misha, {"a.v": BLOCK, "b.v": BLOCK})
+    pid, body = create(env, misha, {"a.v": "1"})
+    over = sync_response(env, misha, pid, {"since": body["rev"], "changes": [change("big.v", BLOCK)]})
+    assert over.status_code == 413
+    assert project_row(env, old)[4] == 0 and file_rows(env, old) == {"a.v": ("small", 1)}
+
+
+def test_account_quota_is_per_account(make_env: Any) -> None:  # noqa: ANN401
+    env, misha = quota_env(make_env)
+    create(env, misha, {"a.v": BLOCK, "b.v": BLOCK})
+    masha = env.login("masha", env.add_user("masha"))
+    create(env, masha, {"a.v": BLOCK, "b.v": BLOCK})
+
+
+def account_count(env: Env, login: str) -> tuple[int | None, int]:
+    """The stored byte count of an account and the bytes of its file records."""
+    with sqlite3.connect(env.service.accounts.path) as db:
+        stored = db.execute("SELECT value FROM meta WHERE key = ?", (f"bytes:{login}",)).fetchone()
+        real = db.execute(
+            "SELECT coalesce(sum(length(CAST(path AS BLOB)) + coalesce(length(CAST(content AS BLOB)), 0)), 0) "
+            "FROM files WHERE project IN (SELECT id FROM projects WHERE login = ?)",
+            (login,),
+        ).fetchone()[0]
+    return (None if stored is None else int(stored[0])), real
+
+
+def test_account_byte_count_follows_every_change_of_files(make_env: Any) -> None:  # noqa: ANN401
+    env, misha = quota_env(make_env)
+    boss = env.login("boss", env.add_user("boss", role="admin"))
+    assert account_count(env, "misha") == (None, 0)
+    pid, body = create(env, misha, {"a.v": "день", "b.v": "22"})  # the first request that adds bytes counts
+    assert account_count(env, "misha") == (16, 16)
+    steps = [
+        [change("a.v", "1", 1)],  # shorter
+        [change("b.v", None, 2)],  # deleted: the path stays
+        [change("b.v", "again")],  # written again under the path of a deleted file
+        [change("b.v", None)],  # a deletion that changes nothing
+        [change("a.v", "lost", 99)],  # a conflict
+        [change("c/d.v", "new"), change("a.v", None, 3)],
+    ]
+    for changes in steps:
+        body = sync(env, misha, pid, body["rev"], changes)
+        stored, real = account_count(env, "misha")
+        assert stored == real, changes
+    # Trash, restore, the trash limit and the daily cleanup.
+    env.client.delete(f"/v1/projects/{pid}", headers=misha)
+    assert env.client.post(f"/v1/admin/projects/{pid}/restore", headers=boss).status_code == 200
+    env.client.delete(f"/v1/projects/{pid}", headers=misha)
+    other, _ = create(env, misha, {"a.v": "1"})
+    stored, real = account_count(env, "misha")
+    assert stored == real and real > 4
+    env.clock.advance(31 * DAY_MS)
+    assert env.service.projects.purge_trash() == 1
+    assert account_count(env, "misha") == (4, 4)
+
+
+def test_account_byte_count_survives_a_refused_request(make_env: Any) -> None:  # noqa: ANN401
+    """A refusal rolls back the request and the trash it erased, not the count made for it after a start."""
+    env, misha = quota_env(make_env)
+    old = trashed(env, misha, {"a.v": "small"})
+    create(env, misha, {"a.v": BLOCK, "b.v": BLOCK})
+    pid, body = create(env, misha, {"a.v": "1"})
+    projects.ProjectStore(env.service.accounts, env.service.projects.limits)  # a service start
+    assert account_count(env, "misha")[0] is None
+    over = sync_response(env, misha, pid, {"since": body["rev"], "changes": [change("big.v", BLOCK)]})
+    assert over.status_code == 413
+    stored, real = account_count(env, "misha")
+    assert stored == real and file_rows(env, old) == {"a.v": ("small", 1)}
+    # The trash limit and the quota erase projects: the count follows both.
+    env.service.projects.limits = replace(env.service.projects.limits, max_trashed_projects=1)
+    newer = trashed(env, misha, {"a.v": BLOCK[: 200 * 1024]})
+    assert project_row(env, old)[4] == 1
+    stored, real = account_count(env, "misha")
+    assert stored == real
+    sync(env, misha, pid, body["rev"], [change("big.v", BLOCK[: 100 * 1024])])  # erases the trash to fit
+    assert project_row(env, newer)[4] == 1
+    stored, real = account_count(env, "misha")
+    assert stored == real and real < 1024 * 1024
+
+
+def test_account_byte_count_is_counted_anew(make_env: Any) -> None:  # noqa: ANN401
+    """After a service start, after rows left by erased projects are erased, and for an account made again."""
+    env, misha = quota_env(make_env)
+    pid, body = create(env, misha, {"a.v": "1"})
+    assert account_count(env, "misha") == (4, 4)
+    with sqlite3.connect(env.service.accounts.path) as db:
+        db.execute("UPDATE meta SET value = '999' WHERE key = 'bytes:misha'")  # an earlier version changed files
+    projects.ProjectStore(env.service.accounts, env.service.projects.limits)  # a service start
+    assert account_count(env, "misha") == (None, 4)
+    sync(env, misha, pid, body["rev"], [change("b.v", "22")])
+    assert account_count(env, "misha") == (9, 9)
+
+    gone = trashed(env, misha, {"a.v": "1"})
+    env.clock.advance(31 * DAY_MS)
+    env.service.projects.purge_trash()
+    with sqlite3.connect(env.service.accounts.path) as db:
+        db.execute("INSERT INTO files (project, path, content, rev, modified) VALUES (?, 'old.v', NULL, 9, 0)", (gone,))
+    env.service.projects.purge_trash()
+    assert account_count(env, "misha") == (None, 9)
+
+    sync(env, misha, pid, 2, [change("c.v", "333")])
+    assert account_count(env, "misha") == (15, 15)
+    env.service.accounts.delete_user(None, "misha")
+    env.add_user("misha")
+    assert account_count(env, "misha") == (None, 0)
