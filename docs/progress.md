@@ -9,10 +9,11 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work (2026-12-10): `flatten.py` leaves out a testbench that lacks a data file made by `make` (decision 225)
-and no longer reports a file the testbench writes; the author refreshed `~/fpga/sim` on 2026-12-10. Before it
-(2026-12-07): the testbench time limit is 90 s (decision 222, deployed); the course keeps the reference frames of
-lessons 25–26 (decision 223).
+Latest work (2026-12-10): a security check of the server; four inputs that stopped the service for everyone are
+bounded (decision 226). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`,
+`make deploy-web`, `make e2e-prod`), push after, because decision 226 names the inputs and the repository is public.
+The other findings of the check are the next tasks. Before it (2026-12-10): `flatten.py` leaves out a testbench
+that lacks a data file made by `make` (decision 225).
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11). The
 plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision: the repository is public); decisions
@@ -31,7 +32,8 @@ are in the author's host map, not here (decision 173). The move plan is in the G
 
 ## Next tasks
 
-The author names the next task. The interface list of "Open: deferred" chosen on 2026-11-28 is done (decisions 187,
+The other findings of the security check of 2026-12-09, by the author's word of 2026-12-10 ("Open: deferred",
+Security check). After them the author names the next task. The interface list of "Open: deferred" chosen on 2026-11-28 is done (decisions 187,
 195, 197–200, 203, 204), and so are the server and core items chosen on 2026-12-03 (decisions 201, 202) and the
 `db restore` check of 2026-12-04. The design work (a part dialog on a click, WS2812 size) is the designer's; the
 author did not name it. The hackathon work continues by its plan. The postponed work of version 2 is spec section
@@ -159,12 +161,15 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   settings array of mixed value types, a body of hundreds of thousands of small values and a top module with
   thousands of wide ports each stopped the service for everyone; all four are bounded, each with a test. New
   messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; new limits in spec section 8.5. Reviewed by a second
-  agent (Codex), five passes. Checked: every stage of `make check` passes (on a loaded
-  machine two e2e tests fail, on `main` too: see "Open: deferred", Tests); over HTTP on the
-  local server `/v1/health` waits at most 61 ms behind the worst bodies (0.36–0.46 s before the body check) and the
-  four inputs answer in 0.02–1.1 s (the first took minutes); all 180 course projects pass `/v1/check`; an e2e test
-  reads the new message in the browser. Not deployed: needs
-  `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`). Postponed: the other findings of the check.
+  agent (Codex). Checked: `make check` at `2043c99`; after the later changes `make test-server` and `make e2e` on
+  the final code (two e2e tests fail on a loaded machine: "Open: deferred", Tests); over HTTP on the local server
+  `/v1/health` waits at most 61 ms behind the worst bodies (0.36–0.46 s before the body check); all 180 course
+  projects pass `/v1/check`; an e2e test reads the new message in the browser. Merged (`6896ac7`). Not deployed:
+  needs `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`). Postponed: the other findings.
+- **2026-12-10.** Documents checked after that merge: decision 226 keeps the rules, the numbers and the rejected
+  alternatives without the review history; "Where we are now" and "Next tasks" name the security work. Checked:
+  the limits of spec section 8.5 against the constants in `server/fpgasim_server/`; production still answers
+  `"guest": false` and `"llm": {"enabled": false}`. Not checked: the release label (no deployment was run).
 
 ## Deployments
 
@@ -255,14 +260,12 @@ Security check of 2026-12-09:
 
 Tests:
 
-- 2026-12-10: `e2e/tests/lab.spec.ts` ("лаборатория: пример, сборка, прогон…") depends on processor load. While
-  a second agent ran its checks on the machine it failed 2 times in 15 runs alone and once inside `make check`;
-  with ten busy loops beside it, 2 times in 6 on the branch of decision 226; with twenty, 1 time in 6 on `main`
-  (`3d5638b`), with the same symptom. On a quiet machine `make e2e` passes. The failures are in simulated-time
-  checks that the server takes no part in: `frequency_hz` of `led0` is `null` after `run_for` 1000 ms, `uart_send`
-  reports 0 of 2 bytes sent in 10 ms. Under the same load `language.spec.ts` ("переключатель: правка не
-  теряется…") failed 2 times in 7: it reads `window.__fpgasim` while the page reloads. Not fixed: not part of
-  the task.
+- 2026-12-10: two e2e tests fail on a machine under processor load and pass on a quiet one (`make e2e`: 130
+  passed). `lab.spec.ts` ("лаборатория: пример, сборка, прогон…"): `frequency_hz` of `led0` is `null` after
+  `run_for` 1000 ms, or `uart_send` reports 0 of 2 bytes sent in 10 ms; simulated-time checks, the server takes no
+  part; seen on `main` at `3d5638b` too. `language.spec.ts` ("переключатель: правка не теряется…"): reads
+  `window.__fpgasim` while the page reloads; not run on `3d5638b`, decision 226 does not touch `web/` or this
+  test. Not fixed: not part of the task.
 - 2026-12-07: one full `make check` run had 105 of 167 `test-examples` runs fail with `fetch failed`: the local
   build server stopped answering in the middle of the run. The repeated `make test-examples` passed (167 of 167).
   The cause is not known; if it repeats, keep the server container's log (`tools/dev/server.sh with`).
