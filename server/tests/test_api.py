@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -14,8 +15,9 @@ import httpx
 import pytest
 from conftest import Env, codes, load_project, one
 from fastapi.testclient import TestClient
-from fpgasim_server.api import create_app
+from fpgasim_server.api import ApiError, Service, create_app
 from fpgasim_server.jobs import docker_command
+from pydantic import BaseModel
 
 # --- Keys and request limits -----------------------------------------------------------
 
@@ -56,6 +58,32 @@ def test_project_too_large(env: Env) -> None:
     assert status([{"path": "big.v", "content": chunk * 513}]) == (413, "PROJECT_TOO_LARGE")  # the file is over 512 KB
     assert status([{"path": f"f{i}.txt", "content": ""} for i in range(201)]) == (413, "PROJECT_TOO_LARGE")
     assert status([{"path": "huge.v", "content": "x" * (14 * 1024 * 1024)}]) == (413, "PROJECT_TOO_LARGE")
+    # The file list is cut at the limit: an entry past it is not read, so a body of many small files costs no more
+    # than the limit allows (a broken entry past the limit would otherwise answer 400).
+    many = [{"path": f"f{i}.txt", "content": ""} for i in range(250)]
+    r = env.client.post("/v1/build", json={"files": [*many, {"path": 5}], "config": None}, headers=env.auth)
+    assert (r.status_code, r.json()["error"]["args"]) == (413, {"reason": "tooManyFiles", "limit": 200})
+    r = env.client.post(
+        "/v1/testbench", json={"files": [*many, {"path": 5}], "config": None, "testbench": "tb.v"}, headers=env.auth
+    )
+    assert (r.status_code, r.json()["error"]["args"]) == (413, {"reason": "tooManyFiles", "limit": 200})
+
+    # A body of the maximum size made of small values, not of long strings, is refused before it is parsed
+    # (decision 226): the parser would hold every other request for the whole body.
+    def raw(body: bytes) -> tuple[int, str]:
+        r = env.client.post("/v1/check", content=body, headers=env.auth)
+        return r.status_code, r.json()["error"]["code"]
+
+    empty_files = b",".join([b'{"path":"","content":""}'] * 545_000)
+    assert raw(b'{"files":[' + empty_files + b'],"config":null}') == (413, "PROJECT_TOO_LARGE")
+    numbers = b",".join([b"1"] * 400_000)
+    assert raw(b'{"files":[],"config":{"a":[' + numbers + b"]}}") == (413, "PROJECT_TOO_LARGE")
+    # The content of the files does not count: a project of the maximum size made of quotes and backslashes
+    # passes the body check and is judged as a project.
+    for content in ('"' * 500_000, '\\"' * 250_000, 'IO_LOC "led[0]" 15;\n' * 25_000):
+        files = [{"path": f"../f{i}.cst", "content": content} for i in range(4)]
+        r = env.client.post("/v1/check", json={"files": files}, headers=env.auth)
+        assert (r.status_code, r.json()["error"]["args"]["reason"]) == (400, "pathInvalid")
     big_config = env.client.post(
         "/v1/build", json={"files": [], "config": {"format": 1, "name": "x" * 600_000}}, headers=env.auth
     )
@@ -398,6 +426,60 @@ def test_leftovers_of_previous_run_are_removed(make_env: Any) -> None:  # noqa: 
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
 
 
+def test_file_limit_follows_the_settings(make_env: Any) -> None:  # noqa: ANN401
+    env = make_env(max_files=3)
+
+    def post(count: int) -> tuple[int, dict[str, Any]]:
+        files = [{"path": f"../f{i}.v", "content": ""} for i in range(count)]
+        r = env.client.post("/v1/check", json={"files": files, "config": None}, headers=env.auth)
+        return r.status_code, r.json()["error"]["args"]
+
+    assert post(4) == (413, {"reason": "tooManyFiles", "limit": 3})
+    assert post(3) == (400, {"reason": "pathInvalid", "path": "../f0.v"})  # the list itself is accepted
+
+
+def test_bodies_are_read_two_at_a_time(env: Env) -> None:
+    """A project body is read only when a place is free, and the place is held until the parsing thread ends
+    (decision 226): requests that wait hold no body."""
+    service = Service(env.settings)
+    release = threading.Event()
+    started: list[int] = []
+
+    class Slow(BaseModel):
+        @classmethod
+        def model_validate_json(cls, *args: Any, **kwargs: Any) -> Slow:  # noqa: ANN401
+            release.wait(10)
+            return cls()
+
+    class FakeRequest:
+        headers: dict[str, str] = {}
+
+        def __init__(self, number: int) -> None:
+            self.number = number
+
+        async def stream(self) -> Any:  # noqa: ANN401
+            started.append(self.number)
+            yield b"{}"
+
+    async def run() -> None:
+        tasks = [asyncio.create_task(service.read_body(FakeRequest(i), 100, Slow)) for i in range(3)]  # type: ignore[arg-type]
+        await asyncio.sleep(0.2)
+        assert started == [0, 1]  # the third request has not read its body
+        tasks[0].cancel()  # a dropped request: its thread still parses, so its place stays taken
+        await asyncio.sleep(0.2)
+        assert started == [0, 1]
+        release.set()
+        await asyncio.gather(*tasks[1:])
+        assert started == [0, 1, 2]
+        # A body past the limit gives the place back.
+        for _ in range(3):
+            with pytest.raises(ApiError):
+                await service.read_body(FakeRequest(9), 1, Slow)  # type: ignore[arg-type]
+        assert isinstance(await service.read_body(FakeRequest(9), 100, Slow), Slow)  # type: ignore[arg-type]
+
+    asyncio.run(run())
+
+
 def test_unexpected_inputs_get_json_errors(env: Env) -> None:
     """Inputs that used to give a 500 without a body and without a log line."""
     top = next(f for f in load_project("ok")["files"] if f["path"] == "top.v")
@@ -422,6 +504,12 @@ def test_unexpected_inputs_get_json_errors(env: Env) -> None:
     files = [{"path": "t.v", "content": "module t; endmodule\n"}]
     r = env.client.post("/v1/check", json={"files": files, "config": config}, headers=env.auth)
     assert r.status_code == 200 and [d["code"] for d in r.json()["diagnostics"]] == ["TOP_NO_PORTS"]
+    # Ports wider than the limit together: no record per port bit is built (decision 226).
+    wide = "module top (input wire clk, output wire [4096:0] w);\n  assign w = 0;\nendmodule\n"
+    status, body = post([{"path": "top.v", "content": wide}])
+    assert status == 200 and body["status"] == "failed", body
+    assert "TOP_PORTS_TOO_WIDE" in [d["code"] for d in body["diagnostics"]], body
+    assert "unbound" not in body["resolved"] and len(json.dumps(body)) < 5000
 
 
 def test_internal_error_is_json_and_logged(make_env: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN401

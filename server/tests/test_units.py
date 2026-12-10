@@ -4,23 +4,35 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import itertools
 import json
 import os
+import random
 import re
 import sys
 import time
+import tracemalloc
 from pathlib import Path
 
 import pytest
 from fpgasim_server import admin
-from fpgasim_server.api import guest_owner
+from fpgasim_server.api import guest_owner, structure_bytes
 from fpgasim_server.cache import BuildCache, copy_untrusted, read_untrusted
 from fpgasim_server.config import Limits, Settings, load_settings
 from fpgasim_server.cst import parse_cst
 from fpgasim_server.diagnostics import load_gowin_primitives, parse_verilator
 from fpgasim_server.jobs import Busy, FairSlots
 from fpgasim_server.keys import KeyStore, read_keys
-from fpgasim_server.resolve import _canonical, bind, find_modules, order_ports, resolve, resolve_testbench, strip_code
+from fpgasim_server.resolve import (
+    MAX_PORT_BITS,
+    _canonical,
+    bind,
+    find_modules,
+    order_ports,
+    resolve,
+    resolve_testbench,
+    strip_code,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).resolve().parent / "data"
@@ -247,6 +259,53 @@ def test_bind_ports_clock_and_unbound() -> None:
     ]
     assert res.resolved["unbound"] == [{"port": "led", "bit": 0}]
     assert [(d["code"], d["args"]["port"], d["args"]["bits"]) for d in diagnostics] == [("PORT_UNBOUND", "led", [0])]
+
+
+def test_bind_refuses_ports_wider_than_the_limit() -> None:
+    """The port list comes from the job; one record per port bit is built only for a design within the limit."""
+    wide = {"cname": "w", "dir": "Out", "msb": 0, "lsb": 0, "ctype": "VlWide"}
+
+    def port(name: object, width: int) -> dict[str, object]:
+        return {**wide, "name": name, "width": width, "msb": width - 1}
+
+    cases = [
+        [port("w", 2**40)],
+        [port(f"w{i}", 4096) for i in range(1000)],
+        [port("a", MAX_PORT_BITS), port("b", 1)],
+    ]
+    for ports in cases:
+        res = run_resolve({"top.v": TOP, "top.cst": 'IO_LOC "clk" 4;\n'})
+        started = time.monotonic()
+        diagnostics = bind(res, ports)
+        assert time.monotonic() - started < 2
+        assert [(d["code"], d["severity"]) for d in diagnostics] == [("TOP_PORTS_TOO_WIDE", "error")]
+        assert diagnostics[0]["args"] == {"top": "top", "limit": MAX_PORT_BITS}
+        assert not {"ports", "pins", "unbound", "clock"} & set(res.resolved)
+    # A port name is repeated for each bit: a long name or a name that is not a string is refused as well.
+    for name in ("n" * 256, "n" * 500_000):
+        res = run_resolve({"top.v": TOP})
+        diagnostics = bind(res, [port(name, 4096)])
+        assert [(d["code"], d["args"]["limit"]) for d in diagnostics] == [("PORT_NAME_TOO_LONG", 255)]
+        assert "unbound" not in res.resolved
+    # A port record of the wrong shape is a failure of the job, not a property of the design.
+    for broken in (
+        {**wide, "name": "w", "width": -1},
+        {**wide, "name": "w", "width": "8"},
+        {**wide, "name": "w", "width": True, "msb": True},
+        {**wide, "name": "w", "width": 8},  # the bounds give a width of 1
+        {"name": "w", "width": 1},
+        {**wide, "name": None, "width": 1},
+        {**wide, "name": 5, "width": 1},
+        {**wide, "name": "w", "width": 1, "dir": "out"},
+        {**wide, "name": "w", "width": 1, "dir": "x" * 500_000},
+        "w",
+    ):
+        res = run_resolve({"top.v": TOP})
+        assert [d["code"] for d in bind(res, [broken])] == ["TOOLCHAIN_FAILED"]  # type: ignore[list-item]
+        assert "unbound" not in res.resolved
+    res = run_resolve({"top.v": TOP})
+    diagnostics = bind(res, [port("w", MAX_PORT_BITS)])
+    assert [d["code"] for d in diagnostics] == ["PORT_UNBOUND"] and len(res.resolved["unbound"]) == MAX_PORT_BITS
 
 
 def test_bind_errors() -> None:
@@ -524,9 +583,10 @@ def test_job_output_symlinks_are_rejected(tmp_path: Path) -> None:
         "module m;\n" * 50_000,  # declarations without endmodule
         "".join(f"module m{i} (input a); endmodule\n" for i in range(15_000)),  # thousands of candidates
         '"' + "a" * 500_000,  # unclosed string
+        '"' + '\\"' * 250_000,  # a string of escaped quotes that never closes
         "module top (" + ", ".join(f"input p{i}" for i in range(30_000)) + "); endmodule\n",
     ],
-    ids=["comments", "no-endmodule", "many-modules", "open-string", "many-ports"],
+    ids=["comments", "no-endmodule", "many-modules", "open-string", "escaped-quotes", "many-ports"],
 )
 def test_resolve_time_is_linear(text: str) -> None:
     """Parsing a project of the maximum size takes a fraction of a second with any content."""
@@ -537,6 +597,112 @@ def test_resolve_time_is_linear(text: str) -> None:
     if res.resolved.get("top"):
         order_ports([{"name": f"p{i}"} for i in range(30_000)], res.top_text)
     assert time.monotonic() - started < 3
+
+
+def test_strip_code_reads_text_as_before_the_linear_version() -> None:
+    """The linear strip_code gives the result of the pattern it replaced (decision 226) on every short text of the
+    characters that matter and on random longer ones."""
+    old = re.compile(r'//[^\n]*|/\*(?:.*?\*/|.*\Z)|"(?:\\.|[^"\\\n])*"', re.S)
+
+    def before(text: str) -> str:
+        return old.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+    alphabet = '"\\/*\na'
+    for length in range(7):
+        for chars in itertools.product(alphabet, repeat=length):
+            text = "".join(chars)
+            assert strip_code(text) == before(text), repr(text)
+    rng = random.Random(226)
+    for _ in range(20_000):
+        text = "".join(rng.choices(alphabet + " $c", k=rng.randrange(7, 60)))
+        assert strip_code(text) == before(text), repr(text)
+    # An escaped identifier that ends in a quote, with a comment on its line (valid Verilog): the comment is removed.
+    line = 'wire \\a" ; // module fake(input x);\nmodule top(input b); endmodule\n'
+    assert strip_code(line) == before(line) and "fake" not in strip_code(line)
+    # A quote without its pair does not hide the text after it from the C code check.
+    res = run_resolve({"top.v": TOP, "note.mem": '"\\"\\" $c;\n'})
+    assert "C_CODE_UNSUPPORTED" in [d["code"] for d in res.diagnostics]
+
+
+@pytest.mark.parametrize("field", ["files", "testbenches"])
+def test_config_check_time_is_linear(field: str) -> None:
+    """An array of mixed value types in fpgasim.json of the maximum size is rejected in a fraction of a second."""
+    items: list[object] = [i if i % 2 else str(i) for i in range(60_000)]
+    config: dict[str, object] = {"format": 1, "name": "x"}
+    config |= {"design": {"files": items}} if field == "files" else {"testbenches": items}
+    assert len(json.dumps(config)) <= 512 * 1024
+    started = time.monotonic()
+    res = run_resolve({"top.v": TOP}, config)
+    assert time.monotonic() - started < 2
+    assert [(d["code"], d["args"]["path"]) for d in res.diagnostics] == [
+        ("CONFIG_INVALID", "design/files" if field == "files" else "testbenches")
+    ]
+    # An array within the element limit goes through the schema: the mixed value types are named, in order.
+    config["design" if field == "files" else "testbenches"] = (
+        {"files": items[:1000]} if field == "files" else items[:1000]
+    )
+    started = time.monotonic()
+    res = run_resolve({"top.v": TOP}, config)
+    assert time.monotonic() - started < 2
+    assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"} and len(res.diagnostics) <= 10
+    # Long keys on the way to every element: the path is made only for the element that is named.
+    deep: dict[str, object] = {"format": 1}
+    node = deep
+    for i in range(40):
+        node[f"{i}" + "k" * 5000] = node = {}
+    node.update({f"e{i}": {} for i in range(1000)})
+    started = time.monotonic()
+    tracemalloc.start()
+    res = run_resolve({"top.v": TOP}, deep)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert time.monotonic() - started < 2 and peak < 20 * 1024 * 1024
+    # Many wrong values in an object: the errors are collected up to a limit.
+    pins = {f"p{i}": 5 for i in range(1000)}
+    res = run_resolve({"top.v": TOP}, {"format": 1, "parts": [{"id": f"x{i}", "pins": pins} for i in range(40)]})
+    assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"} and len(res.diagnostics) == 10
+
+
+def test_config_repeated_items_are_still_an_error() -> None:
+    base = {"format": 1, "name": "x"}
+    files = {"top.v": TOP, "tb.v": "module tb; endmodule\n"}
+    for config in (
+        {"design": {"files": ["top.v", "top.v"]}},
+        {"testbenches": ["tb.v", "tb.v"]},
+        {"design": {"visibility": "selected", "signals": ["top.a", "top.a"]}},
+    ):
+        res = run_resolve(files, {**base, **config})
+        assert {d["code"] for d in res.diagnostics} == {"CONFIG_INVALID"}
+    # The same settings without the repeats pass: the repeat is the only cause.
+    assert run_resolve(files, {**base, "design": {"files": ["top.v"]}, "testbenches": ["tb.v"]}).failed is False
+
+
+def test_structure_bytes_counts_what_is_outside_strings() -> None:
+    """structure_bytes agrees with the JSON grammar on any document: the content of the strings is not counted."""
+    string = re.compile(rb'"(?:[^"\\]|\\.)*"')
+    rng = random.Random(226)
+
+    def value(depth: int) -> object:
+        kind = rng.randrange(6 if depth < 4 else 3)
+        if kind == 0:
+            return "".join(rng.choices('a"\\\n{[,: ', k=rng.randrange(8)))
+        if kind == 1:
+            return rng.randrange(1000)
+        if kind == 2:
+            return rng.choice([None, True, 1.5])
+        if kind in (3, 4):
+            return [value(depth + 1) for _ in range(rng.randrange(4))]
+        return {"".join(rng.choices('k"\\', k=rng.randrange(1, 4))): value(depth + 1) for _ in range(rng.randrange(4))}
+
+    for _ in range(3000):
+        body = json.dumps(value(0), indent=rng.choice([None, 1]), ensure_ascii=rng.choice([True, False])).encode()
+        assert structure_bytes(body, 10**9) == len(string.sub(b'""', body)), body
+    assert structure_bytes(b'{"a": "b"}', 4) == 8 and structure_bytes(b'{"a": "b"}', 3) is None
+    # The content of a file costs nothing, whatever it holds: quotes, backslashes, both in runs.
+    for content in ('"' * 1000, "\\" * 1000, '\\"' * 1000, '"\\' * 1000, 'a\\\\"b' * 1000):
+        for ascii_only in (True, False):
+            body = json.dumps({"files": [{"path": "f.v", "content": content}]}, ensure_ascii=ascii_only).encode()
+            assert structure_bytes(body, 100) == 24, content[:4]  # the frame alone
 
 
 def test_cst_time_is_linear_and_diagnostics_are_capped() -> None:

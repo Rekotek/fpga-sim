@@ -155,6 +155,16 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   copy log and the running image match "Deployments"; the dates there and in "Where we are now" updated, the
   entries of 2026-12-09 and 2026-12-10 shortened, decision 225 keeps the rule without the review history
   (`git show d4b0f97:docs/decisions.md`). Not checked: the static files label (the Cloudflare panel).
+- **2026-12-10. Security check of the server; four fixes** (decision 226): a string without its closing quote, a
+  settings array of mixed value types, a body of hundreds of thousands of small values and a top module with
+  thousands of wide ports each stopped the service for everyone; all four are bounded, each with a test. New
+  messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; new limits in spec section 8.5. Reviewed by a second
+  agent (Codex), five passes. Checked: every stage of `make check` passes (on a loaded
+  machine two e2e tests fail, on `main` too: see "Open: deferred", Tests); over HTTP on the
+  local server `/v1/health` waits at most 61 ms behind the worst bodies (0.36–0.46 s before the body check) and the
+  four inputs answer in 0.02–1.1 s (the first took minutes); all 180 course projects pass `/v1/check`; an e2e test
+  reads the new message in the browser. Not deployed: needs
+  `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`). Postponed: the other findings of the check.
 
 ## Deployments
 
@@ -237,8 +247,22 @@ Checks that an agent cannot do. None of them blocks work.
 A summary list. Version 1 items beyond spec section 15.2; some are repeated in section 7 of
 `docs/v1-report.md`.
 
+Security check of 2026-12-09:
+
+- The findings other than the four of decision 226 are not fixed. Their list is kept outside Git until they are
+  fixed (the repository is public): the author's folder `docs/plans/security-audit-2026-12-09/`, file `TODO.md`.
+  The author named them the next tasks.
+
 Tests:
 
+- 2026-12-10: `e2e/tests/lab.spec.ts` ("лаборатория: пример, сборка, прогон…") depends on processor load. While
+  a second agent ran its checks on the machine it failed 2 times in 15 runs alone and once inside `make check`;
+  with ten busy loops beside it, 2 times in 6 on the branch of decision 226; with twenty, 1 time in 6 on `main`
+  (`3d5638b`), with the same symptom. On a quiet machine `make e2e` passes. The failures are in simulated-time
+  checks that the server takes no part in: `frequency_hz` of `led0` is `null` after `run_for` 1000 ms, `uart_send`
+  reports 0 of 2 bytes sent in 10 ms. Under the same load `language.spec.ts` ("переключатель: правка не
+  теряется…") failed 2 times in 7: it reads `window.__fpgasim` while the page reloads. Not fixed: not part of
+  the task.
 - 2026-12-07: one full `make check` run had 105 of 167 `test-examples` runs fail with `fetch failed`: the local
   build server stopped answering in the middle of the run. The repeated `make test-examples` passed (167 of 167).
   The cause is not known; if it repeats, keep the server container's log (`tools/dev/server.sh with`).

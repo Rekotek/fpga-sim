@@ -116,6 +116,26 @@ test("ошибка в коде: состояние failed, метка на ст�
   expect(back.column).toBe(errors[0]?.column ?? 1);
 });
 
+// Decision 226: the ports of the top module together have a bit limit; the message comes from the server.
+const WIDE = `module top (input wire clk, output wire [4096:0] w);
+    assign w = 0;
+endmodule
+`;
+
+test("порты верхнего модуля шире предела: состояние failed, сообщение называет модуль и предел", async ({ page }) => {
+  await openWithKey(page);
+  await createFromExample(page, "blink3");
+  await replaceEditorText(page, WIDE);
+  expect(await build(page)).toBe("failed");
+
+  const errors = await sim(page, (api) => api.diagnostics().filter((d) => d.severity === "error"));
+  expect(errors.map((d) => d.code)).toEqual(["TOP_PORTS_TOO_WIDE"]);
+  const message = page.getByTestId("message").filter({ hasText: "4096" });
+  await expect(message).toContainText("top");
+  await expect(message).toContainText("больше 4096 разрядов");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});
+
 test("перезагрузка страницы сохраняет проект и несохранённую правку", async ({ page }) => {
   await openWithKey(page);
   await createFromExample(page, "blink3");
