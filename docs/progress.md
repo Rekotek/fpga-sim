@@ -9,9 +9,13 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work (2026-12-10): a security check of the server; four inputs that stopped the service for everyone are
-bounded (decision 226). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`,
-`make deploy-web`, `make e2e-prod`), push after, because decision 226 names the inputs and the repository is public.
+Latest work (2026-12-10): three fixes after a security check of the server. Four inputs that stopped the service
+for everyone are bounded (decision 226); an account has a byte quota, and an erased project loses the records of
+its deleted files (decision 227); the job queue serves owners in turn and limits the jobs of one owner (decision
+228). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
+`make e2e-prod`), push after, because the decisions name the inputs and the repository is public. Before
+`make deploy-server`: look for accounts over 50 MB in the production database, because such an account loses
+its oldest trashed projects at its first growing sync (decision 227).
 The other findings of the check are the next tasks. Before it (2026-12-10): `flatten.py` leaves out a testbench
 that lacks a data file made by `make` (decision 225).
 
@@ -178,7 +182,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   table. Reviewed by a second agent (Codex): one defect fixed (the count was rolled back with a refused
   request). Checked: `make check`; over HTTP an account at the quota does not delay the `sync` of another
   account (median 4–22 ms; the first version, which summed the records per request, gave 500 to the other
-  account). Not checked in a browser: the refusal text is shown by the existing path of the project limits.
+  account when the per-minute limit was lifted).
   Needs `make deploy-server` and `make deploy-web` (the dictionaries). Postponed: "Open: deferred", Projects on
   the server.
 
@@ -189,6 +193,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   Checked: `make check`; a model of the queue with two, three and five loading owners and with one owner of
   93 s testbenches serves another owner 8 times of 8 (the earlier queue: 0 of 8 and refusals). Not checked in
   a browser: no visible element changed. Needs `make deploy-server`.
+- **2026-12-10.** The texts of the two refusals of decisions 227 and 228 checked in a browser
+  (`e2e/tests/limits.spec.ts`: the server answer is replaced, the test reads the sync error and the build
+  status line); decisions 227 and 228 name the conditions of the measurement and what a shared key shares.
 
 ## Deployments
 
