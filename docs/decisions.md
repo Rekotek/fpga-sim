@@ -308,6 +308,7 @@ starts with a pointer to a later decision.
 - 227. A byte quota of an account; an erased project loses the records of its deleted files
 - 228. The job queue: owners with a backlog take turns, 8 jobs and one running testbench per owner
 - 229. The assistant takes tool results only as the answer to its own tool calls
+- 230. A link with a key does not replace a session and is saved only after the server accepts it
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4745,4 +4746,44 @@ file can hold text addressed to the model. The bounds for that stay the system p
 daily token limits of decision 175. Rejected by the author: signing the assistant turns on the server (a change of
 the protocol, the spec and the interface, a signing secret on the server; the text of tool results would stay
 unchecked all the same); leaving the code as it was.
+
+### 230. A link with a key does not replace a session and is saved only after the server accepts it
+
+2026-12-10. Section 5.1 of the accounts spec said that the key from a `#key=…` link comes first at startup and
+erases the saved session token. The interface erased the token before the server answered. The security check of
+2026-12-09 found what a link sent to a signed-in user does with that: any value signs the user out; the session
+token of the sender signs the user into the sender's account with sync on, so the projects the user makes next go
+to the sender; a valid key moves the user to work without the account.
+
+Decided, the last point by the author:
+
+- A value from a link is checked by the server first. It is saved only when `/v1/info` answers that it is a key.
+  Until then, and after a refusal, what the browser has saved stays.
+- A value that the server knows as a session token is refused like an unknown key: "The key from the link is not
+  valid". A link is a way to give a key, not an account.
+- A saved session comes before the link. A signed-in user who opens a link with a valid key stays in the account;
+  to work with the key, the user presses "Sign out" and opens the link again. The link applies when there is no
+  saved session or the server refused the saved one.
+- A browser that works with a saved key and opens a link with a refused value goes on with the saved key. A link
+  with another valid key replaces the saved key, as before: both are keys, and a jury member gets a new key this
+  way.
+- The value leaves the address bar at once in every case, an empty one too. A value that cannot be sent as a
+  header (a space, a line break, a character outside ASCII) is refused in the browser and does not reach the server.
+- An answer of the server without `auth: "key"` does not make a link value a key.
+- When the server does not answer, a retry (the button, the network coming back, every 30 s) runs the whole order
+  again and reads the saved data anew, so a refusal after the outage still falls back to the next step.
+- An answer that comes after the user signed in or out meanwhile, here or in another tab (a saved session
+  appeared), changes nothing; after a sign-in in another tab this tab follows the saved session.
+
+Found by the review of this change by a second agent: the retry that dropped the rest of the order, the late
+answer, the value that cannot be a header.
+
+Section 5.1 of `docs/tz-accounts.md` is changed. The end-to-end test "a key from the link erases the session
+token" checked the removed requirement and is replaced by tests of the new one; this is a replacement because the
+requirement changed, not a weakening. The test "a project created under a key is visible under the account after
+sign-in" opened a key link while signed in to see the key's projects; it now signs out before the link.
+
+Rejected by the author: a dialog "Switch to the key from the link?" (one press by habit signs the user out; more
+interface); leaving the order of section 5.1 as it was. Not shown: a notice to the signed-in user that the key
+from the link was not applied.
 

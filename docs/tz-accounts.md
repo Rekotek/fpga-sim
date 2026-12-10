@@ -619,16 +619,19 @@ key form:
   works.
 - Failure: "Wrong login or password"; on `LOGIN_LOCKED` — "Too many attempts, try again in 15
   minutes"; server unreachable — the text and a "Retry" button, as in the key form.
-- The key form is removed from the screen. The `#key=…` link works as before: the key from it is
-  saved, and the application works without an account.
-- The browser stores one of two things: a session token or a key. A key from the link erases the
-  saved session token; signing in with a login erases the saved key; "Sign out" erases whatever is
-  saved.
-- Order at startup: the key from the link; otherwise the saved session token; otherwise the saved
-  key; otherwise the sign-in form. A browser in which a key was saved before this work keeps working
-  with the key until "Sign out" is pressed.
-- A key from the link that the server did not accept: the sign-in form with the text "The key from
-  the link is not valid".
+- The key form is removed from the screen. The `#key=…` link works without an account: the key from
+  it is saved after the server accepted it, and the application works without an account.
+- The browser stores one of two things: a session token or a key. Signing in with a login erases the
+  saved key; "Sign out" erases whatever is saved. A link does not erase or replace a session token
+  (decision 230): a signed-in user who opens a link with a key stays in the account, and switches to
+  the key by "Sign out" and the link again.
+- Order at startup: the saved session token; if there is none or the server refused it, the key from
+  the link; otherwise the saved key; otherwise the sign-in form. A browser in which a key was saved
+  before this work keeps working with the key until "Sign out" is pressed. A retry after the server
+  did not answer runs the same order again.
+- A value from the link that the server did not accept as a key (unknown, or a session token): it is
+  not saved. A browser with a saved key goes on with that key; otherwise the sign-in form shows the
+  text "The key from the link is not valid".
 - The end-to-end test "without a key the key input is shown; a wrong key is rejected with an
   explanation" (`e2e/tests/stage4.spec.ts`) checks the removed form. It is replaced by a test with
   the same intent: without a key and a session the sign-in form is visible; a wrong key from the
