@@ -771,14 +771,32 @@ export async function claimViewProject(id: string): Promise<void> {
 // Sign-in data of the last check: for "Retry", when the server did not answer.
 type Credential = { kind: "key"; token: string; linked: boolean } | { kind: "session"; token: string };
 let lastCredential: Credential | null = null;
+// The value from a #key=… link until the server accepted or refused it (decision 230).
+let pendingLink: string | null = null;
 
-// Check of saved sign-in data through /v1/info.
-async function checkCredential(credential: Credential): Promise<void> {
+// What a check of sign-in data ended with. "stale": while the server was answering, the user signed in or out, here
+// or in another tab; the answer changes nothing.
+type Checked = "ok" | "refused" | "unreachable" | "stale";
+
+// A value that cannot go into the Authorization header never reaches the server: it is refused here.
+const SENDABLE = /^[\x21-\x7e]+$/;
+
+// Check of sign-in data through /v1/info.
+async function checkCredential(credential: Credential): Promise<Checked> {
   lastCredential = credential;
   set({ authStatus: "checking", authProblem: null, authText: null });
   const candidate = new BuildClient(credential.token);
+  const fromLink = credential.kind === "key" && credential.linked;
+  // A session saved meanwhile (a sign-in in another tab) is not replaced by a link (decision 230).
+  const stale = () => lastCredential !== credential || (fromLink && loadSession() !== null);
+  let result: Checked;
   try {
+    if (fromLink && !SENDABLE.test(credential.token)) throw new ServerError(401, "UNAUTHORIZED", "");
     const info = await candidate.info();
+    if (stale()) return "stale";
+    // A link carries an access key. A session token in a link would sign its opener into the account of whoever
+    // made the link, with sync on (decision 230): it is refused like a key the server does not know.
+    if (fromLink && info.auth !== "key") throw new ServerError(401, "UNAUTHORIZED", "");
     client = candidate;
     if (info.auth === "session" && info.user) {
       saveSession(credential.token, info.user.login);
@@ -790,14 +808,19 @@ async function checkCredential(credential: Credential): Promise<void> {
       stopSync();
     }
     set({ authStatus: "ok", owner: info.owner, serverOk: true, assistant: info.assistant ?? null });
+    result = "ok";
   } catch (e) {
+    if (stale()) return "stale";
     client = null;
     if (e instanceof ServerError && e.status === 401) {
       lastCredential = null;
-      if (credential.kind === "key") forgetKey();
-      else forgetSession();
+      // A value from a link was never saved: what the browser has saved stays (decision 230).
+      if (!fromLink) {
+        if (credential.kind === "key") forgetKey();
+        else forgetSession();
+      }
       // A key from the link that the server did not accept is named in the sign-in form (section 5.1).
-      const problem = credential.kind === "key" && credential.linked ? "keyRejected" : null;
+      const problem = fromLink ? "keyRejected" : null;
       set({
         authStatus: "missing",
         authProblem: problem,
@@ -806,16 +829,50 @@ async function checkCredential(credential: Credential): Promise<void> {
         pendingLogin: null,
         assistant: null,
       });
+      result = "refused";
     } else {
       // The server did not answer: the sign-in data is not rejected, the saved data stays, the check can be repeated.
       set({ authStatus: "unreachable", authProblem: "unreachable", owner: null, serverOk: false, assistant: null });
+      result = "unreachable";
     }
   }
   await refreshProjects();
+  return result;
+}
+
+// Order (section 5.1, decision 230): the saved session label; without a valid one, the key from the link;
+// otherwise the saved key; otherwise the sign-in form. A value from a link is saved only after the server
+// accepted it as a key, and it does not replace a session: a link must not sign its opener out or in.
+// The order runs at startup and again on every retry after the server did not answer: the saved data is read anew.
+async function authenticate(): Promise<void> {
+  const session = loadSession();
+  const key = loadKey();
+  if (session) {
+    set({ pendingLogin: session.login });
+    const checked = await checkCredential({ kind: "session", token: session.token });
+    if (checked === "ok") pendingLink = null; // the user stays in the account, the link is not applied
+    // Only a refused session lets the link or the saved key apply.
+    if (checked !== "refused") return;
+  }
+  const linked = pendingLink;
+  if (linked) {
+    const credential: Credential = { kind: "key", token: linked, linked: true };
+    const checked = await checkCredential(credential);
+    if (checked !== "unreachable") pendingLink = null;
+    // Another tab signed in while the server was answering: this tab follows the saved session.
+    if (checked === "stale" && lastCredential === credential) return authenticate();
+    // The link was refused: the browser goes on with the key it had saved.
+    if (checked !== "refused" || !key || key === linked) return;
+  }
+  if (key) await checkCredential({ kind: "key", token: key, linked: false });
+  else if (!session && !linked) {
+    set({ authStatus: "missing" });
+    await refreshProjects();
+  }
 }
 
 export async function retryAuth(): Promise<void> {
-  if (lastCredential !== null) await checkCredential(lastCredential);
+  if (lastCredential !== null) await authenticate();
 }
 
 // Sign-in by login and password. The session label replaces the saved key; "nobody's" browser projects
@@ -1031,13 +1088,9 @@ export const deleteUser = (name: string) => adminAction((server) => server.delet
 
 const projectFromUrl = (): string | null => /^#p=(.+)$/.exec(location.hash)?.[1] ?? null;
 
-// Order (section 5.1): the key from the link; otherwise the saved session label; otherwise the saved key;
-// otherwise the sign-in form.
+// The sign-in order is in `authenticate`.
 export async function init(): Promise<void> {
-  const linked = takeKeyFromUrl();
-  if (linked) saveKey(linked); // the key from the link erases the saved session label
-  const session = linked ? null : loadSession();
-  const key = linked ?? loadKey();
+  pendingLink = takeKeyFromUrl();
   void serverHealthy().then((ok) => {
     set({ serverOk: ok });
   });
@@ -1051,14 +1104,7 @@ export async function init(): Promise<void> {
   setInterval(() => {
     if (get().authStatus === "unreachable" && document.visibilityState === "visible") void retryAuth();
   }, SYNC_POLL_MS);
-  if (session) {
-    set({ pendingLogin: session.login });
-    await checkCredential({ kind: "session", token: session.token });
-  } else if (key) await checkCredential({ kind: "key", token: key, linked: linked !== null });
-  else {
-    set({ authStatus: "missing" });
-    await refreshProjects();
-  }
+  await authenticate();
   // The project from the address opens if it is visible under this sign-in.
   if (open && get().projects.some((p) => p.id === open)) await openProject(open);
   else if (open) history.replaceState(null, "", location.pathname + location.search);
