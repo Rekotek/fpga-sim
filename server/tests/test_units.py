@@ -21,7 +21,7 @@ from fpgasim_server.cache import BuildCache, copy_untrusted, read_untrusted
 from fpgasim_server.config import Limits, Settings, load_settings
 from fpgasim_server.cst import parse_cst
 from fpgasim_server.diagnostics import load_gowin_primitives, parse_verilator
-from fpgasim_server.jobs import Busy, FairSlots
+from fpgasim_server.jobs import Busy, FairSlots, TooMany
 from fpgasim_server.keys import KeyStore, read_keys
 from fpgasim_server.resolve import (
     MAX_PORT_BITS,
@@ -807,6 +807,94 @@ def test_fair_slots_fifo_among_equals_and_timeout() -> None:
         await second
         slots.release("c")
         assert slots.running == {} and not slots.full()
+
+    asyncio.run(run())
+
+
+# --- Fair job queue: owners with a backlog, the limit of one owner (decision 228) -------------
+
+
+def served_under_load(slots: FairSlots, loaders: list[str], job_seconds: float, backlog: int = 3) -> tuple[int, int]:
+    """Loaders keep a backlog of jobs; another owner sends 8 jobs one by one, each waits up to 60 s.
+
+    Returns how many of the 8 got a slot and how many did not. The clock is 1000 times faster.
+    """
+    scale = 0.001
+
+    async def job(owner: str, seconds: float) -> bool:
+        try:
+            await slots.acquire(owner, 60 * scale)
+        except (TimeoutError, TooMany):
+            return False
+        await asyncio.sleep(seconds * scale)
+        slots.release(owner)
+        return True
+
+    async def load(owner: str) -> None:
+        while True:  # one of the owner's requests that follow each other without a pause
+            await job(owner, job_seconds)
+
+    async def run() -> tuple[int, int]:
+        tasks = [asyncio.create_task(load(o)) for o in loaders for _ in range(backlog)]
+        await asyncio.sleep(30 * scale)
+        got = [await job("other", 1) for _ in range(8)]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        return sum(got), len(got) - sum(got)
+
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("loaders", [["a", "b"], ["a", "b", "c"], ["a", "b", "c", "d", "e"]])
+def test_fair_slots_serve_an_owner_behind_owners_with_backlogs(loaders: list[str]) -> None:
+    """Owners that hold the slots and keep jobs waiting do not pass a freed slot between themselves."""
+    assert served_under_load(FairSlots(2), loaders, 20) == (8, 0)
+
+
+def test_fair_slots_backlog_owners_take_turns() -> None:
+    """Three owners with backlogs on one slot: each freed slot goes to the one served longest ago."""
+
+    async def run() -> list[str]:
+        slots = FairSlots(1)
+        order: list[str] = []
+
+        async def job(owner: str) -> None:
+            await slots.acquire(owner, 1)
+            order.append(owner)
+            await asyncio.sleep(0)
+            slots.release(owner)
+
+        await asyncio.gather(*(job(o) for o in "aaabbbccc"))
+        return order
+
+    assert asyncio.run(run()) == list("abcabcabc")
+
+
+def test_fair_slots_limit_jobs_of_one_owner() -> None:
+    """Running and waiting jobs of an owner are counted together; a job that left the queue frees its place."""
+
+    async def run() -> None:
+        slots = FairSlots(1, per_owner=2)
+        await slots.acquire("a", 1)
+        waiting = asyncio.create_task(slots.acquire("a", 1))
+        await asyncio.sleep(0)
+        with pytest.raises(TooMany):
+            await slots.acquire("a", 1)
+        other = asyncio.create_task(slots.acquire("b", 1))  # the limit is the owner's own
+        await asyncio.sleep(0)
+        waiting.cancel()
+        await asyncio.gather(waiting, return_exceptions=True)
+        with pytest.raises(TimeoutError):
+            await slots.acquire("a", 0.01)  # a place is free again; the wait ends and frees it too
+        slots.release("a")
+        await other
+        again = asyncio.create_task(slots.acquire("a", 1))  # behind b: one of the two places of a
+        await asyncio.sleep(0)
+        slots.release("b")
+        await again
+        slots.release("a")
+        assert slots.running == {} and slots._held == {} and slots._served == {} and not slots._waiting  # noqa: SLF001
 
     asyncio.run(run())
 
