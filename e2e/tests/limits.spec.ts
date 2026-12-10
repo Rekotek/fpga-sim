@@ -5,8 +5,8 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { device, editAndSave, freshUser, syncNow } from "./devices";
 import { ADMIN, USER, build, createFromExample, openWithKey, sim } from "./stand";
 
-function refuse(page: Page, url: RegExp, status: number, error: Record<string, unknown>): Promise<void> {
-  return page.route(url, (route: Route) => {
+async function refuse(page: Page, url: RegExp, status: number, error: Record<string, unknown>): Promise<void> {
+  await page.route(url, (route: Route) => {
     if (route.request().method() !== "POST") return route.fallback();
     return route.fulfill({
       status,
