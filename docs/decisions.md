@@ -4643,9 +4643,10 @@ erased project kept 1000 records, 6 MB with long paths; 10,000 project rows are 
   already shows for the project limits, with its own text. The protocol did not change.
 - **The count is stored, not computed per request.** The first version summed the file records of the account
   in every growing request. Measured over HTTP on an account at the quota made of 48,000 records with 1 KB
-  paths: the sum took 0.1–0.2 s under the write lock, two such requests in a row from one account kept another
-  account's `sync` waiting past the 10 s lock timeout, and it got 500 (`database is locked`); on `main` the same
-  load gives 0.24 s at most. Now the count is the row `bytes:<login>` of the `meta` table, changed in the
+  paths, with the per-minute limit of `sync` lifted so that two connections sent requests without a pause: the
+  sum took 0.1–0.2 s under the write lock, another account's `sync` waited past the 10 s lock timeout and got
+  500 (`database is locked`); on `main` the same load gives 0.24 s at most. At the allowed 120 requests a
+  minute the lock would be held about a third of the time; that rate was not measured. Now the count is the row `bytes:<login>` of the `meta` table, changed in the
   transaction that changes the files. The same load: no refusals, the other account's `sync` has a median of
   22 ms. Rejected: a column in `projects` (a new schema number: the service of the previous version would not
   open the database, and there is no host to roll back to); a count in process memory (the `fpgasim-admin`
@@ -4693,8 +4694,11 @@ keep its promise ("a single waiter without jobs gets a slot no later than the en
   (Cloudflare cuts a response after 100 s).
 - **One owner has at most 8 jobs running and waiting** (`jobs_per_owner`). The next request gets 429
   `RATE_LIMITED` at once, a code the interface already shows; before, the number of waiting requests of an
-  owner had no bound but the per-minute limits. Eight leaves room for a key shared by several people (the
-  judges' key of decision 171) and for a check at every save next to a build. A request that joins a build
+  owner had no bound but the per-minute limits. The interface sends a check 2 s after an edit and at a save
+  and does not cancel one in flight, so on a server whose queue stands, a learner who keeps editing reaches
+  eight waiting checks; the interface does not show a refused check, and a build pressed then gets the refusal
+  at once instead of a wait behind those checks. A key shared by several people (the judges' key of decision
+  171) is one owner: its holders share the eight jobs and the one running testbench. A request that joins a build
   already running for the same project takes no slot and is not counted; if the owner who started that build
   is refused by this limit, those who joined get `BUSY`, not the other owner's refusal.
 - **A guest gets a freed slot only when no key or account that may run waits**, as spec section 8.5 says
