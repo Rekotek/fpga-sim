@@ -197,6 +197,13 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   (`e2e/tests/limits.spec.ts`: the server answer is replaced, the test reads the sync error and the build
   status line); decisions 227 and 228 name the conditions of the measurement and what a shared key shares.
 
+- **2026-12-10. The assistant conversation** (decision 229, a finding of the security check): tool results are
+  taken only as the answer to the tool calls of the assistant turn before them, as strings of at most 64,000
+  characters. Reviewed by a second agent (Codex): two defects of the new check fixed (the type of a text block
+  was not compared; a tool name that is not a string gave 500). Checked: `make check`; the end-to-end test of
+  the assistant runs a conversation with tools in a browser against the new check. Needs `make deploy-server`.
+  Postponed: "Open: deferred", The assistant.
+
 ## Deployments
 
 Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
@@ -289,6 +296,12 @@ Projects on the server:
 - After a 413 refusal of a `sync` (a project limit or the account quota) the interface stops syncing the open
   project until an edit or a reopening: room freed from another device is not noticed (`web/src/project/sync.ts`,
   the `blocked` set). Found by the review of decision 227.
+
+The assistant:
+
+- A tool result cut by the interface at 60,000 UTF-16 units can end on half of a character outside the basic
+  plane (`web/src/assistant/tools.ts`, `result`); the server takes it and the model call fails on its encoding.
+  Found by the review of decision 229; not fixed there.
 
 Tests:
 

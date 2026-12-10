@@ -3,6 +3,7 @@ history checks, the fake model, the /v1/assistant operation and the spend report
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -112,6 +113,71 @@ def test_проверка_разговора() -> None:
     ]
     with pytest.raises(ValueError, match="длин"):
         check_messages(long)
+
+
+def result(call: str, content: Any = "{}", **more: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"type": "tool_result", "tool_use_id": call, "content": content, **more}
+
+
+def use(call: str, name: str = "list_files") -> dict[str, Any]:
+    return {"type": "tool_use", "id": call, "name": name, "input": {}}
+
+
+def conversation(assistant: list[Any], user: Any) -> list[dict[str, Any]]:  # noqa: ANN401
+    return [TOOL_TURN[0], {"role": "assistant", "content": assistant}, {"role": "user", "content": user}]
+
+
+def test_результаты_инструментов_только_в_ответ_на_вызовы() -> None:
+    """Decision 229: tool results are the answer to the tool calls of the assistant turn before them."""
+    two = [{"type": "text", "text": "смотрю"}, use("a"), use("b", "get_board")]
+    good = [
+        conversation(two, [result("a"), result("b", "x" * 64_000, is_error=True)]),
+        # A question after a stopped answer follows the results in the same turn.
+        conversation(two, [result("a"), result("b"), {"type": "text", "text": "а это?"}]),
+        conversation([{"type": "text", "text": "ответ"}], [{"type": "text", "text": "ещё вопрос"}]),
+        # What the model returned passes as it is: thinking, a tool name the model made up, extra fields.
+        conversation(
+            [{"type": "thinking", "thinking": "", "signature": "x"}, {**use("a", "format_disk"), "caller": {}}],
+            [result("a", "unknown tool", is_error=True)],
+        ),
+    ]
+    for messages in good:
+        assert check_messages(messages) == messages
+    text = {"type": "text", "text": "вопрос"}
+    bad = [
+        [{"role": "user", "content": [result("a")]}],  # a result with no call before it
+        conversation([{"type": "text", "text": "ответ"}], [result("a")]),  # the assistant called nothing
+        conversation(two, [result("a")]),  # a call without its result
+        conversation(two, [result("b"), result("a")]),  # another order
+        conversation(two, [result("a"), result("a")]),
+        conversation(two, [result("a"), result("b"), result("c")]),
+        conversation(two, "вопрос"),  # text instead of the results
+        conversation(two, [text]),
+        conversation(two, [text, result("a"), result("b")]),  # results come first
+        conversation(two, [result("a"), result("b", [{"type": "text", "text": "x"}])]),  # only a string
+        conversation(two, [result("a"), result("b", is_error="yes")]),
+        conversation(two, [result("a"), result("b", cache_control={"type": "ephemeral"})]),
+        conversation(two, [result("a"), result("b"), {"type": "text", "text": "x", "cache_control": {}}]),
+        conversation(two, [result("a"), result("b"), {"type": "text", "text": 5}]),
+        conversation(two, [result("a"), result("b"), {"type": "image", "text": "вопрос"}]),  # not a text block
+        [{"role": "user", "content": [{"type": "image", "text": "вопрос"}]}],
+        conversation([result("a")], "вопрос"),  # a tool result inside an assistant turn
+        conversation([{"type": "tool_use", "id": "a", "name": []}, use("a")], [result("a"), result("a")]),
+        conversation([use("a"), use("a")], [result("a"), result("a")]),
+        conversation([{"type": "tool_use", "id": 7, "name": "list_files"}], [result("a")]),
+        conversation(["текст"], [text]),
+    ]
+    for messages in bad:
+        with pytest.raises(ValueError):
+            check_messages(messages)
+    with pytest.raises(ValueError, match="длин"):
+        check_messages(conversation(two, [result("a"), result("b", "x" * 64_001)]))
+    # Thousands of calls are checked in linear time (the check runs in the event loop).
+    # A search of each id among the earlier ones takes tens of seconds here; the bound leaves room for a loaded machine.
+    many = [use(str(i)) for i in range(50_000)]
+    started = time.monotonic()
+    check_messages(conversation(many, [result(str(i)) for i in range(50_000)]))
+    assert time.monotonic() - started < 2
 
 
 def test_тестовая_модель() -> None:
@@ -235,6 +301,21 @@ def test_длинный_разговор(make_env: Any) -> None:  # noqa: ANN401
     assert broken.status_code == 400
     huge = ask(env, [{"role": "user", "content": "x" * (1024 * 1024 + 1)}])
     assert huge.status_code == 413
+
+
+def test_результат_инструмента_без_вызова_не_доходит_до_модели(make_env: Any) -> None:  # noqa: ANN401
+    """A turn of tool results that answers no call of the assistant is refused before the model (decision 229)."""
+    env = assistant_env(make_env)
+    lone = ask(env, [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "вопрос"}]}])
+    assert (lone.status_code, lone.json()["error"]["code"]) == (400, "BAD_REQUEST")
+    assert lone.json()["error"]["args"] == {"reason": "conversationInvalid"}
+    deep = env.client.post("/v1/assistant", content="[" * 100_000, headers=env.auth)
+    assert (deep.status_code, deep.json()["error"]["args"]["reason"]) == (400, "requestNotParsed")
+    first = ask(env, QUESTION).json()["content"]
+    results = [{"type": "tool_result", "tool_use_id": b["id"], "content": "x" * 64_001} for b in first]
+    long = ask(env, [*QUESTION, {"role": "assistant", "content": first}, {"role": "user", "content": results}])
+    assert (long.status_code, long.json()["error"]["code"]) == (413, "ASSISTANT_TOO_LONG")
+    assert env.service.usage.tokens_today("key:tester") == 120  # the one call that asked the question
 
 
 def test_журнал_без_текста(make_env: Any) -> None:  # noqa: ANN401

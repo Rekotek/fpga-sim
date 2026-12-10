@@ -454,7 +454,7 @@ class Service:
                 raise ApiError(413, "ASSISTANT_TOO_LONG", "Разговор слишком длинный: начните новый")
         try:
             data = json.loads(bytes(body))
-        except ValueError:
+        except (ValueError, RecursionError):  # not JSON, or nested too deep for the parser
             raise ApiError(
                 400, "BAD_REQUEST", "Запрос не разобран: тело не JSON", reason="requestNotParsed", field="body"
             ) from None
