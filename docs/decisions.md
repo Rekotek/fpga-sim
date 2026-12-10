@@ -4590,7 +4590,8 @@ and 43 made project parsing linear; these four paths were not covered by their t
   `ports`, `pins`, `unbound` or `clock`. Rejected: cutting the `unbound` list silently (the interface would show
   a design that does not match the reply). Not done: the same check inside the job before compilation; the build
   of such a design still runs once and is cached, within the build limits.
-- **Review.** The second agent (Codex) read the plan and two versions of the change. Taken from it: the port
+- **Review.** The second agent (Codex) read the plan and five versions of the change; its last verdict asked
+  for a wider body limit, which is declined above (the limit of the request as sent). Taken from it: the port
   name bound, the error taken without the input value, the string-only `uniqueItems`, the exact `strip_code`
   (it checked the equivalence argument and ran 75,987 comparisons of its own), the shape check of port records,
   the place taken before the body is read, the path of the settings check made lazily.
@@ -4604,7 +4605,10 @@ and 43 made project parsing linear; these four paths were not covered by their t
   `test_structure_bytes_counts_what_is_outside_strings`, the bodies of small values and the cut file list in `test_project_too_large`, and a design with a
   4,097-bit port through the build container in `test_unexpected_inputs_get_json_errors`. Before the fix the
   first and the third ran for minutes.
-- **Checked.** `make check`. Over HTTP on the local server: the four inputs answer in 0.01–0.63 s. The course:
+- **Checked.** `make check`, apart from the load-dependent lab test of `docs/progress.md`. Over HTTP on the
+  local server, in the container (2026-12-10): `/v1/health` waited at most 61 ms behind any of nine bodies, three
+  runs each (the worst refused bodies, bodies at the edge of the body check, honest 2 MB projects), and 21–58 ms
+  behind a small honest project; the four inputs answer in 0.02–1.1 s. The course:
   all 180 projects of `~/fpga/sim` pass `/v1/check`; the widest top module has 72 port bits. In the browser:
   the e2e test of stage 4 builds a design with a 4,097-bit port and reads the message with the module name and
   the limit.

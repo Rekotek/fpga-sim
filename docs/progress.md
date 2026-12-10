@@ -159,9 +159,11 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   settings array of mixed value types, a body of hundreds of thousands of small values and a top module with
   thousands of wide ports each stopped the service for everyone; all four are bounded, each with a test. New
   messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; new limits in spec section 8.5. Reviewed by a second
-  agent (Codex), five passes. Checked: `make check` (one e2e test of the lab failed once, see "Open: deferred",
-  Tests); the four inputs over HTTP on the local server answer in 0.01–0.63 s (the first took minutes); all 180
-  course projects pass `/v1/check`; an e2e test reads the new message in the browser. Not deployed: needs
+  agent (Codex), five passes. Checked: every stage of `make check` passes except one e2e
+  test of the lab that depends on processor load, on `main` too (see "Open: deferred", Tests); over HTTP on the
+  local server `/v1/health` waits at most 61 ms behind the worst bodies (0.36–0.46 s before the body check) and the
+  four inputs answer in 0.02–1.1 s (the first took minutes); all 180 course projects pass `/v1/check`; an e2e test
+  reads the new message in the browser. Not deployed: needs
   `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`). Postponed: the other findings of the check.
 
 ## Deployments
@@ -254,7 +256,8 @@ Security check of 2026-12-09:
 Tests:
 
 - 2026-12-10: `e2e/tests/lab.spec.ts` ("лаборатория: пример, сборка, прогон…") depends on processor load. Alone it
-  failed 2 times in 15 runs and once inside `make check`; with ten busy loops beside it, 2 times in 6. The failures
+  failed 2 times in 15 runs and once inside `make check`; with ten busy loops beside it, 2 times in 6 on the branch
+  of decision 226 and 1 time in 6 on `main` (`3d5638b`), with the same symptom. The failures
   are in simulated-time checks that the server takes no part in: `frequency_hz` of `led0` is `null` after
   `run_for` 1000 ms, `uart_send` reports 0 of 2 bytes sent in 10 ms. Not fixed: not part of the task.
 - 2026-12-07: one full `make check` run had 105 of 167 `test-examples` runs fail with `fetch failed`: the local
