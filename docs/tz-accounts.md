@@ -186,11 +186,13 @@ response is 403 `FORBIDDEN`. Keys stay for scripts.
 ### 2.6. Trash
 
 - Deleting a project sets `deleted_at`. The files stay.
-- Once a day the service erases the files of projects whose `deleted_at` is older than 30 days and
-  sets `purged = 1` on the project. The project row stays forever: a device that was offline for a
-  long time gets the answer "deleted" from it instead of creating the project again.
-- Rows of deleted files (`content IS NULL`) are not erased: a device that was offline for a long
-  time learns about the deletion from them.
+- Once a day the service erases the file rows of projects whose `deleted_at` is older than 30 days
+  and sets `purged = 1` on the project. The project row stays forever: a device that was offline
+  for a long time gets the answer "deleted" from it instead of creating the project again.
+- Rows of deleted files (`content IS NULL`) of a project that is not erased stay: a device that
+  was offline for a long time learns about the deletion from them. An erased project loses them
+  with its files: `sync` answers "deleted" for it before it reads any file row (section 3.3,
+  step 2).
 - The administrator can restore a project from the trash (section 3.5) while `purged = 0`.
 
 ## 3. Server operations

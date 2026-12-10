@@ -345,8 +345,10 @@ class ProjectStore:
     def purge_trash(self) -> int:
         """Erases files of projects that stayed in the trash past the retention; returns the project count.
 
-        The project row stays forever (purged = 1); the records of deleted files (content IS NULL)
-        stay too: a device that was offline for long learns about the deletion from them.
+        The project row stays forever (purged = 1): a device that was offline for long learns about the deletion
+        from it (sync step 2). The file rows go, the records of deleted files (content IS NULL) too: an erased
+        project never sends them, and they would grow the database without a bound. Rows left by projects erased
+        before this rule are erased here as well.
         """
         cutoff = self.now() - self.limits.trash_days * DAY_MS
         with self.accounts.db() as conn, transaction(conn):
@@ -358,11 +360,12 @@ class ProjectStore:
             ]
             for project_id in ids:
                 self._purge(conn, project_id)
+            conn.execute("DELETE FROM files WHERE project IN (SELECT id FROM projects WHERE purged = 1)")
             return len(ids)
 
     @staticmethod
     def _purge(conn: sqlite3.Connection, project_id: str) -> None:
-        conn.execute("DELETE FROM files WHERE project = ? AND content IS NOT NULL", (project_id,))
+        conn.execute("DELETE FROM files WHERE project = ?", (project_id,))
         conn.execute("UPDATE projects SET purged = 1 WHERE id = ?", (project_id,))
 
     # --- Section 2.5: database backups -----------------------------------------------

@@ -329,16 +329,32 @@ def test_purge_after_30_days_in_trash(acc: Env, misha: dict[str, str]) -> None:
     assert acc.service.projects.purge_trash() == 0  # exactly 30 days: not older yet
     acc.clock.advance(1)
     assert acc.service.projects.purge_trash() == 1
-    # The files are erased; the deleted file record and the project row stay.
-    assert file_rows(acc, pid) == {"b.v": (None, 3)}
+    # The files and the deleted file records are erased; the project row stays.
+    assert file_rows(acc, pid) == {}
     assert project_row(acc, pid)[3:] == (created["modified"], 1)
     assert project_row(acc, young)[4] == 0
+    assert file_rows(acc, young) != {}  # a project still in the trash keeps its rows: it can be restored
     gone = sync(acc, misha, pid, 0, [change("a.v", "back")], META)
     assert gone["deleted"] is True
-    assert file_rows(acc, pid) == {"b.v": (None, 3)}
+    assert file_rows(acc, pid) == {}
     restore = acc.client.post(f"/v1/admin/projects/{pid}/restore", headers=boss)
     assert (restore.status_code, restore.json()["error"]["code"]) == (404, "NOT_FOUND")
     assert acc.client.get("/v1/projects", headers=misha).json()["projects"][-1]["deleted"] is True
+
+
+def test_purge_erases_rows_left_by_projects_erased_earlier(acc: Env, misha: dict[str, str]) -> None:
+    """A project erased before deleted file records were erased with it loses them at the next daily cleanup."""
+    pid, _ = create(acc, misha, {"a.v": "1"})
+    kept, kept_body = create(acc, misha, {"a.v": "1", "b.v": "1"})
+    sync(acc, misha, kept, kept_body["rev"], [change("b.v", None, 2)])
+    acc.client.delete(f"/v1/projects/{pid}", headers=misha)
+    acc.clock.advance(31 * DAY_MS)
+    assert acc.service.projects.purge_trash() == 1
+    with sqlite3.connect(acc.service.accounts.path) as db:
+        db.execute("INSERT INTO files (project, path, content, rev, modified) VALUES (?, 'old.v', NULL, 9, 0)", (pid,))
+    assert acc.service.projects.purge_trash() == 0
+    assert file_rows(acc, pid) == {}
+    assert file_rows(acc, kept) == {"a.v": ("1", 1), "b.v": (None, 3)}  # a live project keeps its deleted file record
 
 
 def test_backup_created_rotated_and_readable(acc: Env, misha: dict[str, str]) -> None:
