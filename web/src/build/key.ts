@@ -1,6 +1,7 @@
 // Sign-in data in localStorage: an access key (spec section 8.6) or a session token (accounts spec section 2.3
 // (docs/tz-accounts.md)). One of the two is stored (section 5.1): writing one erases the other.
-// A link like …/#key=… stores the key and removes it from the address bar.
+// A link like …/#key=… gives a key: it leaves the address bar at once and is stored after the server accepted it
+// (decision 230).
 const STORAGE_KEY = "fpgasim.key";
 const STORAGE_SESSION = "fpgasim.session";
 // Login of the saved session account: projects are visible by it until the server answers (decision 130).

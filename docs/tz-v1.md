@@ -1280,7 +1280,7 @@ The values are in `/etc/fpgasim/config.toml` and are returned in `/v1/info`.
 - The file `/etc/fpgasim/keys.toml`: owner name → SHA-256 of the key and the `enabled` flag. The keys themselves are not stored on the server.
 - The utility `fpgasim-admin`: `key add <name>` (prints the key once), `key disable <name>`, `key list`. The commands `user …` and `db restore` are in section 3.8 of `docs/tz-accounts.md`.
 - A key is 32 random bytes in base64url.
-- The interface stores the key in `localStorage`. A link like `https://fpga-sim.scriptorium.cc/#key=…` writes the key and removes it from the address bar.
+- The interface stores the key in `localStorage`. A link like `https://fpga-sim.scriptorium.cc/#key=…` removes the key from the address bar and writes it after the server accepted it (decision 230).
 - A key gives only the build operations. People sign in with a login and password (`docs/tz-accounts.md`, sections 2.2–2.4); keys remain for scripts (`make e2e`, `make e2e-prod`, `make bench`) and for signing in by link (decision 120).
 - CORS: the interface address of the site (`FPGASIM_WEB_URL` of the site settings, passed to the service as `FPGASIM_CORS_ORIGINS`, decision 173) and `http://localhost:5173` are allowed; the methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`.
 
@@ -1366,7 +1366,7 @@ A session that ended while a project is open shows a strip above the workspace (
 - *Pin binding.* A table: port bit, direction, pin (a choice from a list with names and statuses), pull. When a `.cst` is in effect, the table is read-only, with an "Edit .cst" button. An "Export as .cst" button.
 - *Add part.* A list of types from `parts/`, then the choice of pins for the roles and the settings by the schema from the part description. The settings form is built automatically from `settings`.
 - *Project settings.* Board, top module, parameters, macros, design files, binding file, visibility mode.
-- *Sign in.* Login and password, checked through `POST /v1/auth/login`. The key entry form is removed; a key from the `#key=…` link works as before (section 5.1 of `docs/tz-accounts.md`).
+- *Sign in.* Login and password, checked through `POST /v1/auth/login`. The key entry form is removed; a key from the `#key=…` link works without an account and does not replace a session (section 5.1 of `docs/tz-accounts.md`, decision 230).
 - *Change password.* From the account menu (section 5.3 there).
 - *Simulator limitations.* A short list: two signal states (no X and Z); registers without an initial value start at zero; no delays, setup time or hold time; no noise or bounce, except what is turned on in the button settings; bidirectional pins do not work; that a design works here does not guarantee that it will meet the timing on the board.
 

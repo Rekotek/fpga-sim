@@ -9,10 +9,11 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work (2026-12-10): three fixes after a security check of the server. Four inputs that stopped the service
+Latest work (2026-12-10): fixes after a security check. Four inputs that stopped the service
 for everyone are bounded (decision 226); an account has a byte quota, and an erased project loses the records of
 its deleted files (decision 227); the job queue serves owners in turn and limits the jobs of one owner (decision
-228). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
+228); the assistant takes tool results only as the answer to its own tool calls (decision 229); a link with a
+key does not replace a session (decision 230). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
 `make e2e-prod`), push after, because the decisions name the inputs and the repository is public. Before
 `make deploy-server`: look for accounts over 50 MB in the production database, because such an account loses
 its oldest trashed projects at its first growing sync (decision 227).
@@ -203,6 +204,10 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   was not compared; a tool name that is not a string gave 500). Checked: `make check`; the end-to-end test of
   the assistant runs a conversation with tools in a browser against the new check. Needs `make deploy-server`.
   Postponed: "Open: deferred", The assistant.
+
+- **2026-12-10. The link with a key** (decision 230, a finding of the security check): a value from a `#key=…`
+  link is saved only after the server accepted it as a key and does not replace a session; a session token in a
+  link is refused. Interface only. Needs `make deploy-web`.
 
 ## Deployments
 
