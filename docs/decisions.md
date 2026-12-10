@@ -4773,14 +4773,15 @@ Decided, the last point by the author:
 - When the server does not answer, a retry (the button, the network coming back, every 30 s) runs the whole order
   again and reads the saved data anew, so a refusal after the outage still falls back to the next step.
 - An answer that comes after the user signed in or out meanwhile, here or in another tab (a saved session
-  appeared), changes nothing.
+  appeared), changes nothing; after a sign-in in another tab this tab follows the saved session.
 
 Found by the review of this change by a second agent: the retry that dropped the rest of the order, the late
 answer, the value that cannot be a header.
 
 Section 5.1 of `docs/tz-accounts.md` is changed. The end-to-end test "a key from the link erases the session
 token" checked the removed requirement and is replaced by tests of the new one; this is a replacement because the
-requirement changed, not a weakening.
+requirement changed, not a weakening. The test "a project created under a key is visible under the account after
+sign-in" opened a key link while signed in to see the key's projects; it now signs out before the link.
 
 Rejected by the author: a dialog "Switch to the key from the link?" (one press by habit signs the user out; more
 interface); leaving the order of section 5.1 as it was. Not shown: a notice to the signed-in user that the key

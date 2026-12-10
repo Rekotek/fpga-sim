@@ -478,3 +478,47 @@ test("сервер не ответил при ссылке: повтор про�
   expect(await stored(page, "fpgasim.session")).toBeNull();
   expect(await stored(page, "fpgasim.key")).toBe(KEY);
 });
+
+test("вход в другой вкладке во время проверки ссылки: ключ из ссылки не заменяет сеанс", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ baseURL: baseURL ?? "" });
+  try {
+    const other = await context.newPage();
+    await openAs(other, USER);
+    const token = (await stored(other, "fpgasim.session")) ?? "";
+    expect(token).toBeTruthy();
+
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let first = true;
+    await page.route("**/v1/info", async (route) => {
+      if (first) {
+        first = false;
+        await held;
+      }
+      await route.continue();
+    });
+    await page.goto(`/?debug=1#key=${encodeURIComponent(KEY)}`);
+    await expect.poll(() => page.url()).not.toContain("#key=");
+    // What a sign-in in another tab of the same browser leaves in the storage.
+    await page.evaluate(
+      ([session, login]) => {
+        localStorage.setItem("fpgasim.session", session ?? "");
+        localStorage.setItem("fpgasim.login", login ?? "");
+      },
+      [token, USER.login],
+    );
+    release();
+    await expect(page.getByTestId("example-menu")).toBeVisible();
+    expect(await account(page)).toMatchObject({ kind: "session", login: USER.login });
+    expect(await stored(page, "fpgasim.session")).toBe(token);
+    expect(await stored(page, "fpgasim.key")).toBeNull();
+  } finally {
+    await context.close();
+  }
+});

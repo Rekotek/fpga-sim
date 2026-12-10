@@ -856,8 +856,11 @@ async function authenticate(): Promise<void> {
   }
   const linked = pendingLink;
   if (linked) {
-    const checked = await checkCredential({ kind: "key", token: linked, linked: true });
+    const credential: Credential = { kind: "key", token: linked, linked: true };
+    const checked = await checkCredential(credential);
     if (checked !== "unreachable") pendingLink = null;
+    // Another tab signed in while the server was answering: this tab follows the saved session.
+    if (checked === "stale" && lastCredential === credential) return authenticate();
     // The link was refused: the browser goes on with the key it had saved.
     if (checked !== "refused" || !key || key === linked) return;
   }
