@@ -62,16 +62,17 @@ class TooMany(Exception):
 class FairSlots:
     """Job slots with a fair queue (decisions 165, 228).
 
-    A free slot is taken at once. A freed slot goes first to an owner who has no jobs running now; among those,
-    to the owner who got a slot longest ago (one who has no job running or waiting counts as never served and
-    goes first), and among equals to whoever queued earlier. On an idle server one owner takes all the slots,
-    but does not hold them while other owners wait, and owners that keep a backlog get slots in turn with the
+    A free slot is taken at once. A freed slot goes first to an owner who has no jobs running now, then to one
+    who has; in each group, to the owner who got a slot longest ago (one who has no job running or waiting counts
+    as never served and goes first), and among equals to whoever queued earlier. On an idle server one owner
+    takes all the slots, but does not hold them while other owners wait, and owners that keep a backlog get slots in turn with the
     others. One owner has at most per_owner jobs running and waiting (0: no limit). The owner is the key or the
     account, as with the per-minute limits (decision 121).
 
     A long job is one that may run longer than the queue wait (a testbench). One owner runs at most
-    long_per_owner of them at a time (0: no limit); the next one waits, also while a slot is free. So one owner
-    does not hold every slot for longer than the others wait.
+    long_per_owner of them at a time (0: no limit); the next one waits, also while a slot is free, and gives
+    way: a freed slot goes to the waiters that may run, a guest among them. So one owner does not hold every
+    slot for longer than the others wait.
     """
 
     def __init__(
@@ -99,6 +100,7 @@ class FairSlots:
         self._held: dict[str, int] = {}
         self._served: dict[str, int] = {}
         self._turn = 0
+        self.waited = 0  # jobs that entered the queue
 
     def full(self) -> bool:
         return self._busy >= self.capacity
@@ -129,6 +131,7 @@ class FairSlots:
         self._held[owner] = self._held.get(owner, 0) + 1
         entry = (owner, asyncio.get_running_loop().create_future(), long)
         self._waiting.append(entry)
+        self.waited += 1
         try:
             await asyncio.wait_for(asyncio.shield(entry[1]), timeout)
         except BaseException:
@@ -312,17 +315,18 @@ class JobRunner:
         limits = self.settings.limits
         budget = budget_for(self.settings, op)
         long = op == "testbench"  # may run longer than the queue wait (decision 228)
+        # Everything that can fail before the slot is guarded comes before the slot is taken.
+        job_id = uuid.uuid4().hex
+        job_dir = self.jobs_dir / job_id
+        name = f"fpgasim-job-{job_id}"
         queued_at = time.monotonic()
-        if self._slots.full():
-            self.stats.queued += 1
         try:
             await self._slots.acquire(owner, limits.queue_seconds, long)
         except TimeoutError:
             raise Busy from None
+        finally:
+            self.stats.queued = self._slots.waited
         waited_ms = (time.monotonic() - queued_at) * 1000
-        job_id = uuid.uuid4().hex
-        job_dir = self.jobs_dir / job_id
-        name = f"fpgasim-job-{job_id}"
         self.stats.started += 1
         self.stats.running += 1
         self.stats.max_running = max(self.stats.max_running, self.stats.running)

@@ -881,7 +881,7 @@ def test_fair_slots_one_owner_with_long_jobs_leaves_a_slot() -> None:
 
 def test_fair_slots_second_long_job_of_an_owner_waits() -> None:
     async def run() -> None:
-        slots = FairSlots(2, long_per_owner=1)
+        slots = FairSlots(2, guests_at_once=1, guests_waiting=1, long_per_owner=1)
         await slots.acquire("a", 1, True)
         second = asyncio.create_task(slots.acquire("a", 1, True))
         await asyncio.sleep(0)
@@ -892,6 +892,12 @@ def test_fair_slots_second_long_job_of_an_owner_waits() -> None:
         assert not second.done()
         slots.release("b", True)
         assert not second.done()  # a freed slot does not change it: the owner's long job still runs
+        guest = asyncio.create_task(slots.acquire("guest:1", 1))  # both slots are busy: a and the short job below
+        await slots.acquire("b", 1)
+        await asyncio.sleep(0)
+        slots.release("b")
+        await guest  # the waiting long job may not run: the slot is not kept idle for it, a guest takes it
+        slots.release("guest:1")
         slots.release("a", True)
         await second
         assert slots.running == {"a": 1}

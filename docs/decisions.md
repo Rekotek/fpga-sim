@@ -4676,8 +4676,8 @@ keep its promise ("a single waiter without jobs gets a slot no later than the en
 - **Two owners with a backlog passed the slots between themselves.** The owner who released a slot had no job
   running at that moment, so its own earlier request won over an owner who came later. A model of the queue
   with two owners sending requests without a pause and jobs of 20 s: a third owner got no slot in 8 requests of
-  8. The rule now: a freed slot goes first to an owner with no jobs running, among those to the owner who got
-  a slot longest ago, and among equals to whoever queued earlier. An owner with no job running or waiting counts
+  8. The rule now: a freed slot goes first to an owner with no jobs running, then to one with jobs running; in
+  each group to the owner who got a slot longest ago, and among equals to whoever queued earlier. An owner with no job running or waiting counts
   as never served. The owner who releases keeps its turn number until the slot is handed over. The same model
   with two, three and five such owners: 8 of 8. Rejected: choosing the next waiter before the releasing owner
   is dropped from the running ones (the model: it holds against two such owners and fails against three).
@@ -4685,7 +4685,9 @@ keep its promise ("a single waiter without jobs gets a slot no later than the en
   (decision 222), the queue wait is 60 s. The model with one owner sending testbenches of 93 s: another owner was
   refused. The rule now (the author's choice): one owner runs one testbench at a time
   (`testbenches_per_owner`); the next one waits in the queue, also while a slot is free, and runs when the first
-  ends. A build or a check of the same owner still takes the free slot, as decision 165 wanted. The model: 8 of
+  ends. Its wait is the same 60 s: behind a testbench that runs longer, the second one gets `BUSY` (a learner
+  who starts two long testbenches in two tabs sees it). While it waits it gives way: a freed slot goes to the
+  waiters that may run. A build or a check of the same owner still takes the free slot, as decision 165 wanted. The model: 8 of
   8. The limit is per owner: it does not bound the testbenches of different owners. Rejected by the author: one slot
   of the two for all testbenches (testbenches of different learners would run one by one); a queue wait of 95 s
   (Cloudflare cuts a response after 100 s).
@@ -4695,7 +4697,8 @@ keep its promise ("a single waiter without jobs gets a slot no later than the en
   judges' key of decision 171) and for a check at every save next to a build. A request that joins a build
   already running for the same project takes no slot and is not counted; if the owner who started that build
   is refused by this limit, those who joined get `BUSY`, not the other owner's refusal.
-- **A guest gets a freed slot only when no key or account waits**, as spec section 8.5 says. The code gave a
+- **A guest gets a freed slot only when no key or account that may run waits**, as spec section 8.5 says
+  (a testbench waiting for its owner's running one does not keep the slot idle). The code gave a
   guest without jobs the slot before an account that had a job running; the order now follows the spec.
 - The protocol and the error codes did not change. The values are in `Limits` and in the site's
   `config.toml`; as with decision 227, remove the new names from the file before starting an older image.
