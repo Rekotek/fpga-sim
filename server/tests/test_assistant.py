@@ -3,6 +3,7 @@ history checks, the fake model, the /v1/assistant operation and the spend report
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -134,6 +135,11 @@ def test_результаты_инструментов_только_в_отве�
         # A question after a stopped answer follows the results in the same turn.
         conversation(two, [result("a"), result("b"), {"type": "text", "text": "а это?"}]),
         conversation([{"type": "text", "text": "ответ"}], [{"type": "text", "text": "ещё вопрос"}]),
+        # What the model returned passes as it is: thinking, a tool name the model made up, extra fields.
+        conversation(
+            [{"type": "thinking", "thinking": "", "signature": "x"}, {**use("a", "format_disk"), "caller": {}}],
+            [result("a", "unknown tool", is_error=True)],
+        ),
     ]
     for messages in good:
         assert check_messages(messages) == messages
@@ -153,7 +159,10 @@ def test_результаты_инструментов_только_в_отве�
         conversation(two, [result("a"), result("b", cache_control={"type": "ephemeral"})]),
         conversation(two, [result("a"), result("b"), {"type": "text", "text": "x", "cache_control": {}}]),
         conversation(two, [result("a"), result("b"), {"type": "text", "text": 5}]),
-        conversation([use("a", "run_shell")], [result("a")]),  # not a tool of the assistant
+        conversation(two, [result("a"), result("b"), {"type": "image", "text": "вопрос"}]),  # not a text block
+        [{"role": "user", "content": [{"type": "image", "text": "вопрос"}]}],
+        conversation([result("a")], "вопрос"),  # a tool result inside an assistant turn
+        conversation([{"type": "tool_use", "id": "a", "name": []}, use("a")], [result("a"), result("a")]),
         conversation([use("a"), use("a")], [result("a"), result("a")]),
         conversation([{"type": "tool_use", "id": 7, "name": "list_files"}], [result("a")]),
         conversation(["текст"], [text]),
@@ -163,6 +172,11 @@ def test_результаты_инструментов_только_в_отве�
             check_messages(messages)
     with pytest.raises(ValueError, match="длин"):
         check_messages(conversation(two, [result("a"), result("b", "x" * 64_001)]))
+    # Thousands of calls are checked in linear time (the check runs in the event loop).
+    many = [use(str(i)) for i in range(7000)]
+    started = time.monotonic()
+    check_messages(conversation(many, [result(str(i)) for i in range(7000)]))
+    assert time.monotonic() - started < 0.1
 
 
 def test_тестовая_модель() -> None:
@@ -293,6 +307,9 @@ def test_результат_инструмента_без_вызова_не_до
     env = assistant_env(make_env)
     lone = ask(env, [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "вопрос"}]}])
     assert (lone.status_code, lone.json()["error"]["code"]) == (400, "BAD_REQUEST")
+    assert lone.json()["error"]["args"] == {"reason": "conversationInvalid"}
+    deep = env.client.post("/v1/assistant", content="[" * 100_000, headers=env.auth)
+    assert (deep.status_code, deep.json()["error"]["args"]["reason"]) == (400, "requestNotParsed")
     first = ask(env, QUESTION).json()["content"]
     results = [{"type": "tool_result", "tool_use_id": b["id"], "content": "x" * 64_001} for b in first]
     long = ask(env, [*QUESTION, {"role": "assistant", "content": first}, {"role": "user", "content": results}])

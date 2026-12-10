@@ -4722,11 +4722,13 @@ The author chose to narrow the shape of the conversation and not to change the p
   one result per call, the same ids in the same order, before any text of the turn. A user turn after tool
   calls must carry their results. This is what the interface sends (`web/src/assistant/conversation.ts`): the
   results of every call, also for a stopped or cut answer, and the next question after them in the same turn.
-- A result is a string of at most 64,000 characters with the fields `type`, `tool_use_id`, `content` and
-  `is_error`; a text block has `type` and `text`. The interface cuts a result at 60,000 characters. A longer
+- A result is a string of at most 64,000 characters with the fields `type`, `tool_use_id`, `content` and,
+  optionally, `is_error`; a text block has `type` and `text`. The interface cuts a result at 60,000 characters. A longer
   result gets 413 `ASSISTANT_TOO_LONG`, another shape 400 with the reason `conversationInvalid`: codes the
   interface already shows.
-- An assistant turn may call only the five tools of the assistant, with different ids.
+- The tool calls of an assistant turn have different ids, and the turn holds no tool results. The names of the
+  tools are not checked: a name the model made up must not make a real conversation invalid (the interface
+  answers such a call with an error result), and a forged name gives nothing a forged text does not.
 
 What it does not close, by the nature of the assistant: the assistant turns come from the browser too, so a
 request made by hand can still carry a tool call the model never made and any text as its result, and a project

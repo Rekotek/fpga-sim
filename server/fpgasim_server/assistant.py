@@ -143,8 +143,8 @@ class Model(Protocol):
 def check_messages(messages: Any) -> list[dict[str, Any]]:  # noqa: ANN401 — request data before the check
     """The conversation from the browser: roles alternate, it starts and ends with the user.
 
-    A user turn is text or tool results; assistant turns are what the server returned and pass unchanged,
-    except that the tools they call must be the assistant's. Tool results are taken only as the answer to the
+    A user turn is text or tool results; assistant turns are what the server returned and pass unchanged.
+    Tool results are taken only as the answer to the
     tool calls of the assistant turn just before them: one result per call, in the order of the calls, a
     string of at most MAX_TOOL_RESULT characters (decision 229). Text may follow the results: a question
     asked after a stopped answer.
@@ -174,7 +174,7 @@ def check_messages(messages: Any) -> list[dict[str, Any]]:  # noqa: ANN401 — r
         results = [b for b in content if b.get("type") == "tool_result"]
         texts = content[len(results) :]
         if content[: len(results)] != results or not all(
-            set(b) == {"type", "text"} and isinstance(b["text"], str) for b in texts
+            set(b) == {"type", "text"} and b["type"] == "text" and isinstance(b["text"], str) for b in texts
         ):
             raise ValueError("Вопрос может содержать только текст и результаты инструментов")
         if [b.get("tool_use_id") for b in results] != calls:
@@ -195,17 +195,22 @@ def check_messages(messages: Any) -> list[dict[str, Any]]:  # noqa: ANN401 — r
 
 
 def tool_calls(content: list[Any]) -> list[str]:
-    """The ids of the tool calls of an assistant turn; the tools are the assistant's five, the ids differ."""
-    known = {tool["name"] for tool in TOOLS}
+    """The ids of the tool calls of an assistant turn, in order. The ids differ; the turn holds no tool results.
+
+    The other blocks (text, thinking) and the names of the tools pass as the model returned them.
+    """
     ids: list[str] = []
+    seen: set[str] = set()
     for block in content:
-        if not isinstance(block, dict):
+        if not isinstance(block, dict) or block.get("type") == "tool_result":
             raise ValueError("Ответ помощника в разговоре повреждён")
         if block.get("type") != "tool_use":
             continue
-        if block.get("name") not in known or not isinstance(block.get("id"), str) or block["id"] in ids:
+        call = block.get("id")
+        if not isinstance(call, str) or call in seen:
             raise ValueError("Ответ помощника в разговоре повреждён")
-        ids.append(block["id"])
+        seen.add(call)
+        ids.append(call)
     return ids
 
 

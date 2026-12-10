@@ -294,6 +294,12 @@ Projects on the server:
   project until an edit or a reopening: room freed from another device is not noticed (`web/src/project/sync.ts`,
   the `blocked` set). Found by the review of decision 227.
 
+The assistant:
+
+- A tool result cut by the interface at 60,000 UTF-16 units can end on half of a character outside the basic
+  plane (`web/src/assistant/tools.ts`, `result`); the server takes it and the model call fails on its encoding.
+  Found by the review of decision 229; not fixed there.
+
 Tests:
 
 - 2026-12-10: two e2e tests fail on a machine under processor load and pass on a quiet one (`make e2e`: 130
