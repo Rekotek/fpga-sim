@@ -4686,7 +4686,7 @@ keep its promise ("a single waiter without jobs gets a slot no later than the en
   refused. The rule now (the author's choice): one owner runs one testbench at a time
   (`testbenches_per_owner`); the next one waits in the queue, also while a slot is free, and runs when the first
   ends. A build or a check of the same owner still takes the free slot, as decision 165 wanted. The model: 8 of
-  8. What stays: two owners, each with a testbench, hold both slots for 93 s. Rejected by the author: one slot
+  8. The limit is per owner: it does not bound the testbenches of different owners. Rejected by the author: one slot
   of the two for all testbenches (testbenches of different learners would run one by one); a queue wait of 95 s
   (Cloudflare cuts a response after 100 s).
 - **One owner has at most 8 jobs running and waiting** (`jobs_per_owner`). The next request gets 429
