@@ -2498,6 +2498,8 @@ Fixed:
 
 ### 127. Projects on the server: limits, request checks, trash
 
+> **Changed later.** Decision 227: an erased project loses the records of its deleted files too, and an account has a byte quota that can erase the oldest trash before its 30 days end.
+
 2026-11-20. Stage 3 of accounts (sections 3.2–3.6 of `docs/tz-accounts.md`). The task names the
 operations and the values but not these details.
 
@@ -2982,6 +2984,8 @@ write only `LVCMOS33` and get no notes.
 
 ### 165. Fair job queue
 
+> **Changed later.** Extended by decision 228: owners take turns by the last slot they got, one owner has at most 8 jobs and one running testbench.
+
 2026-11-21. The author asked to close an item of decision 95: one key or one account can take both
 job slots with endless testbenches, and the others wait up to 60 s and get `BUSY`.
 
@@ -3459,6 +3463,8 @@ switch; Option + drag); the design is in `docs/superpowers/specs/2026-11-29-part
   `cell(x, y)` gives the center of a field cell.
 
 ### 188. The assistant question check: TypeSafe Jev before the model
+
+> **Changed later.** Decision 229 narrows "What the check does not see": tool results are taken only as the answer to the tool calls of the assistant turn before them.
 
 2026-11-29. The author asked for a barrier in front of the assistant: a question with a prompt injection, a
 question not about the board and the open project, or an order such as "delete everything and the archive from the
@@ -4364,6 +4370,8 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 
 ### 220. Builds without an account: a guest by address on check, build and the build files
 
+> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running.
+
 2026-12-07. Plan step 6 (hackathon plan section 5).
 
 - **Why.** A public visitor of the agent lab chats on their own provider key, but builds need the build server; so
@@ -4725,7 +4733,8 @@ The author chose to narrow the shape of the conversation and not to change the p
 - A result is a string of at most 64,000 characters with the fields `type`, `tool_use_id`, `content` and,
   optionally, `is_error`; a text block has `type` and `text`. The interface cuts a result at 60,000 characters. A longer
   result gets 413 `ASSISTANT_TOO_LONG`, another shape 400 with the reason `conversationInvalid`: codes the
-  interface already shows.
+  interface already shows. The number of calls in one turn is not bounded, so the text of all results of a
+  conversation is bounded by the 1 MB of the request body, as before.
 - The tool calls of an assistant turn have different ids, and the turn holds no tool results. The names of the
   tools are not checked: a name the model made up must not make a real conversation invalid (the interface
   answers such a call with an error result), and a forged name gives nothing a forged text does not.

@@ -173,10 +173,11 @@ def test_результаты_инструментов_только_в_отве�
     with pytest.raises(ValueError, match="длин"):
         check_messages(conversation(two, [result("a"), result("b", "x" * 64_001)]))
     # Thousands of calls are checked in linear time (the check runs in the event loop).
-    many = [use(str(i)) for i in range(7000)]
+    # A search of each id among the earlier ones takes tens of seconds here; the bound leaves room for a loaded machine.
+    many = [use(str(i)) for i in range(50_000)]
     started = time.monotonic()
-    check_messages(conversation(many, [result(str(i)) for i in range(7000)]))
-    assert time.monotonic() - started < 0.1
+    check_messages(conversation(many, [result(str(i)) for i in range(50_000)]))
+    assert time.monotonic() - started < 2
 
 
 def test_тестовая_модель() -> None:
