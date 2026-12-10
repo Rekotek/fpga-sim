@@ -4605,7 +4605,7 @@ and 43 made project parsing linear; these four paths were not covered by their t
   `test_structure_bytes_counts_what_is_outside_strings`, the bodies of small values and the cut file list in `test_project_too_large`, and a design with a
   4,097-bit port through the build container in `test_unexpected_inputs_get_json_errors`. Before the fix the
   first and the third ran for minutes.
-- **Checked.** `make check`, apart from the load-dependent lab test of `docs/progress.md`. Over HTTP on the
+- **Checked.** `make check` (its e2e stage on a quiet machine: two tests depend on load, `docs/progress.md`). Over HTTP on the
   local server, in the container (2026-12-10): `/v1/health` waited at most 61 ms behind any of nine bodies, three
   runs each (the worst refused bodies, bodies at the edge of the body check, honest 2 MB projects), and 21–58 ms
   behind a small honest project; the four inputs answer in 0.02–1.1 s. The course:
