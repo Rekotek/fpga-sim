@@ -199,7 +199,10 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 
 - **2026-12-10. The assistant conversation** (decision 229, a finding of the security check): tool results are
   taken only as the answer to the tool calls of the assistant turn before them, as strings of at most 64,000
-  characters. Needs `make deploy-server`.
+  characters. Reviewed by a second agent (Codex): two defects of the new check fixed (the type of a text block
+  was not compared; a tool name that is not a string gave 500). Checked: `make check`; the end-to-end test of
+  the assistant runs a conversation with tools in a browser against the new check. Needs `make deploy-server`.
+  Postponed: "Open: deferred", The assistant.
 
 ## Deployments
 
