@@ -64,10 +64,10 @@ class FairSlots:
 
     A free slot is taken at once. A freed slot goes first to an owner who has no jobs running now; among those,
     to the owner who got a slot longest ago (one who has no job running or waiting counts as never served and
-    goes first), and among equals to whoever queued earlier. On an idle server one owner takes all the slots, but does not hold them while other owners
-    wait, and owners that keep a backlog get slots in turn with the others. One owner has at most per_owner jobs
-    running and waiting (0: no limit). The owner is the key or the account, as with the per-minute limits
-    (decision 121).
+    goes first), and among equals to whoever queued earlier. On an idle server one owner takes all the slots,
+    but does not hold them while other owners wait, and owners that keep a backlog get slots in turn with the
+    others. One owner has at most per_owner jobs running and waiting (0: no limit). The owner is the key or the
+    account, as with the per-minute limits (decision 121).
     """
 
     def __init__(self, capacity: int, guests_at_once: int = 0, guests_waiting: int = 0, per_owner: int = 0) -> None:
