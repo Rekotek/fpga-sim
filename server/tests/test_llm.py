@@ -4,6 +4,7 @@ Messages API, the settings, the dollar counts and the operation with the scripte
 from __future__ import annotations
 
 import json
+import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any
@@ -282,6 +283,29 @@ def test_отказы_лаборатории(test_root: Path) -> None:
     env.service.lab_model = None
     off = chat(env, QUESTION)
     assert off.status_code == 503 and "off" in off.text
+
+
+def test_расход_вызова_лаборатории_по_исходам(test_root: Path) -> None:
+    """Decision 232: an error answer is free, a call that may have been paid counts at its estimate."""
+    env = lab_env(test_root)
+    usage = env.service.lab_usage
+    assert chat(env, [{"role": "user", "content": "#fail"}]).status_code == 502
+    assert usage.dollars_today("key:tester") == 0.0
+    assert chat(env, [{"role": "user", "content": "#fail #paid"}]).status_code == 502
+    # At least the most the model may answer: 8,000 output tokens at $10 a million.
+    assert usage.dollars_today("key:tester") > 0.08
+    spent = usage.dollars_today("key:tester")
+    assert chat(env, QUESTION).status_code == 200
+    assert usage.dollars_today("key:tester") == pytest.approx(spent + 0.0005)
+
+    def broken(*_: object) -> int:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    calls = len(usage.report(1))
+    env.service.lab_usage.reserve = broken  # type: ignore[method-assign]
+    refused = chat(env, QUESTION)
+    assert refused.status_code == 502 and "spend record" in refused.text
+    assert len(usage.report(1)) == calls and usage.dollars_today("key:tester") == pytest.approx(spent + 0.0005)
 
 
 def test_вызовы_в_полёте(test_root: Path) -> None:

@@ -131,7 +131,28 @@ class Reply(NamedTuple):
 
 
 class ModelFailed(Exception):  # noqa: N818 — the name states what happened
-    """The model call failed; the text is short and safe to show."""
+    """The model call failed; the text is short and safe to show.
+
+    `maybe_paid`: the request may have reached the model and been paid without an answer here (the wait ran out, or
+    the answer could not be read). An error answer of the service and a connection that was not made cost nothing.
+    """
+
+    def __init__(self, text: str, maybe_paid: bool = False) -> None:
+        super().__init__(text)
+        self.maybe_paid = maybe_paid
+
+
+def failure(e: Exception, status: str, no_connection: str, client: str) -> ModelFailed:
+    """The SDK's error as ModelFailed; the three texts are the caller's (the assistant's are Russian)."""
+    from anthropic import APIConnectionError, APIStatusError, APITimeoutError
+
+    if isinstance(e, APIStatusError):
+        return ModelFailed(status.format(e.status_code))
+    if isinstance(e, APITimeoutError):  # a kind of connection error: the request was sent, the answer did not come
+        return ModelFailed(no_connection, maybe_paid=True)
+    if isinstance(e, APIConnectionError):
+        return ModelFailed(no_connection)
+    return ModelFailed(client.format(type(e).__name__), maybe_paid=True)
 
 
 class Model(Protocol):
@@ -260,7 +281,7 @@ class FakeModel:
         question = last_text(messages)
         usage = Usage(100, 20, 0, 0)
         if question is not None and "#сбой" in question:
-            raise ModelFailed("тестовый сбой")
+            raise ModelFailed("тестовый сбой", maybe_paid="#оплачен" in question)
         if question is not None and "#все" in question:
             content = [
                 {"type": "tool_use", "id": f"fake_{name}", "name": name, "input": tool_input}
@@ -311,13 +332,11 @@ class AnthropicModel:
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
             )
-        except errors.APIStatusError as e:
-            raise ModelFailed(f"сервис модели ответил {e.status_code}") from e
-        except errors.APIConnectionError as e:
-            raise ModelFailed("нет связи с сервисом модели") from e
         except errors.AnthropicError as e:
             # Any other failure of the SDK (a reply it cannot read) is the model service's, not the server's.
-            raise ModelFailed(f"ошибка клиента модели: {type(e).__name__}") from e
+            raise failure(
+                e, "сервис модели ответил {}", "нет связи с сервисом модели", "ошибка клиента модели: {}"
+            ) from e
         spent = attempts(response.usage, self.settings.model, response.model)
         usage = Usage(*(sum(column) for column in zip(*(u for _, u in spent), strict=True)))
         content = [block.model_dump(mode="json", exclude_none=True) for block in response.content]

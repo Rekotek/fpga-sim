@@ -14,7 +14,7 @@ import time
 import uuid
 from typing import Any, NamedTuple, Protocol
 
-from .assistant import FALLBACK_BETA, ModelFailed, Reply, attempts
+from .assistant import FALLBACK_BETA, ModelFailed, Reply, attempts, failure
 from .config import LlmSettings
 from .usage import Usage
 
@@ -231,7 +231,7 @@ class FakeLabModel:
         results = [b for b in last if b.get("type") == "tool_result"]
         question = " ".join(str(b.get("text", "")) for b in last if b.get("type") == "text")
         if "#fail" in question:
-            raise ModelFailed("test failure")
+            raise ModelFailed("test failure", maybe_paid="#paid" in question)
         script = self.scripted(request)
         if script is not None:
             if not results:
@@ -277,12 +277,10 @@ class AnthropicLabModel:
                 cache_control={"type": "ephemeral"},
                 **extra,
             )
-        except errors.APIStatusError as e:
-            raise ModelFailed(f"the model service answered {e.status_code}") from e
-        except errors.APIConnectionError as e:
-            raise ModelFailed("no connection to the model service") from e
         except errors.AnthropicError as e:
-            raise ModelFailed(f"model client error: {type(e).__name__}") from e
+            raise failure(
+                e, "the model service answered {}", "no connection to the model service", "model client error: {}"
+            ) from e
         spent = attempts(response.usage, request.model, response.model)
         usage = Usage(*(sum(column) for column in zip(*(u for _, u in spent), strict=True)))
         # Thinking blocks (the progress notes of between_tools) have no place in the OpenAI format.

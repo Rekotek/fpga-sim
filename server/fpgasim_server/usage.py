@@ -3,13 +3,17 @@
 The counts live in their own SQLite file, <data_dir>/assistant/usage.db, not in the account database:
 they are a spend counter, and the account database keeps a strict schema with backup restore.
 One row per UTC day, owner (Principal.limit_id) and model; each call adds to its row.
+
+A call in flight has a row in `reserved` (decision 232): an estimate of what it can cost, written before the
+model is called and counted toward the limits. When the call ends, the row is deleted: together with the write of
+the real counts, or of the estimate when the call may have been paid without an answer, or alone when it was free.
 """
 
 from __future__ import annotations
 
 import os
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,6 +46,36 @@ CREATE TABLE IF NOT EXISTS usage (
 )
 """
 
+RESERVED = """
+CREATE TABLE IF NOT EXISTS reserved (
+    id INTEGER PRIMARY KEY,
+    day TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    model TEXT NOT NULL,
+    input INTEGER NOT NULL,
+    output INTEGER NOT NULL,
+    cache_read INTEGER NOT NULL,
+    cache_write INTEGER NOT NULL
+)
+"""
+
+UPSERT = (
+    "ON CONFLICT (day, owner, model) DO UPDATE SET "
+    "input = input + excluded.input, output = output + excluded.output, "
+    "cache_read = cache_read + excluded.cache_read, cache_write = cache_write + excluded.cache_write"
+)
+ADD = f"INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?, ?) {UPSERT}"
+# The WHERE keeps ON CONFLICT from being read as a join condition of the SELECT.
+ADD_RESERVED = (
+    "INSERT INTO usage SELECT day, owner, model, input, output, cache_read, cache_write FROM reserved "
+    f"WHERE id = ? {UPSERT}"
+)
+# The counts and the calls in flight of a day, as rows of one shape.
+BOTH = (
+    "(SELECT day, owner, model, input, output, cache_read, cache_write FROM usage "
+    "UNION ALL SELECT day, owner, model, input, output, cache_read, cache_write FROM reserved)"
+)
+
 
 class Usage(NamedTuple):
     input: int
@@ -72,6 +106,7 @@ class UsageStore:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self._db() as conn:
             conn.execute(SCHEMA)
+            conn.execute(RESERVED)
         os.chmod(path, 0o600)
 
     @contextmanager
@@ -88,17 +123,54 @@ class UsageStore:
 
     def add(self, owner: str, model: str, usage: Usage) -> None:
         with self._db() as conn:
-            conn.execute(
-                "INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (day, owner, model) DO UPDATE SET "
-                "input = input + excluded.input, output = output + excluded.output, "
-                "cache_read = cache_read + excluded.cache_read, cache_write = cache_write + excluded.cache_write",
-                (self.day(), owner, model, *usage),
+            conn.execute(ADD, (self.day(), owner, model, *usage))
+
+    def reserve(self, owner: str, model: str, estimate: Usage) -> int:
+        """Writes the estimate of a call that is about to start; returns its id for `settle`."""
+        with self._db() as conn:
+            cursor = conn.execute(
+                "INSERT INTO reserved (day, owner, model, input, output, cache_read, cache_write) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (self.day(), owner, model, *estimate),
             )
+            assert cursor.lastrowid is not None
+            return cursor.lastrowid
+
+    def settle(self, reservation: int, owner: str, spent: Iterable[tuple[str, Usage]] | None) -> None:
+        """Ends a call in flight in one transaction: the reservation goes, the counts `spent` are added.
+
+        `spent` is the real counts by model; an empty one for a call that cost nothing; None for a call that may have
+        been paid without an answer: then the estimate itself is counted, on the day it was reserved.
+        """
+        with self._db() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if spent is None:
+                    conn.execute(ADD_RESERVED, (reservation,))
+                else:
+                    for model, usage in spent:
+                        conn.execute(ADD, (self.day(), owner, model, *usage))
+                conn.execute("DELETE FROM reserved WHERE id = ?", (reservation,))
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+
+    def count_stale(self) -> int:
+        """Counts the estimates of the calls a stopped server left in flight: whether they were paid is not known.
+
+        The server calls it once at start; the report tool does not.
+        """
+        with self._db() as conn:
+            ids = [int(row[0]) for row in conn.execute("SELECT id FROM reserved")]
+        for reservation in ids:
+            self.settle(reservation, "", None)
+        return len(ids)
 
     def _sum(self, where: str, args: tuple[Any, ...]) -> int:
         with self._db() as conn:
             row = conn.execute(
-                f"SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0) FROM usage WHERE {where}", args
+                f"SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0) FROM {BOTH} WHERE {where}", args
             ).fetchone()
         return int(row[0])
 
@@ -116,7 +188,7 @@ class UsageStore:
         where, args = ("day = ? AND owner = ?", (self.day(), owner)) if owner else ("day = ?", (self.day(),))
         with self._db() as conn:
             rows = conn.execute(
-                f"SELECT model, SUM(input), SUM(output), SUM(cache_read), SUM(cache_write) FROM usage "
+                f"SELECT model, SUM(input), SUM(output), SUM(cache_read), SUM(cache_write) FROM {BOTH} "
                 f"WHERE {where} GROUP BY model",
                 args,
             ).fetchall()

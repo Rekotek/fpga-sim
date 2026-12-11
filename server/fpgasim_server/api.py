@@ -16,10 +16,11 @@ import dataclasses
 import hashlib
 import ipaddress
 import json
+import sqlite3
 import sys
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -42,7 +43,7 @@ from .accounts import (
     new_password,
     verify_login,
 )
-from .assistant import Model, ModelFailed, Reply, check_messages, context, last_text, make_model
+from .assistant import MAX_TOKENS, Model, ModelFailed, Reply, check_messages, context, last_text, make_model
 from .cache import ARTIFACTS, TB_DUMP, BuildCache, TestbenchStore
 from .config import Settings, load_settings
 from .diagnostics import Diagnostic, diag, has_errors, load_gowin_primitives, parse_iverilog, parse_verilator
@@ -176,6 +177,10 @@ class UserChangeRequest(Strict):
     enabled: StrictBool | None = None
 
 
+# A model call is reserved at its request size in bytes divided by this, plus the most the model may answer
+# (decision 232). Three bytes a token is on the high side for English and well above for Russian in UTF-8.
+BYTES_PER_TOKEN = 3
+
 MAX_REV = 2**53  # a revision is an integer that JSON carries exactly and SQLite accepts
 MAX_SYNC_CHANGES = 1000  # changes in one sync request: this many file records a project allows
 
@@ -305,6 +310,7 @@ class Service:
         self.model: Model | None = make_model(a) if self.guard is not None else None
         self.guard_on_failure = a.guard_on_failure  # "block" or "pass"; tests change it here
         self.usage = UsageStore(settings.data_dir / "assistant" / "usage.db", lambda: self.accounts.clock())
+        self.usage.count_stale()  # calls a stopped server left in flight (decision 232)
         # The request models with the file list cut at the limit (bounded_files).
         self.project_models: dict[type[BaseModel], type[Any]] = {
             model: bounded_files(model, settings.limits.max_files) for model in (BuildRequest, TestbenchRequest)
@@ -319,6 +325,7 @@ class Service:
         # the lab does not take the assistant's limits from the students.
         self.lab_model: LabModel | None = make_lab_model(settings.llm)
         self.lab_usage = UsageStore(settings.data_dir / "llm" / "usage.db", lambda: self.accounts.clock())
+        self.lab_usage.count_stale()
         self.lab_pool = ThreadPoolExecutor(settings.limits.llm_calls_at_once, "llm")
         self.lab_calls: dict[str, int] = {}
 
@@ -482,6 +489,29 @@ class Service:
             or self.usage.tokens_today_total() >= limits.assistant_tokens_per_day_total
         ):
             raise ApiError(429, "ASSISTANT_LIMIT", "Дневной лимит помощника исчерпан, он обновится в 00:00 UTC")
+
+    @staticmethod
+    def reserve(store: UsageStore, owner: str, model: str, estimate: Usage, code: str, text: str) -> int:
+        """Writes the estimate of a model call before the call (decision 232). No record means no call: a counter
+        that cannot be written would let the daily limits never trip."""
+        try:
+            return store.reserve(owner, model, estimate)
+        except sqlite3.Error:
+            raise ApiError(502, code, text) from None
+
+    @staticmethod
+    def settle(
+        store: UsageStore,
+        reservation: int,
+        owner: str,
+        spent: Iterable[tuple[str, Usage]] | None,
+        record: dict[str, Any],
+    ) -> None:
+        """Ends a reserved call (UsageStore.settle). A failed write leaves the reservation, and it stays counted."""
+        try:
+            store.settle(reservation, owner, spent)
+        except sqlite3.Error as e:
+            record["usageWrite"] = f"failed: {type(e).__name__}"
 
     async def read_body[M: BaseModel](self, request: Request, max_body: int, model: type[M]) -> M:
         """A project-sized body, read and parsed: not more than PARSES_AT_ONCE requests at a time, parsed in a thread.
@@ -1334,25 +1364,37 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                             return verdict
                 return model.call(messages, language)
 
+            # The limits are read again and the estimate is written with no await in between: the calls of other
+            # owners that started while this request was read are counted (decision 232).
+            service.assistant_allowed(owner)
+            size = len(json.dumps(messages, ensure_ascii=False).encode())
+            estimate = Usage(size // BYTES_PER_TOKEN, MAX_TOKENS, 0, 0)
+            reservation = service.reserve(
+                service.usage, owner, model.name, estimate, "ASSISTANT_FAILED", "Помощник не ответил: учёт не записан"
+            )
+            # What the call cost: nothing until the model is known to have been reached; None is "the estimate".
+            cost: Iterable[tuple[str, Usage]] | None = None
             service.assistant_owners.add(owner)
             try:
                 loop = asyncio.get_running_loop()
                 result = await loop.run_in_executor(service.assistant_pool, checked_call)
+                cost = () if isinstance(result, Verdict) else result.spent or ((result.model, result.usage),)
             except GuardFailed as e:
+                cost = ()
                 raise ApiError(
                     502, "ASSISTANT_FAILED", f"Проверка вопроса не ответила: {e}", reason="assistantCheckFailed"
                 ) from None
             except ModelFailed as e:
+                cost = None if e.maybe_paid else ()
                 raise ApiError(502, "ASSISTANT_FAILED", f"Помощник не ответил: {e}") from None
             finally:
+                # Any other way out (the request was dropped while the model worked) counts the estimate.
                 service.assistant_owners.discard(owner)
+                service.settle(service.usage, reservation, owner, cost, record)
             if isinstance(result, Verdict):
                 text = "Вопрос не о проекте и не о ПЛИС" if result.reason == "assistantOffTopic" else "Вопрос отклонён"
                 raise ApiError(422, "ASSISTANT_DECLINED", text, reason=result.reason)
             reply = result
-            # A refusal fallback runs two models in one call: each model's tokens go to its own row.
-            for model_name, spent in reply.spent or ((reply.model, reply.usage),):
-                service.usage.add(principal.limit_id, model_name, spent)
             usage: Usage = reply.usage
             record.update(
                 model=reply.model,
@@ -1434,18 +1476,30 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 raise ApiError(429, "RATE_LIMITED", "Too many model calls in flight; wait for the running ones.")
             if sum(service.lab_calls.values()) >= limits.llm_calls_at_once:
                 raise ApiError(503, "BUSY", "The lab's model is busy; try again in a minute.")
+            # The estimate is written before the call, with no await since the limits were read (decision 232).
+            estimate = Usage(len(body) // BYTES_PER_TOKEN, llm.max_tokens, 0, 0)
+            reservation = service.reserve(
+                service.lab_usage,
+                owner,
+                lab_request.model,
+                estimate,
+                "LLM_FAILED",
+                "The lab's model did not answer: the spend record could not be written.",
+            )
+            cost: Iterable[tuple[str, Usage]] | None = None  # None is "the estimate": any way out not named below
             service.lab_calls[owner] = service.lab_calls.get(owner, 0) + 1
             try:
                 loop = asyncio.get_running_loop()
                 reply = await loop.run_in_executor(service.lab_pool, model.call, lab_request)
+                cost = reply.spent or ((reply.model, reply.usage),)
             except ModelFailed as e:
+                cost = None if e.maybe_paid else ()
                 raise ApiError(502, "LLM_FAILED", f"The lab's model did not answer: {e}") from None
             finally:
                 service.lab_calls[owner] -= 1
                 if not service.lab_calls[owner]:
                     del service.lab_calls[owner]
-            for model_name, spent in reply.spent or ((reply.model, reply.usage),):
-                service.lab_usage.add(owner, model_name, spent)
+                service.settle(service.lab_usage, reservation, owner, cost, record)
             usage: Usage = reply.usage
             record.update(
                 model=reply.model,
