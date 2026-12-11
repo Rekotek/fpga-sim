@@ -158,6 +158,8 @@ and that its revisions are invalid (section 4.4).
 - The session token is 32 random bytes in base64url, like a key. The database holds its SHA-256.
 - A session is valid for 90 days from the last request. `last_used` is updated at most once a
   minute.
+- An account keeps its 20 newest sessions: a new sign-in deletes the older ones. The daily job
+  deletes the sessions past their term (decision 233).
 - The browser stores the token in `localStorage` under the name `fpgasim.session` and sends it in
   the header `Authorization: Bearer <token>`, like a key. Cookies are not used: the static files and
   the server are at different addresses.
@@ -406,8 +408,8 @@ changes the files, and counts it anew from the file records after a start.
 
 A log line (section 8.7 of `tz-v1.md`) gets the field `auth` (`session`, `key` or `null`). The field
 `owner` is the login or the key owner's name. New values of `op`: `login`, `logout`, `password`,
-`projects`, `sync`, `project-delete`, `admin-…`; lines of the daily job are `trash-purge` and
-`backup`. For `sync`, the field `projectBytes` is the size of the changes sent. Passwords, tokens
+`projects`, `sync`, `project-delete`, `admin-…`; lines of the daily job are `session-purge`,
+`trash-purge` and `backup`. For `sync`, the field `projectBytes` is the size of the changes sent. Passwords, tokens
 and file content do not go into the log. A failed sign-in writes the login from the request into
 the field `login`, not into `owner`.
 

@@ -37,6 +37,7 @@ import {
   encodeText,
   folderPathWanted,
   importFiles,
+  MAX_ARCHIVE_FILE_BYTES,
   readArchive,
   writeArchive,
   MAX_FILES,
@@ -3133,6 +3134,10 @@ const archiveName = (file: File): string => file.name.replace(/\.zip$/i, "") || 
 // "Upload archive": a new project from the files of a .zip archive.
 export async function importArchive(file: File): Promise<void> {
   let imported: Imported;
+  if (file.size > MAX_ARCHIVE_FILE_BYTES) {
+    report(null, t("transfer.archiveTooLarge", { file: file.name, megabytes: MAX_ARCHIVE_FILE_BYTES / 1024 / 1024 }));
+    return;
+  }
   try {
     imported = readArchive(new Uint8Array(await file.arrayBuffer()), file.name);
   } catch {

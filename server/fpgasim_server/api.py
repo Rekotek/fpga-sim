@@ -302,7 +302,7 @@ class Service:
         self.guest_day = ""
         self.guest_builds: dict[str, int] = {}
         self._inflight: dict[str, asyncio.Future[dict[str, Any]]] = {}
-        self._purged_day: str | None = None  # day (UTC) of the last trash cleanup
+        self._purged_day: dict[str, str] = {}  # the day (UTC) each daily cleanup last ran without a failure
         # The assistant (decision 175): None when it is off or has no key; tests put a fake model here.
         # The question check (decision 188): None when it is on without a key, and then the assistant is off.
         a = settings.assistant
@@ -625,16 +625,20 @@ class Service:
         records: list[dict[str, Any]] = []
         day = datetime.fromtimestamp(self.accounts.clock() / 1000, UTC).strftime("%Y%m%d")
         tasks: list[tuple[str, Callable[[], dict[str, Any]]]] = []
-        if self._purged_day != day:
-            tasks.append(("trash-purge", lambda: {"purged": self.projects.purge_trash()}))
+        # Each cleanup has its own day mark: a failed one repeats at the next check, the other does not.
+        cleanups: dict[str, Callable[[], dict[str, Any]]] = {
+            "session-purge": lambda: {"purged": self.accounts.purge_sessions()},
+            "trash-purge": lambda: {"purged": self.projects.purge_trash()},
+        }
+        tasks += [(op, task) for op, task in cleanups.items() if self._purged_day.get(op) != day]
         tasks.append(("backup", self._backup))
         for op, task in tasks:
             record: dict[str, Any] = {"time": datetime.now(UTC).isoformat(timespec="milliseconds"), "op": op}
             try:
                 record.update(task())
                 record["result"] = "ok"
-                if op == "trash-purge":
-                    self._purged_day = day
+                if op in cleanups:
+                    self._purged_day[op] = day
             except Exception as e:  # noqa: BLE001
                 record["result"] = "INTERNAL"
                 record["error"] = f"{type(e).__name__}: {e}"[:500]
@@ -1589,7 +1593,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 media_type, cache_control = "text/plain; charset=utf-8", "private, max-age=3600"
             else:
                 path = await asyncio.to_thread(service.cache.artifact, build_id, name)
-                media_type, cache_control = ARTIFACTS.get(name, ""), "public, max-age=31536000, immutable"
+                # "private": the files need a credential, so a shared cache (a CDN) must not keep them (decision 233).
+                media_type, cache_control = ARTIFACTS.get(name, ""), "private, max-age=31536000, immutable"
             if path is None:
                 raise ApiError(404, "NOT_FOUND", "Такого файла сборки нет", reason="buildFileMissing")
             record["result"] = "ok"

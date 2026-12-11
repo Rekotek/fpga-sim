@@ -311,6 +311,7 @@ starts with a pointer to a later decision.
 - 230. A link with a key does not replace a session and is saved only after the server accepts it
 - 231. The sign-in limits by address count an IPv6 address by its /64 network
 - 232. A model call is counted at its estimate before the call
+- 233. Smaller items of the security check: the cache header, sessions, the archive
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4860,4 +4861,37 @@ Found by the review of this change by a second agent and fixed: a broken-off ans
 connection that was not made as paid; a request the client refused to build spent the estimate; reservations fell
 out of the limits at midnight. Left as it is ("Open: deferred"): the writes of `usage.db` run on the event loop,
 as the counts did before; a request cancelled while the question check works is counted at the estimate.
+
+### 233. Smaller items of the security check: the cache header, sessions, the archive
+
+2026-12-11. Three low findings of the security check of 2026-12-09, each a small change.
+
+- **`Cache-Control` of the build files** is `private` instead of `public` (spec section 8.3). The files need a
+  credential when guests are off, and `public` lets a CDN rule serve them to anyone. The browser cache works as
+  before; the id is a hash of the sources, so what was exposed was small.
+- **Sessions.** The table `sessions` had no bound: a successful sign-in is not limited, and an expired row was
+  deleted only when its token came in a request. An account now keeps its 20 newest sessions (by last use), and
+  the daily job (`session-purge`) deletes the sessions past their 90 days. 20 is the browsers and devices of one
+  person with room; the 21st sign-in ends the session that was idle the longest.
+- **Archive import.** The interface inflated the whole `.zip` before any limit: 614 KB inflate to 630 MB and
+  freeze or crash the tab. The archive is now unpacked as a stream (`Unzip` of fflate, in pieces of 4 KB), and
+  the limits count the bytes that really come out, not the sizes the archive declares: an entry stops inflating
+  when it passes the file limit of 512 KB; after 2,000 entries or 8 MB the rest is not inflated; an archive file
+  over 32 MB is not read. The entries left out are named in the import report (at most 50 rows from the archive
+  stage; the reason `archive` is new). The bounds are wider than a project (2 MB, 200 files), because files that
+  are not text or have a wrong name are inflated and then left out; a real archive with more than 8 MB of other
+  files before its sources loses the sources that come after the bound. The top folder of the archive is judged
+  by every file, also those left out, so a file left out does not change the paths of the others.
+  The stream reads the entries in the order of the file and not by the central directory: an archive whose
+  central directory hides or renames entries is read by what the file holds.
+
+The first version of the archive change trusted the declared sizes (`unzipSync` with a filter); the review by a
+second agent showed that a stored entry and an understated size passed it. Also from that review: each cleanup of
+the daily job has its own day mark; the place of a new session is made before it is written.
+
+Not done, stays in "Open: deferred": the login of a failed sign-in goes into the log as typed (section 3.7 of the
+accounts spec), so a password typed into the login field by mistake is logged; a change of the section is the
+author's choice. Also the parsing of a job's log and the SQLite writes run on the event loop (a
+job that controls its `result.json` can hold the loop about half a second); the refusal by port width inside the
+job, before compilation.
 

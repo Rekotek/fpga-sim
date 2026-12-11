@@ -290,7 +290,8 @@ def test_examples_build_and_cache(env: Env, example: str) -> None:
     wasm = env.client.get(first["artifacts"]["wasm"], headers=env.auth)
     assert wasm.status_code == 200 and wasm.content[:4] == b"\0asm"
     assert wasm.headers["content-type"] == "application/wasm"
-    assert wasm.headers["cache-control"] == "public, max-age=31536000, immutable"
+    # "private" since decision 233: the files need a credential, a shared cache must not keep them.
+    assert wasm.headers["cache-control"] == "private, max-age=31536000, immutable"
     js = env.client.get(first["artifacts"]["js"], headers=env.auth)
     assert js.status_code == 200 and b"fs_emit_json" in js.content
     assert env.client.get(f"/v1/artifacts/{first['buildId']}/meta.json", headers=env.auth).status_code == 404

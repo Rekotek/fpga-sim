@@ -14,7 +14,8 @@ for everyone are bounded (decision 226); an account has a byte quota, and an era
 its deleted files (decision 227); the job queue serves owners in turn and limits the jobs of one owner (decision
 228); the assistant takes tool results only as the answer to its own tool calls (decision 229); a link with a
 key does not replace a session (decision 230); the sign-in limits by address count an IPv6 address by its
-/64 network (decision 231); a model call is counted at its estimate before the call (decision 232). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
+/64 network (decision 231); a model call is counted at its estimate before the call (decision 232); three smaller items
+(decision 233). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
 `make e2e-prod`), push after, because the decisions name the inputs and the repository is public. Before
 `make deploy-server`: look for accounts over 50 MB in the production database, because such an account loses
 its oldest trashed projects at its first growing sync (decision 227).
@@ -221,6 +222,11 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   answer (the 100 s wait) stays counted at the estimate. Needs `make deploy-server`. Not checked: the real model
   (the tests use the scripted ones); whether the model service bills an error answer or a cut request.
 
+- **2026-12-11. Smaller items of the security check** (decision 233): the build files are
+  `Cache-Control: private`; an account keeps its 20 newest sessions and the
+  daily job deletes expired ones; the archive import does not inflate entries past the limits. Needs
+  `make deploy-server` and `make deploy-web`.
+
 ## Deployments
 
 Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
@@ -314,8 +320,23 @@ Projects on the server:
   project until an edit or a reopening: room freed from another device is not noticed (`web/src/project/sync.ts`,
   the `blocked` set). Found by the review of decision 227.
 
+The server's event loop:
+
+- The parsing of a job's log (`parse_verilator`, `parse_iverilog`, `bind`) and the SQLite reads and writes of the
+  accounts run on the event loop; an 8 MB log costs about half a second, a held write lock up to 10 s. Found by
+  the security check of 2026-12-09 (decision 233 leaves it). Proposed there: `asyncio.to_thread`, as `sync` does.
+
+Import of files:
+
+- Loose files, an upload into an open project and a folder read each file into memory before any size check
+  (`web/src/app/actions.ts`, `arrayBuffer()`); nothing is unpacked there, so the cost is the size of the files
+  chosen. The import report can show two rows with one path. Found by the review of decision 233; not fixed.
+
 Sign-in:
 
+- A failed sign-in writes the login as typed into the log (accounts spec 3.7): a password typed into the login
+  field by mistake is logged in plain text. To log only a login that has an account would hide which unknown
+  logins are tried. Found by the security check of 2026-12-09; the author's choice (decision 233).
 - More than 10 failures for one login lock it for everyone for 15 minutes (accounts spec 3.1): anyone who knows
   a login can keep its owner, an administrator too, out of sign-in and password change; `fpgasim-admin` cannot
   clear the lock (the counter is in process memory). Found by the security check of 2026-12-09; decision 231

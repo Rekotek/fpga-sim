@@ -283,6 +283,9 @@ def schema_problem(conn: sqlite3.Connection) -> str | None:
     return None
 
 
+MAX_SESSIONS = 20  # sessions one account keeps: browsers and devices of one person, with room (decision 233)
+
+
 class LoginGuard:
     """Failed-login counters in process memory (section 3.1)."""
 
@@ -403,12 +406,26 @@ class AccountStore:
             row = conn.execute("SELECT password, enabled FROM users WHERE login = ?", (login,)).fetchone()
             if row is None or not row["enabled"] or (password_hash is not None and row["password"] != password_hash):
                 return None
+            # An account keeps its newest sessions (decision 233): a sign-in in a loop does not grow the table. The
+            # place of the new session is made first, so that the new one is never the one that goes.
+            conn.execute(
+                "DELETE FROM sessions WHERE login = ? AND token_sha256 NOT IN ("
+                "SELECT token_sha256 FROM sessions WHERE login = ? ORDER BY last_used DESC, created DESC, rowid DESC "
+                "LIMIT ?)",
+                (login, login, MAX_SESSIONS - 1),
+            )
             conn.execute(
                 "INSERT INTO sessions (token_sha256, login, created, last_used) VALUES (?, ?, ?, ?)",
                 (hash_token(token), login, now, now),
             )
             conn.execute("UPDATE users SET last_login = ? WHERE login = ?", (now, login))
         return token
+
+    def purge_sessions(self) -> int:
+        """Deletes the sessions past their term (the daily task); returns how many. Until now an expired session
+        was deleted only when its token came in a request."""
+        with self._db() as conn:
+            return conn.execute("DELETE FROM sessions WHERE last_used <= ?", (self.clock() - self.session_ms,)).rowcount
 
     def session(self, token: str) -> Session | None:
         """A valid session by token. An expired session is deleted."""
