@@ -615,6 +615,7 @@
   "transfer.reason.count": "больше 200 файлов",
   "transfer.reason.total": "проект больше 2 МБ",
   "transfer.close": "Закрыть",
+  "transfer.archiveTooLarge": "Архив {file} больше {megabytes} МБ: проект такого размера не бывает.",
   "transfer.badArchive": "Файл {file} не читается как архив .zip.",
   "transfer.emptyArchive": "В архиве {file} нет файлов, которые можно взять в проект.",
   "transfer.nothing": "Среди этих файлов нет таких, которые можно взять в проект.",

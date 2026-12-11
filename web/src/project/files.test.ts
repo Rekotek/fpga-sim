@@ -133,3 +133,23 @@ test("имя файла выгрузки без запретных знаков"
   expect(downloadName('a/b:c*"d', "-changed.zip")).toBe("a_b_c_d-changed.zip");
   expect(downloadName("  ", ".zip")).toBe("project.zip");
 });
+
+test("архив: слишком большие записи не распаковываются и названы среди не взятых (решение 233)", () => {
+  // 64 MB of zeros pack into about 60 KB: the entry is left out by its declared size, before it is inflated.
+  const bomb = zipSync({ "top.v": bytes("module top; endmodule\n"), "big.v": new Uint8Array(64 * 1024 * 1024) });
+  expect(bomb.length).toBeLessThan(200 * 1024);
+  const started = performance.now();
+  const result = readArchive(bomb, "lesson.zip");
+  expect(performance.now() - started).toBeLessThan(200);
+  expect(result.files.map((f) => f.path)).toEqual(["top.v"]);
+  expect(result.skipped).toEqual([{ path: "big.v", reason: "size" }]);
+
+  // Many entries under the file limit: the archive inflates only up to its own bound, the rest is named.
+  const many: Record<string, Uint8Array> = {};
+  for (let i = 0; i < 40; i++) many[`lesson/f${String(i).padStart(2, "0")}.v`] = new Uint8Array(500 * 1024).fill(32);
+  const wide = readArchive(zipSync(many), "lesson.zip");
+  expect(wide.files.length).toBe(4); // 2 MB of project
+  const reasons = wide.skipped.map((s) => s.reason);
+  expect(reasons.filter((r) => r === "total").length).toBe(36);
+  expect(wide.skipped.every((s) => !s.path.startsWith("lesson/"))).toBe(true);
+});

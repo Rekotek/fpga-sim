@@ -615,6 +615,7 @@
   "transfer.reason.count": "more than 200 files",
   "transfer.reason.total": "project larger than 2 MB",
   "transfer.close": "Close",
+  "transfer.archiveTooLarge": "Archive {file} is over {megabytes} MB: a project is never that large.",
   "transfer.badArchive": "File {file} cannot be read as a .zip archive.",
   "transfer.emptyArchive": "Archive {file} has no files that can be added to the project.",
   "transfer.nothing": "None of these files can be added to the project.",

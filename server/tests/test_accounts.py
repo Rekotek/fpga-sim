@@ -16,6 +16,7 @@ import pytest
 from conftest import Env, load_project
 from fpgasim_server import admin
 from fpgasim_server.accounts import (
+    MAX_SESSIONS,
     SCHEMA_VERSION,
     AccountsError,
     AccountStore,
@@ -708,3 +709,26 @@ def test_invalid_logins_share_one_failure_counter(acc: Env) -> None:
         assert login_response(acc, name, "wrong-password").status_code == 401
     assert all(len(key) < 64 for key in acc.service.login_guard._failures)
     assert len(acc.service.login_guard._failures) == 2
+
+
+# --- Smaller items of the security check (decision 233) ------------------------------------------
+
+
+def test_account_keeps_its_newest_sessions_and_expired_ones_are_purged(acc: Env) -> None:
+    password = acc.add_user("misha")
+    other = acc.login("olya", acc.add_user("olya"))
+    first = acc.login("misha", password)
+    for _ in range(MAX_SESSIONS):
+        last = acc.login("misha", password)
+    with acc.service.accounts.db() as conn:
+        counts = dict(conn.execute("SELECT login, COUNT(*) FROM sessions GROUP BY login").fetchall())
+    assert counts == {"misha": MAX_SESSIONS, "olya": 1}
+    # The oldest session of the account gave its place; the newest and the other account's work.
+    assert acc.client.get("/v1/info", headers=first).status_code == 401
+    assert acc.client.get("/v1/info", headers=last).status_code == 200
+    assert acc.client.get("/v1/info", headers=other).status_code == 200
+    # Sessions past their term are deleted by the daily task, not only when their token comes.
+    assert acc.service.accounts.purge_sessions() == 0
+    acc.clock.now += 91 * 24 * 3600 * 1000
+    assert acc.service.accounts.purge_sessions() == MAX_SESSIONS + 1
+    assert acc.service.accounts.purge_sessions() == 0

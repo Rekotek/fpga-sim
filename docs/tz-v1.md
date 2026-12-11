@@ -1185,7 +1185,7 @@ Response (code 200 even for a failed build):
 
 `status`: `ok` or `failed`. With `failed` there is no `artifacts` field, and `resolved` is filled as far as possible (for example, the list of candidates for `TOP_AMBIGUOUS` is in the message's `args`).
 
-**`GET /v1/artifacts/{buildId}/{name}`** is a build file. The header is `Cache-Control: public, max-age=31536000, immutable`. The host fetches both files with `fetch` using the key; `sim.mjs` is loaded as a module through a temporary address (a Blob URL).
+**`GET /v1/artifacts/{buildId}/{name}`** is a build file. The header is `Cache-Control: private, max-age=31536000, immutable` (`private` since decision 233: the files need a credential, so a shared cache must not keep them). The host fetches both files with `fetch` using the key; `sim.mjs` is loaded as a module through a temporary address (a Blob URL).
 
 **`POST /v1/testbench`**
 

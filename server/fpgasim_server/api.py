@@ -626,6 +626,7 @@ class Service:
         day = datetime.fromtimestamp(self.accounts.clock() / 1000, UTC).strftime("%Y%m%d")
         tasks: list[tuple[str, Callable[[], dict[str, Any]]]] = []
         if self._purged_day != day:
+            tasks.append(("session-purge", lambda: {"purged": self.accounts.purge_sessions()}))
             tasks.append(("trash-purge", lambda: {"purged": self.projects.purge_trash()}))
         tasks.append(("backup", self._backup))
         for op, task in tasks:
@@ -1589,7 +1590,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 media_type, cache_control = "text/plain; charset=utf-8", "private, max-age=3600"
             else:
                 path = await asyncio.to_thread(service.cache.artifact, build_id, name)
-                media_type, cache_control = ARTIFACTS.get(name, ""), "public, max-age=31536000, immutable"
+                # "private": the files need a credential, so a shared cache (a CDN) must not keep them (decision 233).
+                media_type, cache_control = ARTIFACTS.get(name, ""), "private, max-age=31536000, immutable"
             if path is None:
                 raise ApiError(404, "NOT_FOUND", "Такого файла сборки нет", reason="buildFileMissing")
             record["result"] = "ok"

@@ -9,6 +9,12 @@ import { CONFIG_FILE } from "./config";
 export const MAX_FILES = 200;
 export const MAX_FILE_BYTES = 512 * 1024;
 export const MAX_PROJECT_BYTES = 2 * 1024 * 1024;
+// What an archive may inflate to before the project limits choose among its files (decision 233): files that are
+// not text or have a wrong name are inflated and then left out, so the room is wider than a project.
+export const MAX_ARCHIVE_BYTES = 4 * MAX_PROJECT_BYTES;
+export const MAX_ARCHIVE_FILES = 10 * MAX_FILES;
+// An archive file over this size is not read at all.
+export const MAX_ARCHIVE_FILE_BYTES = 4 * MAX_ARCHIVE_BYTES;
 
 // Files that a project in a folder takes from disk (decision 96): the design, the binding, memory data
 // and fpgasim.json in the root. The rest in a lesson folder is build output for the board (top.json, top.fs,
@@ -94,8 +100,32 @@ const archiveNoise = (path: string): boolean =>
 // (this is how macOS and Windows pack a folder: lesson.zip with a lesson folder), that folder is stripped from the paths.
 // A project archive where all files are in one subfolder thus comes back with the same paths.
 // An invalid archive is an exception.
+// An entry over the file limit, and entries past the project's size or count, are not inflated: a small archive can
+// hold gigabytes (decision 233). They are reported like the files importFiles leaves out.
 export function readArchive(data: Uint8Array, name = ""): Imported {
-  const raw = unzipSync(data);
+  const left: Skipped[] = [];
+  let inflated = 0;
+  let count = 0;
+  const raw = unzipSync(data, {
+    filter: (file) => {
+      if (file.name.endsWith("/") || archiveNoise(file.name)) return false;
+      const reason =
+        file.originalSize > MAX_FILE_BYTES
+          ? "size"
+          : count >= MAX_ARCHIVE_FILES
+            ? "count"
+            : inflated + file.originalSize > MAX_ARCHIVE_BYTES
+              ? "total"
+              : null;
+      if (reason !== null) {
+        left.push({ path: file.name.replace(/^\/+/, ""), reason });
+        return false;
+      }
+      count += 1;
+      inflated += file.originalSize;
+      return true;
+    },
+  });
   const entries = Object.entries(raw)
     .filter(([path]) => !path.endsWith("/") && !archiveNoise(path))
     .map(([path, bytes]) => ({ path: path.replace(/^\/+/, ""), bytes }));
@@ -104,7 +134,9 @@ export function readArchive(data: Uint8Array, name = ""): Imported {
     first !== undefined &&
     first === name.replace(/\.zip$/i, "") &&
     entries.every((e) => e.path.startsWith(`${first}/`));
-  return importFiles(nested ? entries.map((e) => ({ ...e, path: e.path.slice(first.length + 1) })) : entries);
+  const strip = (path: string): string => (nested ? path.slice(first.length + 1) : path);
+  const imported = importFiles(entries.map((e) => ({ ...e, path: strip(e.path) })));
+  return { files: imported.files, skipped: [...imported.skipped, ...left.map((s) => ({ ...s, path: strip(s.path) }))] };
 }
 
 // A project archive: files as is, in UTF-8, project paths.
