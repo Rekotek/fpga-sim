@@ -13,7 +13,8 @@ Latest work (2026-12-10): fixes after a security check. Four inputs that stopped
 for everyone are bounded (decision 226); an account has a byte quota, and an erased project loses the records of
 its deleted files (decision 227); the job queue serves owners in turn and limits the jobs of one owner (decision
 228); the assistant takes tool results only as the answer to its own tool calls (decision 229); a link with a
-key does not replace a session (decision 230). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
+key does not replace a session (decision 230); the sign-in limits by address count an IPv6 address by its
+/64 network (decision 231); a model call is counted at its estimate before the call (decision 232). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
 `make e2e-prod`), push after, because the decisions name the inputs and the repository is public. Before
 `make deploy-server`: look for accounts over 50 MB in the production database, because such an account loses
 its oldest trashed projects at its first growing sync (decision 227).
@@ -214,6 +215,12 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   counter and the share of the password queue count an IPv6 address by its /64 network. Needs
   `make deploy-server`.
 
+- **2026-12-11. The spend of the models** (decision 232, a finding of the security check): a call of the
+  assistant or of the lab's model is written into `usage.db` at its estimate before the call and counted toward
+  the daily limits while it runs; without the record there is no call; a call that may have been paid without an
+  answer (the 100 s wait) stays counted at the estimate. Needs `make deploy-server`. Not checked: the real model
+  (the tests use the scripted ones); whether the model service bills an error answer or a cut request.
+
 ## Deployments
 
 Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
@@ -320,6 +327,10 @@ Sign-in:
 
 The assistant:
 
+- The counts of the model calls (`usage.db`, decision 232) are read and written on the event loop with a wait
+  of up to 10 s for the SQLite lock, one more write per call than before; `fpgasim-admin … usage` reads the same
+  file. A request cancelled while the question check still works is counted at the estimate of a model call. The
+  estimate leaves out the assistant's system prompt and tools. Found by the review of decision 232; not fixed.
 - A tool result cut by the interface at 60,000 UTF-16 units can end on half of a character outside the basic
   plane (`web/src/assistant/tools.ts`, `result`); the server takes it and the model call fails on its encoding.
   Found by the review of decision 229; not fixed there.

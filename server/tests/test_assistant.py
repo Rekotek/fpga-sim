@@ -808,3 +808,150 @@ def test_сервер_импортирует_только_рабочие_зав�
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 found[node.module.split(".")[0]] = path.name
     assert {name: where for name, where in found.items() if name not in allowed} == {}
+
+
+# --- The estimate of a call is counted before the call (decision 232) ------------------------------
+
+import asyncio  # noqa: E402
+import sqlite3  # noqa: E402
+
+import httpx  # noqa: E402
+from fpgasim_server.assistant import failure  # noqa: E402
+from fpgasim_server.guard import Verdict  # noqa: E402
+
+
+def reserved(store: UsageStore) -> int:
+    with store._db() as conn:  # noqa: SLF001 — the table has no reader of its own
+        return int(conn.execute("SELECT COUNT(*) FROM reserved").fetchone()[0])
+
+
+def test_резерв_расхода_считается_в_лимитах_и_уходит_с_расчётом(tmp_path: Path) -> None:
+    midnight = NOON + DAY_MS // 2
+    now = [midnight - 1000]  # one second before midnight UTC
+    store = UsageStore(tmp_path / "usage.db", lambda: now[0])
+    first = store.reserve("key:a", "claude-sonnet-5-5", Usage(1000, 500, 0, 0))
+    second = store.reserve("key:b", "claude-sonnet-5-5", Usage(2000, 500, 0, 0))
+    assert store.tokens_today("key:a") == 1500 and store.tokens_today_total() == 4000
+    assert store.dollars_today("key:a") == pytest.approx((1000 * 2 + 500 * 10) / 1e6)
+    assert store.report(1) == []  # the report shows what was spent, not what is in flight
+    # The call ends after midnight: the real counts go to the new day, and no day is left with a negative row.
+    yesterday = store.day()
+    now[0] = midnight + 1000
+    assert store.tokens_today_total() == 4000  # a call in flight counts toward the day its answer will land on
+    store.settle(first, "key:a", [("claude-sonnet-5-5", Usage(100, 20, 0, 0)), ("claude-sonnet-5", Usage(7, 1, 0, 0))])
+    assert store.tokens_today("key:a") == 128
+    # A call that may have been paid without an answer: its estimate is counted on the day it was reserved.
+    store.settle(second, "key:b", None)
+    assert store.tokens_today("key:b") == 0
+    rows = {(r["day"], r["owner"], r["model"]): r["input"] + r["output"] for r in store.report(2)}
+    assert rows == {
+        (yesterday, "key:b", "claude-sonnet-5-5"): 2500,
+        (store.day(), "key:a", "claude-sonnet-5-5"): 120,
+        (store.day(), "key:a", "claude-sonnet-5"): 8,
+    }
+    # A free call leaves nothing; what a stopped server left in flight is counted at start.
+    store.settle(store.reserve("key:c", "claude-sonnet-5-5", Usage(9, 9, 0, 0)), "key:c", ())
+    assert store.tokens_today("key:c") == 0 and reserved(store) == 0
+    store.reserve("key:c", "claude-sonnet-5-5", Usage(30, 3, 0, 0))
+    assert UsageStore(store.path, lambda: now[0]).tokens_today("key:c") == 33  # opening the file changes nothing
+    assert reserved(store) == 1 and store.count_stale() == 1
+    assert reserved(store) == 0 and store.tokens_today("key:c") == 33
+    assert all(min(r["input"], r["output"]) >= 0 for r in store.report(2))
+
+
+def estimate_of(messages: list[dict[str, Any]]) -> int:
+    return len(json.dumps(messages, ensure_ascii=False).encode()) // 3 + 16_000
+
+
+def test_расход_вызова_помощника_по_исходам(make_env: Any) -> None:  # noqa: ANN401
+    env = assistant_env(make_env)
+    usage = env.service.usage
+    # An error answer of the model service is free; a call that may have been paid counts at its estimate.
+    assert ask(env, [{"role": "user", "content": "#сбой"}]).status_code == 502
+    assert usage.tokens_today("key:tester") == 0 and reserved(usage) == 0
+    paid = [{"role": "user", "content": "#сбой #оплачен"}]
+    assert ask(env, paid).status_code == 502
+    assert usage.tokens_today("key:tester") == estimate_of(paid) and reserved(usage) == 0
+    # A declined question does not reach the model.
+    env.service.guard = SimpleNamespace(check=lambda *_: Verdict("assistantOffTopic", {}))
+    assert ask(env, QUESTION).status_code == 422
+    assert usage.tokens_today("key:tester") == estimate_of(paid) and reserved(usage) == 0
+
+
+def test_без_записи_резерва_модель_не_вызывается(make_env: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN401
+    env = assistant_env(make_env)
+    calls: list[int] = []
+    real = env.service.model.call
+    monkeypatch.setattr(env.service.model, "call", lambda *a: calls.append(1) or real(*a), raising=False)
+
+    def broken(*_: object) -> int:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(env.service.usage, "reserve", broken)
+    refused = ask(env, QUESTION)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (502, "ASSISTANT_FAILED")
+    assert calls == []
+    monkeypatch.undo()
+    # The answer came and its counts could not be written: the answer is given, the estimate stays counted.
+    monkeypatch.setattr(env.service.usage, "settle", broken)
+    assert ask(env, QUESTION).status_code == 200
+    assert env.service.usage.tokens_today("key:tester") == estimate_of(QUESTION)
+
+
+def test_вызов_в_полёте_виден_лимитам_других(make_env: Any) -> None:  # noqa: ANN401
+    """Two requests at once: the second owner is refused by the server's day while the first call still runs."""
+    env = assistant_env(make_env, assistant_tokens_per_day_total=1000)
+    other = env.login("olya", env.add_user("olya"))
+    started, release = threading.Event(), threading.Event()
+    real = env.service.model.call
+
+    def call(messages: list[dict[str, Any]], language: str) -> Reply:
+        started.set()
+        assert release.wait(10)
+        return real(messages, language)
+
+    env.service.model = SimpleNamespace(name="fake", call=call)
+
+    async def both() -> tuple[int, Any]:
+        transport = httpx.ASGITransport(app=env.client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            body = {"messages": QUESTION, "language": "ru"}
+            first = asyncio.ensure_future(client.post("/v1/assistant", json=body, headers=env.auth))
+            await asyncio.get_running_loop().run_in_executor(None, started.wait, 10)
+            try:
+                second = await client.post("/v1/assistant", json=body, headers=other)
+            finally:
+                release.set()
+            return (await first).status_code, second
+
+    first, second = asyncio.run(both())
+    assert first == 200
+    assert (second.status_code, second.json()["error"]["code"]) == (429, "ASSISTANT_LIMIT")
+    assert env.service.usage.tokens_today_total() == 120 and reserved(env.service.usage) == 0
+
+
+def test_какой_сбой_вызова_модели_мог_быть_оплачен() -> None:
+    import anthropic
+
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+    def connection(cause: Exception, timeout: bool = False) -> Exception:
+        error = (anthropic.APITimeoutError if timeout else anthropic.APIConnectionError)(request=request)
+        error.__cause__ = cause
+        return error
+
+    answered = anthropic.APIStatusError("overloaded", response=httpx.Response(529, request=request), body=None)
+    cases = [
+        (answered, False),  # an error answer of the service
+        (connection(httpx.ConnectError("refused")), False),  # the connection was not made
+        (connection(httpx.ConnectTimeout("slow"), timeout=True), False),
+        (connection(httpx.PoolTimeout("busy"), timeout=True), False),
+        (connection(httpx.ReadTimeout("100 s"), timeout=True), True),  # the request was sent, no answer in time
+        (connection(httpx.ReadError("reset")), True),  # the answer broke off
+        (connection(httpx.RemoteProtocolError("closed")), True),
+        (anthropic.APIResponseValidationError(httpx.Response(200, request=request), body=None), True),
+        (ValueError("Out of range float values are not JSON compliant"), False),  # the client did not send it
+        (TypeError("not serializable"), False),
+    ]
+    for error, paid in cases:
+        assert failure(error, "{}", "связь", "{}").maybe_paid is paid, repr(error)

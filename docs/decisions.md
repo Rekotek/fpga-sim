@@ -310,6 +310,7 @@ starts with a pointer to a later decision.
 - 229. The assistant takes tool results only as the answer to its own tool calls
 - 230. A link with a key does not replace a session and is saved only after the server accepts it
 - 231. The sign-in limits by address count an IPv6 address by its /64 network
+- 232. A model call is counted at its estimate before the call
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4812,4 +4813,51 @@ Not changed: more than 10 failures for one login lock that login for everyone fo
 (section 3.1). Anyone who knows a login can keep its owner out this way. A change (a correct password passes from
 an address without failures, or a delay instead of a lock) is a change of section 3.1 and waits for the author:
 "Open: deferred" in `docs/progress.md`. A network wider than /64 (a /48 of one site) still gives many groups.
+
+### 232. A model call is counted at its estimate before the call
+
+2026-12-11. The assistant and the lab's model relay wrote the spend of a call after its answer (decisions 176 and
+216). The security check of 2026-12-09 named three ways a paid call stayed out of the daily limits: calls in
+flight did not see each other (the lab runs 4 per principal and 8 on the server, so a principal at $2.99 of $3
+could start four calls of the largest size); a failed write of the counts (a full disk) gave 500 after the model
+was paid, and the limits never tripped while the disk stayed full; a call cut by the 100 s wait counted nothing.
+
+- **Reservation.** Before the model is called, the server writes a row into the table `reserved` of the same
+  `usage.db`: the request size in bytes divided by 3 as input tokens, plus the most the model may answer (16,000
+  tokens for the assistant, `max_tokens` of `[llm]` for the lab), under the requested model. The daily limits
+  read the counts plus the reservations. The limits are read and the row is written with no `await` in between.
+  The comparison stays "spent so far is below the limit": the estimate of the call itself is not added, because
+  a long real conversation (a 1 MB body is about 350,000 tokens by this estimate) would be refused early. So the
+  day can end above the limit by about one call, not by all calls in flight. The estimate is not a bound: it
+  leaves out the assistant's system prompt and tool definitions, a second attempt after a refusal and the price
+  of a cache write, so calls that fit by their estimates can together go further. Every call in flight counts
+  toward the current day, also one that started before midnight: its answer is written on the new day.
+- **No record, no call.** If the reservation cannot be written, the model is not called: 502 `ASSISTANT_FAILED`
+  or `LLM_FAILED`, existing codes. A counter that cannot be written no longer lets the limits be skipped.
+- **The end of the call**, one transaction that deletes the reservation and writes:
+  - the real counts by model after an answer, on the day the answer came;
+  - nothing after a way out that cost nothing: the question check declined the question or did not answer, the
+    model service answered with an error status, the connection was not made (the HTTP client's connect error,
+    connect timeout or pool timeout), the client could not build the request (`ValueError`, `TypeError`: a
+    number JSON cannot carry in a tool input);
+  - the estimate itself, on the day it was reserved, when the call may have been paid without an answer: the wait
+    of 100 s for the answer ran out, the answer broke off or could not be read, the request was cancelled while
+    the model worked. This is every way out not named above.
+  If this write fails, the answer is still given, the reservation stays and stays counted (`usageWrite` in the
+  request log), and the write is tried again before the next call. Reservations a stopped server left behind are
+  counted as estimates at the next start; if that write fails, the server starts all the same.
+- The spend report (`fpgasim-admin assistant usage`, `llm usage`) shows the counts, estimates of unanswered
+  calls included, and not the calls in flight.
+
+Assumptions, not checked with the model service: an error answer is not billed; a request whose answer did not
+come in 100 s may be billed. The first decides what is free here: if error answers were counted at the estimate,
+one caller of the shared `judges` key could spend the server's day with requests the service refuses at no cost.
+The estimate is rough on purpose and errs high; a call counted at it spends more of the limit than it cost.
+
+`usage.db` gets a table, not a schema change of the account database; an older image ignores the table.
+
+Found by the review of this change by a second agent and fixed: a broken-off answer was counted as free and a
+connection that was not made as paid; a request the client refused to build spent the estimate; reservations fell
+out of the limits at midnight. Left as it is ("Open: deferred"): the writes of `usage.db` run on the event loop,
+as the counts did before; a request cancelled while the question check works is counted at the estimate.
 
