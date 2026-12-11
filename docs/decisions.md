@@ -309,6 +309,7 @@ starts with a pointer to a later decision.
 - 228. The job queue: owners with a backlog take turns, 8 jobs and one running testbench per owner
 - 229. The assistant takes tool results only as the answer to its own tool calls
 - 230. A link with a key does not replace a session and is saved only after the server accepts it
+- 231. The sign-in limits by address count an IPv6 address by its /64 network
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4786,4 +4787,29 @@ sign-in" opened a key link while signed in to see the key's projects; it now sig
 Rejected by the author: a dialog "Switch to the key from the link?" (one press by habit signs the user out; more
 interface); leaving the order of section 5.1 as it was. Not shown: a notice to the signed-in user that the key
 from the link was not applied.
+### 231. The sign-in limits by address count an IPv6 address by its /64 network
+
+2026-12-11. The sign-in has two limits by address: more than 30 failures in 15 minutes lock the address
+(accounts spec 3.1), and one address takes at most 4 of the 16 places in the queue to a password check. Both
+counted the address as a string. A host with IPv6 has a whole /64 network, so a new address for every request
+removed both limits: the security check of 2026-12-09 ran 500 failures from one network without a lock, and the
+queue could be kept full, which gives 503 `BUSY` to every other sign-in.
+
+Both limits now count by the rule a guest is named by (decision 220): an IPv4 address as it is, an IPv6 address
+by its /64 network (`address_group` in `api.py`). The same holds for the failure counter of the password change.
+Section 3.1 of `docs/tz-accounts.md` says so.
+
+An IPv4 address written as IPv6 (`::ffff:a.b.c.d`) counts for the sign-in as that IPv4 address: by the /64 rule
+all such addresses would be one visitor. The name of a guest keeps the rule of decision 220 as it was, so that
+the names do not change; for a guest this form of address is one name for all ("Open: deferred"). Found by the
+review of this change by a second agent.
+
+The limits count what nginx gives in `X-Real-IP`. Behind Cloudflare in proxied mode without the `real_ip` block
+that is the address of a Cloudflare node, shared by unrelated visitors; this was so before the change and is a
+separate finding of the same check (the `real_ip` block of `deploy/nginx-build.conf.example`).
+
+Not changed: more than 10 failures for one login lock that login for everyone for 15 minutes, from any address
+(section 3.1). Anyone who knows a login can keep its owner out this way. A change (a correct password passes from
+an address without failures, or a delay instead of a lock) is a change of section 3.1 and waits for the author:
+"Open: deferred" in `docs/progress.md`. A network wider than /64 (a /48 of one site) still gives many groups.
 

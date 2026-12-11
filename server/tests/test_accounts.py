@@ -134,6 +134,46 @@ def test_failures_from_one_address_lock_it(make_env: Any) -> None:  # noqa: ANN4
     assert login_response(env, "misha", password, **{"X-Real-IP": "203.0.113.6"}).status_code == 200
 
 
+def test_failures_from_one_ipv6_network_lock_the_network(make_env: Any) -> None:  # noqa: ANN401
+    """A host has its whole /64 network: a new address of it for every attempt is the same visitor (decision 231)."""
+    env = make_env(login_failures_per_address=3)
+    password = env.add_user("misha")
+    for i in range(3):
+        there = {"X-Real-IP": f"2001:db8:1:2::{i + 1:x}"}
+        assert login_response(env, f"a{i}", "wrong-password", **there).status_code == 401
+    assert login_response(env, "a9", "wrong-password", **{"X-Real-IP": "2001:db8:1:2:ffff::9"}).status_code == 429
+    assert login_response(env, "misha", password, **{"X-Real-IP": "2001:db8:1:2::77"}).status_code == 429
+    assert login_response(env, "misha", password, **{"X-Real-IP": "2001:db8:1:3::1"}).status_code == 200
+
+
+def test_ipv4_address_written_as_ipv6_counts_as_that_address(make_env: Any) -> None:  # noqa: ANN401
+    """::ffff:a.b.c.d is the IPv4 address a.b.c.d, not a member of one network of all such addresses."""
+    env = make_env(login_failures_per_address=3)
+    password = env.add_user("misha")
+    for name in ("a1", "a2", "a3"):
+        assert login_response(env, name, "wrong-password", **{"X-Real-IP": "::ffff:203.0.113.5"}).status_code == 401
+    assert login_response(env, "a4", "wrong-password", **{"X-Real-IP": "::ffff:203.0.113.5"}).status_code == 429
+    assert login_response(env, "misha", password, **{"X-Real-IP": "203.0.113.5"}).status_code == 429
+    assert login_response(env, "misha", password, **{"X-Real-IP": "::ffff:203.0.113.6"}).status_code == 200
+
+
+def test_wrong_current_password_counts_for_the_address(make_env: Any) -> None:  # noqa: ANN401
+    """Failures of a password change lock the address group for the sign-in of another account too."""
+    env = make_env(login_failures_per_address=3)
+    password = env.add_user("misha")
+    other = env.add_user("olya")
+    mine = env.login("misha", password)
+    for i in range(4):
+        wrong = env.client.post(
+            "/v1/auth/password",
+            json={"current": f"wrong-password-{i}", "new": "new-password-1"},
+            headers={**mine, "X-Real-IP": f"2001:db8:1:2::{i + 1:x}"},
+        )
+        assert wrong.status_code == 401
+    assert login_response(env, "olya", other, **{"X-Real-IP": "2001:db8:1:2::99"}).status_code == 429
+    assert login_response(env, "olya", other, **{"X-Real-IP": "2001:db8:1:3::1"}).status_code == 200
+
+
 def test_session_expires_after_90_idle_days(acc: Env) -> None:
     password = acc.add_user("misha")
     headers = acc.login("misha", password)
@@ -601,6 +641,34 @@ def test_one_address_does_not_take_whole_password_queue(acc: Env) -> None:
             ]
             mine = client.post(
                 "/v1/auth/login", json={"login": "misha", "password": password}, headers={"X-Real-IP": "203.0.113.6"}
+            )
+            *others, own = await asyncio.gather(*flood, mine)
+        return [r.status_code for r in others], own.status_code
+
+    flood, own = asyncio.run(burst())
+    assert own == 200
+    assert flood.count(401) == 4 and flood.count(503) == 36
+
+
+def test_one_ipv6_network_does_not_take_whole_password_queue(acc: Env) -> None:
+    """Logins from many addresses of one /64 network share the places of one address in the queue (decision 231)."""
+    password = acc.add_user("misha")
+
+    async def burst() -> tuple[list[int], int]:
+        transport = httpx.ASGITransport(app=acc.client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            flood = [
+                client.post(
+                    "/v1/auth/login",
+                    json={"login": f"nobody{i}", "password": "wrong-password"},
+                    headers={"X-Real-IP": f"2001:db8:1:2::{i + 1:x}"},
+                )
+                for i in range(40)
+            ]
+            mine = client.post(
+                "/v1/auth/login",
+                json={"login": "misha", "password": password},
+                headers={"X-Real-IP": "2001:db8:1:3::1"},
             )
             *others, own = await asyncio.gather(*flood, mine)
         return [r.status_code for r in others], own.status_code

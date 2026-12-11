@@ -210,6 +210,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   link is refused. Interface only. Reviewed by a second agent (Codex): the retry after an outage runs the whole
   sign-in order, a late answer changes nothing, a value that cannot be a header is refused in the browser. Needs
   `make deploy-web`. Not done: a notice to a signed-in user that the key from the link was not applied.
+- **2026-12-11. The sign-in limits by address** (decision 231, a finding of the security check): the failure
+  counter and the share of the password queue count an IPv6 address by its /64 network. Needs
+  `make deploy-server`.
 
 ## Deployments
 
@@ -303,6 +306,17 @@ Projects on the server:
 - After a 413 refusal of a `sync` (a project limit or the account quota) the interface stops syncing the open
   project until an edit or a reopening: room freed from another device is not noticed (`web/src/project/sync.ts`,
   the `blocked` set). Found by the review of decision 227.
+
+Sign-in:
+
+- More than 10 failures for one login lock it for everyone for 15 minutes (accounts spec 3.1): anyone who knows
+  a login can keep its owner, an administrator too, out of sign-in and password change; `fpgasim-admin` cannot
+  clear the lock (the counter is in process memory). Found by the security check of 2026-12-09; decision 231
+  leaves it to the author.
+- A guest whose address comes as IPv4 written as IPv6 (`::ffff:a.b.c.d`) shares one guest name with all such
+  addresses (`guest_owner`, decision 220). `LoginGuard` removes stale counters only above 10,000 keys and has no
+  hard cap. The test `test_password_queue_overflow_gives_503` sends all requests from one address, so it reaches
+  the share of one address, not the whole queue. Found by the review of decision 231; not fixed there.
 
 The assistant:
 
