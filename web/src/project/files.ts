@@ -117,7 +117,8 @@ export function readArchive(data: Uint8Array, name = ""): Imported {
   const left: Skipped[] = [];
   const names: string[] = []; // every file of the archive, also those left out: the top folder is judged by all
   let inflated = 0;
-  let failure: FlateError | null = null;
+  // In an object: the callbacks set it, and a plain variable would look never assigned to the type checker.
+  const state: { failure: FlateError | null } = { failure: null };
   const leave = (path: string, reason: SkipReason): void => {
     if (left.length < MAX_ARCHIVE_SKIPPED) left.push({ path, reason });
   };
@@ -139,7 +140,7 @@ export function readArchive(data: Uint8Array, name = ""): Imported {
       try {
         this.inner.push(chunk, final);
       } catch (e) {
-        failure ??= e as FlateError;
+        state.failure ??= e as FlateError;
       }
     }
   }
@@ -155,14 +156,17 @@ export function readArchive(data: Uint8Array, name = ""): Imported {
     const chunks: Uint8Array[] = [];
     let size = 0;
     file.ondata = (error, chunk, final) => {
-      if (error) failure ??= error;
+      if (error) state.failure ??= error;
       else if (size <= MAX_FILE_BYTES) {
         size += chunk.length;
         if (size <= MAX_FILE_BYTES) chunks.push(chunk);
       }
-      if (!final || failure) return;
+      if (!final || state.failure) return;
       inflated += Math.min(size, MAX_FILE_BYTES);
-      if (size > MAX_FILE_BYTES) return leave(path, "size");
+      if (size > MAX_FILE_BYTES) {
+        leave(path, "size");
+        return;
+      }
       const bytes = new Uint8Array(size);
       let at = 0;
       for (const part of chunks) {
@@ -175,10 +179,10 @@ export function readArchive(data: Uint8Array, name = ""): Imported {
   });
   unzip.register(BoundedInflate);
   unzip.register(UnzipPassThrough);
-  for (let at = 0; at < data.length && failure === null; at += ARCHIVE_STEP) {
+  for (let at = 0; at < data.length && state.failure === null; at += ARCHIVE_STEP) {
     unzip.push(data.subarray(at, at + ARCHIVE_STEP), at + ARCHIVE_STEP >= data.length);
   }
-  if (failure !== null) throw new Error(`invalid archive: ${String(failure)}`);
+  if (state.failure !== null) throw new Error(`invalid archive: ${String(state.failure)}`);
   // A file that is not an archive has no entries and no end record ("PK\x05\x06" in its last bytes).
   if (names.length === 0 && !hasEndRecord(data)) throw new Error("not a zip archive");
 
