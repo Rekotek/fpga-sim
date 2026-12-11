@@ -614,6 +614,7 @@
   "transfer.reason.size": "больше 512 КБ",
   "transfer.reason.count": "больше 200 файлов",
   "transfer.reason.total": "проект больше 2 МБ",
+  "transfer.reason.archive": "архив больше 2000 файлов или 8 МБ после распаковки",
   "transfer.close": "Закрыть",
   "transfer.archiveTooLarge": "Архив {file} больше {megabytes} МБ: проект такого размера не бывает.",
   "transfer.badArchive": "Файл {file} не читается как архив .zip.",

@@ -1,5 +1,5 @@
 // Rules for moving files into a project and a .zip archive (spec section 9.2, decision 96).
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { expect, test } from "vitest";
 import {
   MAX_FILE_BYTES,
@@ -134,22 +134,69 @@ test("имя файла выгрузки без запретных знаков"
   expect(downloadName("  ", ".zip")).toBe("project.zip");
 });
 
-test("архив: слишком большие записи не распаковываются и названы среди не взятых (решение 233)", () => {
-  // 64 MB of zeros pack into about 60 KB: the entry is left out by its declared size, before it is inflated.
+// The uncompressed size a local header declares: the unpacker must not trust it (decision 233).
+function declareSize(archive: Uint8Array, entry: string, size: number): Uint8Array {
+  const copy = archive.slice();
+  const view = new DataView(copy.buffer);
+  for (let at = 0; at + 30 < copy.length; at++) {
+    if (view.getUint32(at, true) !== 0x04034b50) continue;
+    const nameLength = view.getUint16(at + 26, true);
+    if (new TextDecoder().decode(copy.subarray(at + 30, at + 30 + nameLength)) === entry) {
+      view.setUint32(at + 22, size, true);
+      return copy;
+    }
+  }
+  throw new Error(`no entry ${entry}`);
+}
+
+test("архив: записи сверх пределов не распаковываются целиком и названы среди не взятых (решение 233)", () => {
+  // 64 MB of zeros pack into about 60 KB: the entry stops inflating when it passes the file limit.
   const bomb = zipSync({ "top.v": bytes("module top; endmodule\n"), "big.v": new Uint8Array(64 * 1024 * 1024) });
   expect(bomb.length).toBeLessThan(200 * 1024);
-  const started = performance.now();
-  const result = readArchive(bomb, "lesson.zip");
-  expect(performance.now() - started).toBeLessThan(200);
-  expect(result.files.map((f) => f.path)).toEqual(["top.v"]);
-  expect(result.skipped).toEqual([{ path: "big.v", reason: "size" }]);
+  const whole = performance.now();
+  const sizes = Object.values(unzipSync(bomb)).map((b) => b.length);
+  const wholeMs = performance.now() - whole;
+  expect(Math.max(...sizes)).toBe(64 * 1024 * 1024);
+  for (const archive of [bomb, declareSize(bomb, "big.v", 10)]) {
+    const started = performance.now();
+    const result = readArchive(archive, "lesson.zip");
+    // Far less work than inflating everything: the bound is the file limit plus one piece of the archive.
+    expect(performance.now() - started).toBeLessThan(wholeMs / 2);
+    expect(result.files.map((f) => f.path)).toEqual(["top.v"]);
+    expect(result.skipped).toEqual([{ path: "big.v", reason: "size" }]);
+  }
 
-  // Many entries under the file limit: the archive inflates only up to its own bound, the rest is named.
+  // The archive's own bound: 30 files of 500 KB that are not text. 8 MB is 17 of them; the rest is not inflated.
   const many: Record<string, Uint8Array> = {};
-  for (let i = 0; i < 40; i++) many[`lesson/f${String(i).padStart(2, "0")}.v`] = new Uint8Array(500 * 1024).fill(32);
+  for (let i = 0; i < 30; i++) many[`lesson/f${String(i).padStart(2, "0")}.bin`] = new Uint8Array(500 * 1024).fill(255);
+  many["lesson/top.v"] = bytes("module top; endmodule\n"); // the last entry of the archive, after the bound
   const wide = readArchive(zipSync(many), "lesson.zip");
-  expect(wide.files.length).toBe(4); // 2 MB of project
-  const reasons = wide.skipped.map((s) => s.reason);
-  expect(reasons.filter((r) => r === "total").length).toBe(36);
+  const by = (reason: string): string[] => wide.skipped.filter((s) => s.reason === reason).map((s) => s.path);
+  expect(by("binary").length).toBe(17);
+  expect(by("archive").length).toBe(14); // 13 of the 30 and top.v
+  // The top folder is judged by every file of the archive, also those left out, and is stripped from all paths.
   expect(wide.skipped.every((s) => !s.path.startsWith("lesson/"))).toBe(true);
+  // top.v comes after the bound: it is left out, and named.
+  expect(wide.files).toEqual([]);
+  expect(by("archive")).toContain("top.v");
+
+  // A file left out does not change the paths of the others (decision 96): no top folder is stripped here.
+  const mixed = zipSync({
+    "lesson/top.v": bytes("module top; endmodule\n"),
+    "assets/big.txt": new Uint8Array(600 * 1024),
+  });
+  const kept = readArchive(mixed, "lesson.zip");
+  expect(kept.files.map((f) => f.path)).toEqual(["lesson/top.v"]);
+  expect(kept.skipped).toEqual([{ path: "assets/big.txt", reason: "size" }]);
+
+  // More entries than an archive may hold: the report has a bounded number of rows.
+  const tiny: Record<string, Uint8Array> = {};
+  for (let i = 0; i < 2500; i++) tiny[`f${String(i).padStart(4, "0")}.v`] = bytes("x");
+  const crowd = readArchive(zipSync(tiny), "crowd.zip");
+  expect(crowd.files.length).toBe(200);
+  expect(crowd.skipped.filter((s) => s.reason === "archive").length).toBe(50);
+
+  // Not an archive, and an archive without entries.
+  expect(() => readArchive(bytes("just text, not an archive"), "a.zip")).toThrow();
+  expect(readArchive(zipSync({}), "empty.zip")).toEqual({ files: [], skipped: [] });
 });

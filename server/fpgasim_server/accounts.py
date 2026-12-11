@@ -406,18 +406,19 @@ class AccountStore:
             row = conn.execute("SELECT password, enabled FROM users WHERE login = ?", (login,)).fetchone()
             if row is None or not row["enabled"] or (password_hash is not None and row["password"] != password_hash):
                 return None
+            # An account keeps its newest sessions (decision 233): a sign-in in a loop does not grow the table. The
+            # place of the new session is made first, so that the new one is never the one that goes.
+            conn.execute(
+                "DELETE FROM sessions WHERE login = ? AND token_sha256 NOT IN ("
+                "SELECT token_sha256 FROM sessions WHERE login = ? ORDER BY last_used DESC, created DESC, rowid DESC "
+                "LIMIT ?)",
+                (login, login, MAX_SESSIONS - 1),
+            )
             conn.execute(
                 "INSERT INTO sessions (token_sha256, login, created, last_used) VALUES (?, ?, ?, ?)",
                 (hash_token(token), login, now, now),
             )
             conn.execute("UPDATE users SET last_login = ? WHERE login = ?", (now, login))
-            # An account keeps its newest sessions (decision 233): a sign-in in a loop does not grow the table.
-            conn.execute(
-                "DELETE FROM sessions WHERE login = ? AND token_sha256 NOT IN ("
-                "SELECT token_sha256 FROM sessions WHERE login = ? ORDER BY last_used DESC, created DESC, rowid DESC "
-                "LIMIT ?)",
-                (login, login, MAX_SESSIONS),
-            )
         return token
 
     def purge_sessions(self) -> int:

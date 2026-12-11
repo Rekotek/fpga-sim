@@ -717,18 +717,48 @@ def test_invalid_logins_share_one_failure_counter(acc: Env) -> None:
 def test_account_keeps_its_newest_sessions_and_expired_ones_are_purged(acc: Env) -> None:
     password = acc.add_user("misha")
     other = acc.login("olya", acc.add_user("olya"))
-    first = acc.login("misha", password)
+    sessions = []
     for _ in range(MAX_SESSIONS):
-        last = acc.login("misha", password)
+        sessions.append(acc.login("misha", password))
+        acc.clock.advance(MINUTE_MS)
+    # The first session is used again (the use is written at most once a while, so the clock moves on first):
+    # the next sign-in ends the session that was idle the longest, the second one.
+    acc.clock.advance(DAY_MS)
+    assert acc.client.get("/v1/info", headers=sessions[0]).status_code == 200
+    acc.clock.advance(MINUTE_MS)
+    last = acc.login("misha", password)
     with acc.service.accounts.db() as conn:
         counts = dict(conn.execute("SELECT login, COUNT(*) FROM sessions GROUP BY login").fetchall())
     assert counts == {"misha": MAX_SESSIONS, "olya": 1}
-    # The oldest session of the account gave its place; the newest and the other account's work.
-    assert acc.client.get("/v1/info", headers=first).status_code == 401
-    assert acc.client.get("/v1/info", headers=last).status_code == 200
-    assert acc.client.get("/v1/info", headers=other).status_code == 200
-    # Sessions past their term are deleted by the daily task, not only when their token comes.
-    assert acc.service.accounts.purge_sessions() == 0
-    acc.clock.now += 91 * 24 * 3600 * 1000
-    assert acc.service.accounts.purge_sessions() == MAX_SESSIONS + 1
-    assert acc.service.accounts.purge_sessions() == 0
+    assert acc.client.get("/v1/info", headers=sessions[1]).status_code == 401
+    for kept in (sessions[0], sessions[2], last, other):
+        assert acc.client.get("/v1/info", headers=kept).status_code == 200
+    # A clock that stepped back: the new session is still not the one that goes.
+    acc.clock.advance(-2 * DAY_MS)
+    assert acc.client.get("/v1/info", headers=acc.login("misha", password)).status_code == 200
+    acc.clock.advance(2 * DAY_MS)
+
+    # Sessions past their term are deleted by the daily job, not only when their token comes.
+    assert [r["op"] for r in acc.service.maintenance()] == ["backup"]
+    acc.clock.advance(91 * DAY_MS)
+    live = acc.login("misha", password)
+    records = acc.service.maintenance()
+    assert [(r["op"], r.get("purged"), r["result"]) for r in records if r["op"] == "session-purge"] == [
+        ("session-purge", MAX_SESSIONS, "ok")  # 19 of misha's and olya's; the new one stays
+    ]
+    assert acc.client.get("/v1/info", headers=live).status_code == 200
+    with acc.service.accounts.db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 1
+
+    # A failed purge of sessions repeats at the next check and does not make the trash purge repeat.
+    def broken() -> int:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    purge, acc.service.accounts.purge_sessions = acc.service.accounts.purge_sessions, broken
+    acc.clock.advance(DAY_MS)
+    assert [(r["op"], r["result"]) for r in acc.service.maintenance() if r["op"] != "backup"] == [
+        ("session-purge", "INTERNAL")
+    ]
+    assert [r["op"] for r in acc.service.maintenance()] == ["session-purge"]
+    acc.service.accounts.purge_sessions = purge
+    assert acc.service.maintenance() == []

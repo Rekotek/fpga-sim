@@ -4874,11 +4874,20 @@ as the counts did before; a request cancelled while the question check works is 
   the daily job (`session-purge`) deletes the sessions past their 90 days. 20 is the browsers and devices of one
   person with room; the 21st sign-in ends the session that was idle the longest.
 - **Archive import.** The interface inflated the whole `.zip` before any limit: 614 KB inflate to 630 MB and
-  freeze or crash the tab. Now an archive file over 32 MB is not read; an entry over the file limit of 512 KB is
-  not inflated; the archive inflates at most 8 MB and 2,000 files, and the rest is not inflated. The entries left
-  out are named in the import report with the reasons the report already has. The bounds are wider than a
-  project (2 MB, 200 files), because files that are not text or have a wrong name are inflated and then left
-  out; an archive of a real project with many large non-text files can lose files past the bound.
+  freeze or crash the tab. The archive is now unpacked as a stream (`Unzip` of fflate, in pieces of 4 KB), and
+  the limits count the bytes that really come out, not the sizes the archive declares: an entry stops inflating
+  when it passes the file limit of 512 KB; after 2,000 entries or 8 MB the rest is not inflated; an archive file
+  over 32 MB is not read. The entries left out are named in the import report (at most 50 rows from the archive
+  stage; the reason `archive` is new). The bounds are wider than a project (2 MB, 200 files), because files that
+  are not text or have a wrong name are inflated and then left out; a real archive with more than 8 MB of other
+  files before its sources loses the sources that come after the bound. The top folder of the archive is judged
+  by every file, also those left out, so a file left out does not change the paths of the others.
+  The stream reads the entries in the order of the file and not by the central directory: an archive whose
+  central directory hides or renames entries is read by what the file holds.
+
+The first version of the archive change trusted the declared sizes (`unzipSync` with a filter); the review by a
+second agent showed that a stored entry and an understated size passed it. Also from that review: each cleanup of
+the daily job has its own day mark; the place of a new session is made before it is written.
 
 Not done, stays in "Open: deferred": the login of a failed sign-in goes into the log as typed (section 3.7 of the
 accounts spec), so a password typed into the login field by mistake is logged; a change of the section is the

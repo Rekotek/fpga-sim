@@ -326,6 +326,12 @@ The server's event loop:
   accounts run on the event loop; an 8 MB log costs about half a second, a held write lock up to 10 s. Found by
   the security check of 2026-12-09 (decision 233 leaves it). Proposed there: `asyncio.to_thread`, as `sync` does.
 
+Import of files:
+
+- Loose files, an upload into an open project and a folder read each file into memory before any size check
+  (`web/src/app/actions.ts`, `arrayBuffer()`); nothing is unpacked there, so the cost is the size of the files
+  chosen. The import report can show two rows with one path. Found by the review of decision 233; not fixed.
+
 Sign-in:
 
 - A failed sign-in writes the login as typed into the log (accounts spec 3.7): a password typed into the login

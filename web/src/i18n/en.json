@@ -614,6 +614,7 @@
   "transfer.reason.size": "larger than 512 KB",
   "transfer.reason.count": "more than 200 files",
   "transfer.reason.total": "project larger than 2 MB",
+  "transfer.reason.archive": "the archive holds more than 2,000 files or 8 MB unpacked",
   "transfer.close": "Close",
   "transfer.archiveTooLarge": "Archive {file} is over {megabytes} MB: a project is never that large.",
   "transfer.badArchive": "File {file} cannot be read as a .zip archive.",

@@ -1,6 +1,7 @@
 // Project files from outside (spec section 9.2): a .zip archive, single files and a folder on disk.
 // Here are the rules for which files go into a project, and archive packing; storage and disk are in other modules.
-import { unzipSync, zipSync } from "fflate";
+import { Inflate, Unzip, UnzipPassThrough, zipSync } from "fflate";
+import type { AsyncFlateStreamHandler, FlateError, UnzipDecoder } from "fflate";
 import type { ProjectFile } from "../build/types";
 import { filePathProblem } from "../app/speed";
 import { CONFIG_FILE } from "./config";
@@ -15,6 +16,11 @@ export const MAX_ARCHIVE_BYTES = 4 * MAX_PROJECT_BYTES;
 export const MAX_ARCHIVE_FILES = 10 * MAX_FILES;
 // An archive file over this size is not read at all.
 export const MAX_ARCHIVE_FILE_BYTES = 4 * MAX_ARCHIVE_BYTES;
+// The archive goes to the unpacker in pieces of this size: a piece of packed data inflates at most about a
+// thousand times, so the work done past a limit is bounded by one piece.
+const ARCHIVE_STEP = 4096;
+// Rows of the import report an archive may add for entries it did not inflate.
+const MAX_ARCHIVE_SKIPPED = 50;
 
 // Files that a project in a folder takes from disk (decision 96): the design, the binding, memory data
 // and fpgasim.json in the root. The rest in a lesson folder is build output for the board (top.json, top.fs,
@@ -39,7 +45,8 @@ export function folderPathWanted(path: string): boolean {
 
 // The reason a file is not taken into the project. folder: a project in a folder does not store such files,
 // read: the file cannot be read (for example, a dropped folder).
-export type SkipReason = "name" | "binary" | "size" | "count" | "total" | "folder" | "read";
+// archive: the archive holds more files or bytes than an archive may inflate to.
+export type SkipReason = "name" | "binary" | "size" | "count" | "total" | "folder" | "read" | "archive";
 
 export interface Skipped {
   path: string;
@@ -100,43 +107,95 @@ const archiveNoise = (path: string): boolean =>
 // (this is how macOS and Windows pack a folder: lesson.zip with a lesson folder), that folder is stripped from the paths.
 // A project archive where all files are in one subfolder thus comes back with the same paths.
 // An invalid archive is an exception.
-// An entry over the file limit, and entries past the project's size or count, are not inflated: a small archive can
-// hold gigabytes (decision 233). They are reported like the files importFiles leaves out.
+//
+// The archive is unpacked as a stream and the limits count the bytes that really come out, not the sizes the
+// archive declares: a small archive can hold gigabytes, and its headers can lie (decision 233). An entry stops
+// inflating once it passes the file limit; after MAX_ARCHIVE_FILES entries or MAX_ARCHIVE_BYTES the rest is not
+// inflated at all. What was left out is reported like the files importFiles leaves out.
 export function readArchive(data: Uint8Array, name = ""): Imported {
+  const entries: { path: string; bytes: Uint8Array }[] = [];
   const left: Skipped[] = [];
+  const names: string[] = []; // every file of the archive, also those left out: the top folder is judged by all
   let inflated = 0;
-  let count = 0;
-  const raw = unzipSync(data, {
-    filter: (file) => {
-      if (file.name.endsWith("/") || archiveNoise(file.name)) return false;
-      const reason =
-        file.originalSize > MAX_FILE_BYTES
-          ? "size"
-          : count >= MAX_ARCHIVE_FILES
-            ? "count"
-            : inflated + file.originalSize > MAX_ARCHIVE_BYTES
-              ? "total"
-              : null;
-      if (reason !== null) {
-        left.push({ path: file.name.replace(/^\/+/, ""), reason });
-        return false;
+  let failure: FlateError | null = null;
+  const leave = (path: string, reason: SkipReason): void => {
+    if (left.length < MAX_ARCHIVE_SKIPPED) left.push({ path, reason });
+  };
+
+  // Deflate that stops working once its entry is over the file limit: the packed bytes still arrive and are dropped.
+  class BoundedInflate implements UnzipDecoder {
+    static compression = 8;
+    ondata: AsyncFlateStreamHandler = () => undefined;
+    private out = 0;
+    private readonly inner = new Inflate((chunk, final) => {
+      this.out += chunk.length;
+      this.ondata(null, chunk, final);
+    });
+    push(chunk: Uint8Array, final: boolean): void {
+      if (this.out > MAX_FILE_BYTES) {
+        if (final) this.ondata(null, new Uint8Array(0), true);
+        return;
       }
-      count += 1;
-      inflated += file.originalSize;
-      return true;
-    },
+      try {
+        this.inner.push(chunk, final);
+      } catch (e) {
+        failure ??= e as FlateError;
+      }
+    }
+  }
+
+  const unzip = new Unzip((file) => {
+    if (file.name.endsWith("/") || archiveNoise(file.name)) return;
+    const path = file.name.replace(/^\/+/, "");
+    names.push(path);
+    if (names.length > MAX_ARCHIVE_FILES || inflated >= MAX_ARCHIVE_BYTES) {
+      leave(path, "archive");
+      return; // not started: its bytes are passed over
+    }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    file.ondata = (error, chunk, final) => {
+      if (error) failure ??= error;
+      else if (size <= MAX_FILE_BYTES) {
+        size += chunk.length;
+        if (size <= MAX_FILE_BYTES) chunks.push(chunk);
+      }
+      if (!final || failure) return;
+      inflated += Math.min(size, MAX_FILE_BYTES);
+      if (size > MAX_FILE_BYTES) return leave(path, "size");
+      const bytes = new Uint8Array(size);
+      let at = 0;
+      for (const part of chunks) {
+        bytes.set(part, at);
+        at += part.length;
+      }
+      entries.push({ path, bytes });
+    };
+    file.start();
   });
-  const entries = Object.entries(raw)
-    .filter(([path]) => !path.endsWith("/") && !archiveNoise(path))
-    .map(([path, bytes]) => ({ path: path.replace(/^\/+/, ""), bytes }));
-  const first = entries[0]?.path.split("/")[0];
+  unzip.register(BoundedInflate);
+  unzip.register(UnzipPassThrough);
+  for (let at = 0; at < data.length && failure === null; at += ARCHIVE_STEP) {
+    unzip.push(data.subarray(at, at + ARCHIVE_STEP), at + ARCHIVE_STEP >= data.length);
+  }
+  if (failure !== null) throw new Error(`invalid archive: ${String(failure)}`);
+  // A file that is not an archive has no entries and no end record ("PK\x05\x06" in its last bytes).
+  if (names.length === 0 && !hasEndRecord(data)) throw new Error("not a zip archive");
+
+  const first = names[0]?.split("/")[0];
   const nested =
-    first !== undefined &&
-    first === name.replace(/\.zip$/i, "") &&
-    entries.every((e) => e.path.startsWith(`${first}/`));
+    first !== undefined && first === name.replace(/\.zip$/i, "") && names.every((n) => n.startsWith(`${first}/`));
   const strip = (path: string): string => (nested ? path.slice(first.length + 1) : path);
   const imported = importFiles(entries.map((e) => ({ ...e, path: strip(e.path) })));
   return { files: imported.files, skipped: [...imported.skipped, ...left.map((s) => ({ ...s, path: strip(s.path) }))] };
+}
+
+// The end-of-central-directory record lies in the last 64 KB of a .zip file.
+function hasEndRecord(data: Uint8Array): boolean {
+  for (let at = data.length - 22; at >= Math.max(0, data.length - 65_557); at--) {
+    if (data[at] === 0x50 && data[at + 1] === 0x4b && data[at + 2] === 0x05 && data[at + 3] === 0x06) return true;
+  }
+  return false;
 }
 
 // A project archive: files as is, in UTF-8, project paths.
