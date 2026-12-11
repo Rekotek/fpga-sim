@@ -70,10 +70,11 @@ ADD_RESERVED = (
     "INSERT INTO usage SELECT day, owner, model, input, output, cache_read, cache_write FROM reserved "
     f"WHERE id = ? {UPSERT}"
 )
-# The counts and the calls in flight of a day, as rows of one shape.
+# The counts of a day and every call in flight, as rows of one shape. A call that started before midnight and
+# still runs counts toward the new day: its answer will be written there.
 BOTH = (
-    "(SELECT day, owner, model, input, output, cache_read, cache_write FROM usage "
-    "UNION ALL SELECT day, owner, model, input, output, cache_read, cache_write FROM reserved)"
+    "(SELECT owner, model, input, output, cache_read, cache_write FROM usage WHERE day = ? "
+    "UNION ALL SELECT owner, model, input, output, cache_read, cache_write FROM reserved)"
 )
 
 
@@ -153,7 +154,8 @@ class UsageStore:
                 conn.execute("DELETE FROM reserved WHERE id = ?", (reservation,))
                 conn.execute("COMMIT")
             except BaseException:
-                conn.execute("ROLLBACK")
+                if conn.in_transaction:  # SQLite has already rolled back after some errors (a full disk)
+                    conn.execute("ROLLBACK")
                 raise
 
     def count_stale(self) -> int:
@@ -167,30 +169,32 @@ class UsageStore:
             self.settle(reservation, "", None)
         return len(ids)
 
-    def _sum(self, where: str, args: tuple[Any, ...]) -> int:
+    def _sum(self, owner: str | None) -> int:
+        where, args = ("WHERE owner = ?", (owner,)) if owner else ("", ())
         with self._db() as conn:
             row = conn.execute(
-                f"SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0) FROM {BOTH} WHERE {where}", args
+                f"SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0) FROM {BOTH} {where}",
+                (self.day(), *args),
             ).fetchone()
         return int(row[0])
 
     def tokens_today(self, owner: str) -> int:
-        return self._sum("day = ? AND owner = ?", (self.day(), owner))
+        return self._sum(owner)
 
     def tokens_today_total(self) -> int:
-        return self._sum("day = ?", (self.day(),))
+        return self._sum(None)
 
     def dollars_today(self, owner: str | None = None) -> float:
         """Today's cost in USD of one owner, or of the server with None (the lab's limits, decision 216).
 
         A model without a price counts at the highest price of the table, so that the limit is not skipped.
         """
-        where, args = ("day = ? AND owner = ?", (self.day(), owner)) if owner else ("day = ?", (self.day(),))
+        where, args = ("WHERE owner = ?", (owner,)) if owner else ("", ())
         with self._db() as conn:
             rows = conn.execute(
                 f"SELECT model, SUM(input), SUM(output), SUM(cache_read), SUM(cache_write) FROM {BOTH} "
-                f"WHERE {where} GROUP BY model",
-                args,
+                f"{where} GROUP BY model",
+                (self.day(), *args),
             ).fetchall()
         top = max(PRICES.values(), key=lambda p: p[1])
         total = 0.0

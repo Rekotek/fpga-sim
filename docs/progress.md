@@ -327,6 +327,10 @@ Sign-in:
 
 The assistant:
 
+- The counts of the model calls (`usage.db`, decision 232) are read and written on the event loop with a wait
+  of up to 10 s for the SQLite lock, one more write per call than before; `fpgasim-admin … usage` reads the same
+  file. A request cancelled while the question check still works is counted at the estimate of a model call. The
+  estimate leaves out the assistant's system prompt and tools. Found by the review of decision 232; not fixed.
 - A tool result cut by the interface at 60,000 UTF-16 units can end on half of a character outside the basic
   plane (`web/src/assistant/tools.ts`, `result`); the server takes it and the model call fails on its encoding.
   Found by the review of decision 229; not fixed there.

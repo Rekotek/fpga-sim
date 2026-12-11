@@ -310,7 +310,9 @@ class Service:
         self.model: Model | None = make_model(a) if self.guard is not None else None
         self.guard_on_failure = a.guard_on_failure  # "block" or "pass"; tests change it here
         self.usage = UsageStore(settings.data_dir / "assistant" / "usage.db", lambda: self.accounts.clock())
-        self.usage.count_stale()  # calls a stopped server left in flight (decision 232)
+        # Reserved model calls whose end could not be written (decision 232): tried again before the next call.
+        self.unsettled: list[tuple[UsageStore, int, str, tuple[tuple[str, Usage], ...] | None]] = []
+        self.count_stale(self.usage)
         # The request models with the file list cut at the limit (bounded_files).
         self.project_models: dict[type[BaseModel], type[Any]] = {
             model: bounded_files(model, settings.limits.max_files) for model in (BuildRequest, TestbenchRequest)
@@ -325,7 +327,7 @@ class Service:
         # the lab does not take the assistant's limits from the students.
         self.lab_model: LabModel | None = make_lab_model(settings.llm)
         self.lab_usage = UsageStore(settings.data_dir / "llm" / "usage.db", lambda: self.accounts.clock())
-        self.lab_usage.count_stale()
+        self.count_stale(self.lab_usage)
         self.lab_pool = ThreadPoolExecutor(settings.limits.llm_calls_at_once, "llm")
         self.lab_calls: dict[str, int] = {}
 
@@ -491,27 +493,41 @@ class Service:
             raise ApiError(429, "ASSISTANT_LIMIT", "Дневной лимит помощника исчерпан, он обновится в 00:00 UTC")
 
     @staticmethod
-    def reserve(store: UsageStore, owner: str, model: str, estimate: Usage, code: str, text: str) -> int:
+    def count_stale(store: UsageStore) -> None:
+        """Counts the calls a stopped server left in flight (decision 232). A database that cannot be written does not
+        stop the server: the reservations stay and stay counted, and the model calls are refused in `reserve`."""
+        try:
+            store.count_stale()
+        except sqlite3.Error as e:
+            print(f"usage: reservations of the last run are not counted: {type(e).__name__}", file=sys.stderr)
+
+    def reserve(self, store: UsageStore, owner: str, model: str, estimate: Usage, code: str, text: str) -> int:
         """Writes the estimate of a model call before the call (decision 232). No record means no call: a counter
         that cannot be written would let the daily limits never trip."""
         try:
+            for late in [u for u in self.unsettled if u[0] is store]:
+                store.settle(*late[1:])
+                self.unsettled.remove(late)
             return store.reserve(owner, model, estimate)
         except sqlite3.Error:
             raise ApiError(502, code, text) from None
 
-    @staticmethod
     def settle(
+        self,
         store: UsageStore,
         reservation: int,
         owner: str,
         spent: Iterable[tuple[str, Usage]] | None,
         record: dict[str, Any],
     ) -> None:
-        """Ends a reserved call (UsageStore.settle). A failed write leaves the reservation, and it stays counted."""
+        """Ends a reserved call (UsageStore.settle). After a failed write the reservation stays and stays counted;
+        the write is tried again before the next call."""
+        rows = None if spent is None else tuple(spent)
         try:
-            store.settle(reservation, owner, spent)
-        except sqlite3.Error as e:
+            store.settle(reservation, owner, rows)
+        except Exception as e:  # noqa: BLE001 — the answer of a paid call is not lost to a failed count
             record["usageWrite"] = f"failed: {type(e).__name__}"
+            self.unsettled.append((store, reservation, owner, rows))
 
     async def read_body[M: BaseModel](self, request: Request, max_body: int, model: type[M]) -> M:
         """A project-sized body, read and parsed: not more than PARSES_AT_ONCE requests at a time, parsed in a thread.
@@ -1374,8 +1390,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             )
             # What the call cost: nothing until the model is known to have been reached; None is "the estimate".
             cost: Iterable[tuple[str, Usage]] | None = None
-            service.assistant_owners.add(owner)
             try:
+                service.assistant_owners.add(owner)
                 loop = asyncio.get_running_loop()
                 result = await loop.run_in_executor(service.assistant_pool, checked_call)
                 cost = () if isinstance(result, Verdict) else result.spent or ((result.model, result.usage),)

@@ -4828,18 +4828,24 @@ was paid, and the limits never tripped while the disk stayed full; a call cut by
   read the counts plus the reservations. The limits are read and the row is written with no `await` in between.
   The comparison stays "spent so far is below the limit": the estimate of the call itself is not added, because
   a long real conversation (a 1 MB body is about 350,000 tokens by this estimate) would be refused early. So the
-  day can end above the limit by one call, not by all calls in flight.
+  day can end above the limit by about one call, not by all calls in flight. The estimate is not a bound: it
+  leaves out the assistant's system prompt and tool definitions, a second attempt after a refusal and the price
+  of a cache write, so calls that fit by their estimates can together go further. Every call in flight counts
+  toward the current day, also one that started before midnight: its answer is written on the new day.
 - **No record, no call.** If the reservation cannot be written, the model is not called: 502 `ASSISTANT_FAILED`
   or `LLM_FAILED`, existing codes. A counter that cannot be written no longer lets the limits be skipped.
 - **The end of the call**, one transaction that deletes the reservation and writes:
   - the real counts by model after an answer, on the day the answer came;
   - nothing after a way out that cost nothing: the question check declined the question or did not answer, the
-    model service answered with an error status, the connection was not made;
+    model service answered with an error status, the connection was not made (the HTTP client's connect error,
+    connect timeout or pool timeout), the client could not build the request (`ValueError`, `TypeError`: a
+    number JSON cannot carry in a tool input);
   - the estimate itself, on the day it was reserved, when the call may have been paid without an answer: the wait
-    of 100 s ran out, the client could not read the answer, the request was dropped while the model worked. This
-    is every way out not named above.
+    of 100 s for the answer ran out, the answer broke off or could not be read, the request was cancelled while
+    the model worked. This is every way out not named above.
   If this write fails, the answer is still given, the reservation stays and stays counted (`usageWrite` in the
-  request log). Reservations a stopped server left behind are counted as estimates at the next start.
+  request log), and the write is tried again before the next call. Reservations a stopped server left behind are
+  counted as estimates at the next start; if that write fails, the server starts all the same.
 - The spend report (`fpgasim-admin assistant usage`, `llm usage`) shows the counts, estimates of unanswered
   calls included, and not the calls in flight.
 
@@ -4849,4 +4855,9 @@ one caller of the shared `judges` key could spend the server's day with requests
 The estimate is rough on purpose and errs high; a call counted at it spends more of the limit than it cost.
 
 `usage.db` gets a table, not a schema change of the account database; an older image ignores the table.
+
+Found by the review of this change by a second agent and fixed: a broken-off answer was counted as free and a
+connection that was not made as paid; a request the client refused to build spent the estimate; reservations fell
+out of the limits at midnight. Left as it is ("Open: deferred"): the writes of `usage.db` run on the event loop,
+as the counts did before; a request cancelled while the question check works is counted at the estimate.
 

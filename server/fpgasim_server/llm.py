@@ -277,7 +277,7 @@ class AnthropicLabModel:
                 cache_control={"type": "ephemeral"},
                 **extra,
             )
-        except errors.AnthropicError as e:
+        except (errors.AnthropicError, ValueError, TypeError) as e:
             raise failure(
                 e, "the model service answered {}", "no connection to the model service", "model client error: {}"
             ) from e

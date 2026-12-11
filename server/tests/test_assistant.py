@@ -812,9 +812,11 @@ def test_сервер_импортирует_только_рабочие_зав�
 
 # --- The estimate of a call is counted before the call (decision 232) ------------------------------
 
+import asyncio  # noqa: E402
 import sqlite3  # noqa: E402
 
-from fpgasim_server.api import ApiError  # noqa: E402
+import httpx  # noqa: E402
+from fpgasim_server.assistant import failure  # noqa: E402
 from fpgasim_server.guard import Verdict  # noqa: E402
 
 
@@ -835,6 +837,7 @@ def test_резерв_расхода_считается_в_лимитах_и_у�
     # The call ends after midnight: the real counts go to the new day, and no day is left with a negative row.
     yesterday = store.day()
     now[0] = midnight + 1000
+    assert store.tokens_today_total() == 4000  # a call in flight counts toward the day its answer will land on
     store.settle(first, "key:a", [("claude-sonnet-5-5", Usage(100, 20, 0, 0)), ("claude-sonnet-5", Usage(7, 1, 0, 0))])
     assert store.tokens_today("key:a") == 128
     # A call that may have been paid without an answer: its estimate is counted on the day it was reserved.
@@ -896,20 +899,59 @@ def test_без_записи_резерва_модель_не_вызываетс
 
 
 def test_вызов_в_полёте_виден_лимитам_других(make_env: Any) -> None:  # noqa: ANN401
+    """Two requests at once: the second owner is refused by the server's day while the first call still runs."""
     env = assistant_env(make_env, assistant_tokens_per_day_total=1000)
-    seen: list[object] = []
+    other = env.login("olya", env.add_user("olya"))
+    started, release = threading.Event(), threading.Event()
     real = env.service.model.call
 
     def call(messages: list[dict[str, Any]], language: str) -> Reply:
-        # While this call runs, another owner asks: the server's day is already taken by the estimate.
-        seen.append(env.service.usage.tokens_today_total())
-        try:
-            env.service.assistant_allowed("key:other")
-        except ApiError as e:
-            seen.append(e.code)
+        started.set()
+        assert release.wait(10)
         return real(messages, language)
 
     env.service.model = SimpleNamespace(name="fake", call=call)
-    assert ask(env, QUESTION).status_code == 200
-    assert seen == [estimate_of(QUESTION), "ASSISTANT_LIMIT"]
-    assert env.service.usage.tokens_today_total() == 120
+
+    async def both() -> tuple[int, Any]:
+        transport = httpx.ASGITransport(app=env.client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            body = {"messages": QUESTION, "language": "ru"}
+            first = asyncio.ensure_future(client.post("/v1/assistant", json=body, headers=env.auth))
+            await asyncio.get_running_loop().run_in_executor(None, started.wait, 10)
+            try:
+                second = await client.post("/v1/assistant", json=body, headers=other)
+            finally:
+                release.set()
+            return (await first).status_code, second
+
+    first, second = asyncio.run(both())
+    assert first == 200
+    assert (second.status_code, second.json()["error"]["code"]) == (429, "ASSISTANT_LIMIT")
+    assert env.service.usage.tokens_today_total() == 120 and reserved(env.service.usage) == 0
+
+
+def test_какой_сбой_вызова_модели_мог_быть_оплачен() -> None:
+    import anthropic
+
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+    def connection(cause: Exception, timeout: bool = False) -> Exception:
+        error = (anthropic.APITimeoutError if timeout else anthropic.APIConnectionError)(request=request)
+        error.__cause__ = cause
+        return error
+
+    answered = anthropic.APIStatusError("overloaded", response=httpx.Response(529, request=request), body=None)
+    cases = [
+        (answered, False),  # an error answer of the service
+        (connection(httpx.ConnectError("refused")), False),  # the connection was not made
+        (connection(httpx.ConnectTimeout("slow"), timeout=True), False),
+        (connection(httpx.PoolTimeout("busy"), timeout=True), False),
+        (connection(httpx.ReadTimeout("100 s"), timeout=True), True),  # the request was sent, no answer in time
+        (connection(httpx.ReadError("reset")), True),  # the answer broke off
+        (connection(httpx.RemoteProtocolError("closed")), True),
+        (anthropic.APIResponseValidationError(httpx.Response(200, request=request), body=None), True),
+        (ValueError("Out of range float values are not JSON compliant"), False),  # the client did not send it
+        (TypeError("not serializable"), False),
+    ]
+    for error, paid in cases:
+        assert failure(error, "{}", "связь", "{}").maybe_paid is paid, repr(error)

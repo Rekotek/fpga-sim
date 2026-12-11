@@ -301,11 +301,14 @@ def test_расход_вызова_лаборатории_по_исходам(te
     def broken(*_: object) -> int:
         raise sqlite3.OperationalError("database or disk is full")
 
-    calls = len(usage.report(1))
+    # Without the record of the estimate the model is not called.
+    called: list[int] = []
+    real = env.service.lab_model.call  # type: ignore[union-attr]
+    env.service.lab_model.call = lambda request: called.append(1) or real(request)  # type: ignore[union-attr,method-assign,func-returns-value]
     env.service.lab_usage.reserve = broken  # type: ignore[method-assign]
     refused = chat(env, QUESTION)
     assert refused.status_code == 502 and "spend record" in refused.text
-    assert len(usage.report(1)) == calls and usage.dollars_today("key:tester") == pytest.approx(spent + 0.0005)
+    assert called == [] and usage.dollars_today("key:tester") == pytest.approx(spent + 0.0005)
 
 
 def test_вызовы_в_полёте(test_root: Path) -> None:

@@ -143,16 +143,21 @@ class ModelFailed(Exception):  # noqa: N818 — the name states what happened
 
 
 def failure(e: Exception, status: str, no_connection: str, client: str) -> ModelFailed:
-    """The SDK's error as ModelFailed; the three texts are the caller's (the assistant's are Russian)."""
-    from anthropic import APIConnectionError, APIStatusError, APITimeoutError
+    """An error of a model call as ModelFailed; the three texts are the caller's (the assistant's are Russian).
+
+    Free: an error answer of the service, a connection that was not made, a request the client could not build (it
+    raises ValueError or TypeError before anything is sent). Any other connection error may have come after the
+    request was sent (the wait for the answer ran out, the answer broke off): the call may have been paid.
+    """
+    from anthropic import APIConnectionError, APIStatusError
 
     if isinstance(e, APIStatusError):
         return ModelFailed(status.format(e.status_code))
-    if isinstance(e, APITimeoutError):  # a kind of connection error: the request was sent, the answer did not come
-        return ModelFailed(no_connection, maybe_paid=True)
     if isinstance(e, APIConnectionError):
-        return ModelFailed(no_connection)
-    return ModelFailed(client.format(type(e).__name__), maybe_paid=True)
+        # The cause is the HTTP client's error; by name, because httpx is not a dependency of the server itself.
+        not_sent = type(e.__cause__).__name__ in ("ConnectError", "ConnectTimeout", "PoolTimeout")
+        return ModelFailed(no_connection, maybe_paid=not not_sent)
+    return ModelFailed(client.format(type(e).__name__), maybe_paid=not isinstance(e, ValueError | TypeError))
 
 
 class Model(Protocol):
@@ -332,7 +337,7 @@ class AnthropicModel:
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
             )
-        except errors.AnthropicError as e:
+        except (errors.AnthropicError, ValueError, TypeError) as e:
             # Any other failure of the SDK (a reply it cannot read) is the model service's, not the server's.
             raise failure(
                 e, "сервис модели ответил {}", "нет связи с сервисом модели", "ошибка клиента модели: {}"
