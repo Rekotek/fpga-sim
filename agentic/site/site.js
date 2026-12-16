@@ -92,18 +92,16 @@ export class AssistantMount {
    * :param siteBase: The folder of this site's agent-manifest.json.
    */
   static async guardSiteRoute(siteBase) {
-    if (AssistantMount.siteRoute !== undefined) return;
-    AssistantMount.siteRoute = null;
-    try {
-      const manifest = await (await fetch(new URL("agent-manifest.json", siteBase), { cache: "no-store" })).json();
-      AssistantMount.siteRoute = new URL(manifest.llm_router.base_url);
-    } catch {
-      // Without the manifest the runtime does not start either, so no request can carry a key.
-      return;
-    }
+    if (AssistantMount.siteRoute) return;
+    // Without the route the runtime must not start: it reads the manifest again on its own, and a second read that
+    // succeeds would run it with no guard. The error stops this start; the next start tries again.
+    const manifest = await (await fetch(new URL("agent-manifest.json", siteBase), { cache: "no-store" })).json();
+    AssistantMount.siteRoute = new URL(manifest.llm_router.base_url);
     const pageFetch = window.fetch.bind(window);
     window.fetch = (input, init) => {
-      if (AssistantMount.isSiteRoute(input instanceof Request ? input.url : String(input))) {
+      // A Request of another realm (a frame) fails instanceof but has the same url field.
+      const url = input !== null && typeof input === "object" && "url" in input ? input.url : input;
+      if (AssistantMount.isSiteRoute(String(url))) {
         return Promise.reject(
           new TypeError(
             "This site's AI route serves only signed-in visitors with access. Your key was not sent; use your provider's URL or leave Provider URL empty.",

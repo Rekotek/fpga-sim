@@ -4914,6 +4914,15 @@ server as `Authorization`, which answers 401: the visitor's key reaches the site
   runtime sends a key with the route it holds: a setup saved earlier or saved with "Save setup", a selected
   profile, the model check before a chat turn, and the same address written in another case. The request guard
   covers all of them, and the visitor's setups saved before this change too.
+- **No route, no lab.** If the page cannot read the route from the manifest, the start fails and the lab shows
+  that it could not load; the next start reads again. The runtime reads the manifest on its own, so going on
+  would run it without the guard as soon as its own read succeeds. A `Request` object is read by its `url`
+  field, so one made in another frame is checked too.
+- Left as it is (the second review): a `fetch` captured before the guard or a frame's own `fetch` is not
+  wrapped (no code of the lab does that); in `make dev` the build server answers at both `localhost` and
+  `127.0.0.1`, and only the advertised one is guarded (production has one origin and its content policy allows
+  only it); a page that starts the lab unserved and later served would keep the guard (the page starts it once);
+  the runtime's model check swallows the refusal, so the visitor sees it at the first chat turn.
 - The field is still cleared at boot and before saving (`keepFieldOffSite`), so the visitor does not save a
   route that would be refused; an empty field is the runtime's "configured default", with a key `byok_router`.
 - The served visitors (the judges' key, the author's session) are booted with the route and get no guard. The
