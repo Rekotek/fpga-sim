@@ -151,5 +151,18 @@ test("лаборатория без допуска: свой ключ посет
     return outcomes;
   }, siteRoute);
   expect(refused).toEqual(["refused", "refused", "refused"]);
+
+  // A setup the runtime already holds with the site's route (saved before the guard, or by "Save setup"): a chat
+  // turn after a reload is refused in the page and the visitor reads why.
+  await page.evaluate((route) => {
+    sessionStorage.setItem("nsweb-byok-tab-key", "unknown-provider-key-123");
+    sessionStorage.setItem("nsweb-byok-model", "some-model");
+    sessionStorage.setItem("nsweb-byok-router", route);
+  }, siteRoute);
+  await page.reload();
+  await openLab(page);
+  await page.locator("#ns-input").fill("What does top.v do?");
+  await page.locator("#ns-send").click();
+  await expect(page.locator("#ns-msgs")).toContainText("Your key was not sent", { timeout: 30_000 });
   expect(relayed).toEqual([]);
 });
