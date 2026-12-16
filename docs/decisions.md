@@ -4940,5 +4940,8 @@ the address back in minutes.
 - The service is one process (`server/docker/Dockerfile.api` starts uvicorn without workers), so every request
   sees the same key. Starting several workers would give one visitor a name per worker and split its limits;
   the key would then have to be shared.
+- What it does not cover: a log that holds the address next to the time and the path, such as an nginx access
+  log of the host, can be matched with the service's log by time and build id without the key. Such a log is the
+  host's setting, outside the service (`deploy/nginx-build.conf.example` leaves it to the host).
 - The protocol, the log fields and the settings did not change.
 

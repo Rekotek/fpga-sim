@@ -1026,7 +1026,7 @@ def test_имя_гостя_по_адресу_ipv6_по_сети_64() -> None:
     assert guest_owner("2001:db8:1:2::5") == guest_owner("2001:db8:1:2:ffff::1")
     assert guest_owner("2001:db8:1:2::5") != guest_owner("2001:db8:1:3::5")
     assert guest_owner("203.0.113.5") != guest_owner("203.0.113.6")
-    assert len(guest_owner("203.0.113.5")) == 16 and "203" not in guest_owner("203.0.113.5")
+    assert re.fullmatch("[0-9a-f]{16}", guest_owner("203.0.113.5"))  # 16 hex digits: the address is not in it
 
 
 def test_имя_гостя_не_восстанавливается_перебором_адресов() -> None:
