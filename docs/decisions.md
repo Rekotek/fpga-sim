@@ -4920,6 +4920,9 @@ no file, `/bridge/anything` included, there without a policy and open to framing
   under `/bridge/` that is no file answers 404 with a short page, also while the site has no top-level
   `404.html` and serves the application for other paths (checked with `wrangler pages dev`). The application
   is therefore never served under `/bridge/`.
+- **`vite preview` follows the same rules** for the end-to-end setup: it refuses a second block of one path in
+  `_headers` (a split detach would pass there and fail on Pages), and a path under `/bridge/` that is no file gets
+  `bridge/404.html` with 404 instead of its own fallback to the application. The bridge test checks both.
 - The emulator is not the production service. After `make deploy-web`: `curl -sI https://<site>/bridge/x` must
   answer 404, and `curl -sI https://<site>/bridge/action-bridge.html` a policy without `frame-ancestors` and
   without a comma.

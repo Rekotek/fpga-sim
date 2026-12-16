@@ -1,6 +1,6 @@
 // Interface build. The port is set by FPGASIM_WEB_PORT (end-to-end tests take a free one), otherwise 5173:
 // this address is allowed in the build server CORS (spec section 8.6).
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -28,7 +28,9 @@ for (const origin of labCallers
 // Headers from public/_headers for vite preview: the end-to-end test setup serves the interface with the same
 // headers as Cloudflare Pages. A block applies to its path ("/x/*" is a prefix, "/*" every path), blocks apply in
 // order, and "! Name" removes a header an earlier block set. The build server address in the policy is the setup
-// address from FPGASIM_SERVER.
+// address from FPGASIM_SERVER. Two blocks of one path are refused: Pages joins their values of one header with a
+// comma, so a detach and its new value in two blocks keep the first policy too (decision 236). A path under /bridge/
+// that is no file gets bridge/404.html with 404, as Pages serves it, and never the application.
 function previewHeaders(): Plugin {
   return {
     name: "fpgasim-preview-headers",
@@ -37,6 +39,9 @@ function previewHeaders(): Plugin {
       for (const line of readFileSync(new URL("public/_headers", import.meta.url), "utf8").split("\n")) {
         if (line.startsWith("#") || line.trim() === "") continue;
         if (!/^\s/.test(line)) {
+          if (blocks.some((b) => b.path === line.trim())) {
+            throw new Error(`public/_headers: a second block of ${line.trim()}; put its headers in the first one`);
+          }
           blocks.push({ path: line.trim(), headers: [] });
           continue;
         }
@@ -57,6 +62,9 @@ function previewHeaders(): Plugin {
       }
       const matches = (pattern: string, path: string): boolean =>
         pattern.endsWith("/*") ? path.startsWith(pattern.slice(0, -1)) : path === pattern;
+      const outDir = server.config.build.outDir.startsWith("/")
+        ? server.config.build.outDir
+        : `${server.config.root}/${server.config.build.outDir}`;
       server.middlewares.use((request, response, next) => {
         const path = (request.url ?? "/").split("?")[0] ?? "/";
         for (const block of blocks.filter((b) => matches(b.path, path))) {
@@ -64,6 +72,13 @@ function previewHeaders(): Plugin {
             if (value === null) response.removeHeader(name);
             else response.setHeader(name, value);
           }
+        }
+        const file = `${outDir}${decodeURIComponent(path)}`;
+        if (path.startsWith("/bridge/") && !(existsSync(file) || existsSync(`${file}.html`))) {
+          response.statusCode = 404;
+          response.setHeader("Content-Type", "text/html; charset=utf-8");
+          response.end(readFileSync(`${outDir}/bridge/404.html`));
+          return;
         }
         next();
       });
