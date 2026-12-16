@@ -970,7 +970,6 @@ def test_у_одного_гостя_не_больше_двух_заданий_и
     asyncio.run(run())
 
 
-
 def test_гость_ждёт_за_учётными_записями_и_очередь_гостей_ограничена() -> None:
     async def run() -> list[str]:
         slots = FairSlots(2, guests_at_once=1, guests_waiting=1)
