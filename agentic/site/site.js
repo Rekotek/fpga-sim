@@ -96,7 +96,7 @@ export class AssistantMount {
     // Without the route the runtime must not start: it reads the manifest again on its own, and a second read that
     // succeeds would run it with no guard. The error stops this start; the next start tries again.
     const manifest = await (await fetch(new URL("agent-manifest.json", siteBase), { cache: "no-store" })).json();
-    AssistantMount.siteRoute = new URL(manifest.llm_router.base_url);
+    AssistantMount.siteRoute = new URL(manifest.llm_router.base_url, siteBase);
     const pageFetch = window.fetch.bind(window);
     window.fetch = (input, init) => {
       // A Request of another realm (a frame) fails instanceof but has the same url field.
