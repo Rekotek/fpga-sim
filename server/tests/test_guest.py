@@ -118,6 +118,16 @@ def test_проверка_гостя_из_готовой_сборки_не_сч�
     third = [*files, {"path": "note.v", "content": "// третий проект\n"}]
     over = as_guest(env, "check", files=third)
     assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
+    assert as_guest(env, "check").status_code == 200  # a used-up day still answers from a ready build
+
+
+def test_задание_гостя_после_полуночи_считается_в_новом_дне(test_root: Path) -> None:
+    """A check let in before midnight and counted after it goes to the new day, which then holds it."""
+    env = guest_env(test_root)
+    service = env.app.state.service
+    service.guest_day, service.guest_jobs = "2000-01-01", {"check:guest:x": 5}
+    service.guest_day_add("guest:x", "check")
+    assert service.guest_day != "2000-01-01" and service.guest_jobs == {"check:guest:x": 1}
 
 
 def test_проект_гостя_меньше(test_root: Path) -> None:

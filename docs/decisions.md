@@ -4911,7 +4911,10 @@ Verilator with the build's time budget. One address that keeps its checks in the
 - **Guest checks have a day limit** (`[guest] checks_per_day = 100`) next to the 40 builds, counted the same
   way: per guest and UTC day, in memory. A check is counted when it took a job, whatever its outcome (a check
   that runs out of time held the slot too); a check answered from a ready build takes no job and is not
-  counted. No client in the repository sends a guest check (the lab's bridge builds), so the number is a bound,
+  counted, and it is answered also after the day's checks are used up: the day count is looked at only when a
+  check needs a job. Two checks sent at once both pass the look and both count, so a guest can end the day one
+  check over; the two jobs per guest bound it. A job let in before midnight and ended after it counts in the
+  new day. No client in the repository sends a guest check (the lab's bridge builds), so the number is a bound,
   not a quota a page needs; it is 2.5 times the builds because a check is the cheaper job.
 - **Not changed.** A guest is an address (decision 220): a class behind one NAT is one guest with two jobs. The
   budget of a guest check stays the build's: a shorter one would need its own outcome in the cache, so that an

@@ -400,11 +400,14 @@ class Service:
             raise ApiError(429, "RATE_LIMITED", "Слишком много запросов за минуту, подождите")
         recent.append(now)
 
-    def guest_day_check(self, owner: str, op: str = "build") -> None:
-        """429 when a guest has used its builds or checks of the UTC day (decisions 220, 234)."""
+    def _guest_today(self) -> None:
         day = datetime.now(UTC).strftime("%Y-%m-%d")
         if day != self.guest_day:
             self.guest_day, self.guest_jobs = day, {}
+
+    def guest_day_check(self, owner: str, op: str = "build") -> None:
+        """429 when a guest has used its builds or checks of the UTC day (decisions 220, 234)."""
+        self._guest_today()
         guests = self.settings.guest
         limit = guests.checks_per_day if op == "check" else guests.builds_per_day
         if self.guest_jobs.get(f"{op}:{owner}", 0) >= limit:
@@ -413,6 +416,7 @@ class Service:
             raise ApiError(429, "RATE_LIMITED", text)
 
     def guest_day_add(self, owner: str, op: str = "build") -> None:
+        self._guest_today()  # a job let in before midnight and ended after it counts in the new day
         key = f"{op}:{owner}"
         self.guest_jobs[key] = self.guest_jobs.get(key, 0) + 1
 
@@ -854,6 +858,9 @@ class Service:
         meta = await asyncio.to_thread(self.cache.get, res.build_id)
         if meta is not None and meta["outcome"] in ("ok", "verilator_failed"):
             return meta
+        if is_guest(owner):
+            # Only a check that needs a job is refused: a ready build answers a guest whose day is used up.
+            self.guest_day_check(owner, "check")
         async with self.runner.job("check", res.job, res.sources, owner) as outcome:
             if is_guest(owner):
                 # Counted whatever the outcome: a check that ran out of its time took the job too (decision 234).
@@ -1339,8 +1346,6 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any]:
             assert principal is not None
             service.rate_limit(principal.limit_id, "check")
-            if principal.auth == "guest":
-                service.guest_day_check(principal.limit_id, "check")
             req, files, record["projectBytes"] = await service.read_project(request, guest=principal.auth == "guest")
             res = await service.resolve(req, files)
             record["buildId"] = res.build_id
