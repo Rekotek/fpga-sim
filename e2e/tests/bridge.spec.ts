@@ -36,6 +36,17 @@ test("мост лаборатории: другой сайт читает при
       toServer.push({ url: request.url(), authorization: request.headers().authorization ?? null });
     }
   });
+  // The bridge has the site's content policy without frame-ancestors (decision 236): other sites frame it.
+  const policy = async (path: string) =>
+    (await page.request.get(SITE + path)).headers()["content-security-policy"] ?? "";
+  const sitePolicy = await policy("/");
+  expect(sitePolicy).toContain("frame-ancestors 'none'");
+  expect(await policy("/bridge/action-bridge.html")).toBe(sitePolicy.replace("; frame-ancestors 'none'", ""));
+  // A path under /bridge/ that is no file is a 404 page, never the application framed under the bridge's policy.
+  const missing = await page.request.get(`${SITE}/bridge/no-such-page`);
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).not.toContain('id="root"');
+  expect(await policy("/bridge/no-such-page")).toBe(await policy("/bridge/action-bridge.html"));
   await page.goto(`${CALLER}/caller.html`);
   const run = (name: string | null, args: unknown = {}) =>
     page.evaluate(
