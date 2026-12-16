@@ -66,8 +66,8 @@ class FairSlots:
     who has; in each group, to the owner who got a slot longest ago (one who has no job running or waiting counts
     as never served and goes first), and among equals to whoever queued earlier. On an idle server one owner
     takes all the slots, but does not hold them while other owners wait, and owners that keep a backlog get
-    slots in turn with the others. One owner has at most per_owner jobs running and waiting (0: no limit). The
-    owner is the key or the account, as with the per-minute limits (decision 121).
+    slots in turn with the others. One owner has at most per_owner jobs running and waiting (0: no limit), one guest at
+    most per_guest (decision 234). The owner is the key or the account, as with the per-minute limits (decision 121).
 
     A long job is one that may run longer than the queue wait (a testbench). One owner runs at most
     long_per_owner of them at a time (0: no limit); the next one waits, also while a slot is free, and gives
@@ -82,6 +82,7 @@ class FairSlots:
         guests_waiting: int = 0,
         per_owner: int = 0,
         long_per_owner: int = 0,
+        per_guest: int = 0,
     ) -> None:
         self.capacity = capacity
         # Guests (decision 220, owners "guest:…"): at most guests_at_once run, at most guests_waiting wait, and a
@@ -89,6 +90,7 @@ class FairSlots:
         self.guests_at_once = guests_at_once
         self.guests_waiting = guests_waiting
         self.per_owner = per_owner
+        self.per_guest = per_guest
         self.long_per_owner = long_per_owner
         self.running: dict[str, int] = {}
         self._long: dict[str, int] = {}  # long jobs running, by owner
@@ -115,9 +117,10 @@ class FairSlots:
         """A slot for the owner's job; TimeoutError if no slot came within timeout seconds.
 
         Busy at once for a guest when guests_waiting guests already wait; TooMany at once for an owner
-        who has per_owner jobs running and waiting.
+        who has per_owner jobs running and waiting, and for a guest who has per_guest.
         """
-        if self.per_owner and self._held.get(owner, 0) >= self.per_owner:
+        limit = self.per_guest if is_guest(owner) and self.per_guest else self.per_owner
+        if limit and self._held.get(owner, 0) >= limit:
             raise TooMany
         # A free slot with a waiter that may run does not happen: release hands it over at once. A guest may
         # wait while a slot is free (guests_at_once guests already run), and so may a long job of an owner
@@ -287,6 +290,7 @@ class JobRunner:
             settings.guest.jobs_waiting,
             settings.limits.jobs_per_owner,
             settings.limits.testbenches_per_owner,
+            settings.guest.jobs_per_guest,
         )
         self.stats = JobStats()
 

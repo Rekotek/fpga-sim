@@ -1268,8 +1268,8 @@ Failed builds are cached too (messages without files), except for failures that 
 | Lab model spend per UTC day | $3 for one allowed key or account, $10 for the server, at the prices of `server/fpgasim_server/usage.py` (cache reads at their price) |
 | Lab model calls in flight | 4 per key or account (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
 
-| Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds a UTC day that took a job (a build from the cache is not counted; 429 `RATE_LIMITED`); a project of at most 1 MB |
-| Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; a freed slot goes to a guest only when no key or account that may run waits (decision 228) |
+| Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds and 100 checks a UTC day that took a job (one answered from the cache is not counted; 429 `RATE_LIMITED`, decision 234); a project of at most 1 MB |
+| Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; at most 2 running and waiting of one guest, the next one gets 429 `RATE_LIMITED` (decision 234); a freed slot goes to a guest only when no key or account that may run waits (decision 228) |
 
 The "from one key" limits also apply to an account: the count is kept separately for each key and each account (decision 121). The limits for login, session, projects on the server and account operations are in section 3.6 of `docs/tz-accounts.md` and decisions 121 and 127.
 

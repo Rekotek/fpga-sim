@@ -312,6 +312,7 @@ starts with a pointer to a later decision.
 - 231. The sign-in limits by address count an IPv6 address by its /64 network
 - 232. A model call is counted at its estimate before the call
 - 233. Smaller items of the security check: the cache header, sessions, the archive
+- 234. The guest class: two jobs per guest, a day limit of guest checks
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4374,7 +4375,7 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 
 ### 220. Builds without an account: a guest by address on check, build and the build files
 
-> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running.
+> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running. Decision 234: one guest has at most two jobs running and waiting, and guest checks that took a job have a day limit.
 
 2026-12-07. Plan step 6 (hackathon plan section 5).
 
@@ -4895,3 +4896,26 @@ author's choice. Also the parsing of a job's log and the SQLite writes run on th
 job that controls its `result.json` can hold the loop about half a second); the refusal by port width inside the
 job, before compilation.
 
+### 234. The guest class: two jobs per guest, a day limit of guest checks
+
+2026-12-16. The security check of 2026-12-09 found that one address could take the whole guest class of decision
+220: the waiting places of guests are counted over all guests, and a guest check had no day count, though it runs
+Verilator with the build's time budget. One address that keeps its checks in the queue gives every other guest
+503 `BUSY` all day.
+
+- **Two jobs per guest** (`[guest] jobs_per_guest = 2`): one running and one waiting. The next request of the
+  same guest gets 429 `RATE_LIMITED` at once, the answer an owner past its 8 jobs gets (decision 228); keys and
+  accounts keep their 8. The bridge's `check_design` sends one build at a time, so it does not reach the limit.
+  Other guests keep the remaining waiting places, and a freed guest slot goes first to a guest that had none
+  (the order of decision 228).
+- **Guest checks have a day limit** (`[guest] checks_per_day = 100`) next to the 40 builds, counted the same
+  way: per guest and UTC day, in memory. A check is counted when it took a job, whatever its outcome (a check
+  that runs out of time held the slot too); a check answered from a ready build takes no job and is not
+  counted. No client in the repository sends a guest check (the lab's bridge builds), so the number is a bound,
+  not a quota a page needs; it is 2.5 times the builds because a check is the cheaper job.
+- **Not changed.** A guest is an address (decision 220): a class behind one NAT is one guest with two jobs. The
+  budget of a guest check stays the build's: a shorter one would need its own outcome in the cache, so that an
+  account never gets a guest's cut result. Behind Cloudflare the limits count visitors only once nginx takes the
+  visitor's address (`docs/deploy-server.md`, "Builds without an account").
+- The protocol and the error codes did not change. As with decisions 227 and 228, remove the new names from
+  `config.toml` before starting an older image.

@@ -98,6 +98,28 @@ def test_суточный_лимит_гостя_не_считает_сборки
     assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
 
 
+def test_суточный_лимит_проверок_гостя(test_root: Path) -> None:
+    env = guest_env(test_root, checks_per_day=1)
+    assert as_guest(env, "check").status_code == 200  # the check ran a job: it is counted
+    over = as_guest(env, "check")
+    assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
+    assert as_guest(env, "check", "203.0.113.9").status_code == 200  # another guest has its own count
+    assert env.client.post("/v1/check", json=load_project(PROJECT), headers=env.auth).status_code == 200
+
+
+def test_проверка_гостя_из_готовой_сборки_не_считается(test_root: Path) -> None:
+    env = guest_env(test_root, checks_per_day=1)
+    assert as_guest(env, "build").status_code == 200
+    for _ in range(3):  # the build is in the cache: a check takes no job
+        assert as_guest(env, "check").status_code == 200
+    files = load_project(PROJECT)["files"]
+    other = [*files, {"path": "note.v", "content": "// другой проект\n"}]
+    assert as_guest(env, "check", files=other).status_code == 200  # not in the cache: a job, counted
+    third = [*files, {"path": "note.v", "content": "// третий проект\n"}]
+    over = as_guest(env, "check", files=third)
+    assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
+
+
 def test_проект_гостя_меньше(test_root: Path) -> None:
     env = guest_env(test_root, max_project_bytes=64 * 1024)
     big = {"path": "big.v", "content": "// " + "x" * (100 * 1024) + "\n"}
