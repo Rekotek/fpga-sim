@@ -14,8 +14,10 @@ import asyncio
 import contextlib
 import dataclasses
 import hashlib
+import hmac
 import ipaddress
 import json
+import secrets
 import sqlite3
 import sys
 import time
@@ -233,9 +235,15 @@ def address_group(address: str) -> str:
         return address.strip()[:64]
 
 
+# The key of guest names (decision 235): made at start and kept only in memory. A bare hash of an IPv4 address is
+# undone by hashing all 2^32 addresses; a keyed one is not. The guest counters live in memory too, so a name that
+# changes at a restart loses nothing. The service is one process (Dockerfile.api), so every request shares it.
+GUEST_KEY = secrets.token_bytes(32)
+
+
 def guest_owner(address: str) -> str:
-    """A guest's name (decision 220): a hash of the address group. The address itself is not kept or logged."""
-    return hashlib.sha256(address_group(address).encode()).hexdigest()[:16]
+    """A guest's name (decisions 220, 235): a keyed hash of the address group. The address is not kept or logged."""
+    return hmac.new(GUEST_KEY, address_group(address).encode(), hashlib.sha256).hexdigest()[:16]
 
 
 def error_response(status: int, code: str, text: str, values: dict[str, str | int] | None = None) -> JSONResponse:

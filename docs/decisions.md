@@ -313,6 +313,7 @@ starts with a pointer to a later decision.
 - 232. A model call is counted at its estimate before the call
 - 233. Smaller items of the security check: the cache header, sessions, the archive
 - 234. The guest class: two jobs per guest, a day limit of guest checks
+- 235. The guest's name is a keyed hash of the address
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4375,7 +4376,7 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 
 ### 220. Builds without an account: a guest by address on check, build and the build files
 
-> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running. Decision 234: one guest has at most two jobs running and waiting, and guest checks that took a job have a day limit.
+> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running. Decision 234: one guest has at most two jobs running and waiting, and guest checks that took a job have a day limit. Decision 235: the guest's name is a keyed hash (HMAC-SHA-256) with a key made at start.
 
 2026-12-07. Plan step 6 (hackathon plan section 5).
 
@@ -4922,3 +4923,22 @@ Verilator with the build's time budget. One address that keeps its checks in the
   visitor's address (`docs/deploy-server.md`, "Builds without an account").
 - The protocol and the error codes did not change. As with decisions 227 and 228, remove the new names from
   `config.toml` before starting an older image.
+
+### 235. The guest's name is a keyed hash of the address
+
+2026-12-16. Decision 220 names a guest by the first 16 hex digits of SHA-256 of the address group and says the
+address is not kept or logged. The security check of 2026-12-09 found that the promise did not hold: there are
+2^32 IPv4 addresses, and one thread hashes a million of them in half a second, so the `owner` of a log line gives
+the address back in minutes.
+
+- The name is now the first 16 hex digits of HMAC-SHA-256 of the address group with a 32-byte key that the
+  service makes at start (`secrets.token_bytes`) and keeps only in memory. Without the key a name cannot be
+  checked against an address, and the key is in no file, log or backup.
+- A restart makes a new key, so one visitor gets a new name. Nothing is lost: the guest counters (per minute,
+  per day, the queue) live in memory and start again at a restart anyway (decision 220). Log lines of one
+  visitor are linked only within one run of the service.
+- The service is one process (`server/docker/Dockerfile.api` starts uvicorn without workers), so every request
+  sees the same key. Starting several workers would give one visitor a name per worker and split its limits;
+  the key would then have to be shared.
+- The protocol, the log fields and the settings did not change.
+

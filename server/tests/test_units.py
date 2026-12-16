@@ -1029,6 +1029,13 @@ def test_имя_гостя_по_адресу_ipv6_по_сети_64() -> None:
     assert len(guest_owner("203.0.113.5")) == 16 and "203" not in guest_owner("203.0.113.5")
 
 
+def test_имя_гостя_не_восстанавливается_перебором_адресов() -> None:
+    """The name is keyed by a secret of the process (decision 235): a bare hash of every address does not find it."""
+    name = guest_owner("203.0.113.5")
+    assert name == guest_owner(" 203.0.113.5 ")
+    assert name != hashlib.sha256(b"203.0.113.5").hexdigest()[:16]
+
+
 def test_настройки_гостя(tmp_path: Path) -> None:
     config = tmp_path / "config.toml"
     config.write_text("[guest]\nenabled = true\nbuilds_per_day = 5\n", encoding="utf-8")
