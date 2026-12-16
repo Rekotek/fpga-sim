@@ -52,6 +52,7 @@ export class AssistantMount {
         ...served,
       });
       AssistantMount.engine = booted.engine;
+      if (!served.router) AssistantMount.keepKeyOffSite(booted.engine);
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
@@ -77,6 +78,34 @@ export class AssistantMount {
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * Keep a visitor's own key away from this site's /v1/llm (decision 237). Without a key the runtime fills the
+   * Provider URL field with the manifest's base_url, the build server's /v1/llm, which serves only the visitors the
+   * page boots with a key and router. A key the runtime does not recognise keeps the field as it is, so "Save and
+   * start" would send that key to the build server. The field is cleared at boot and again before saving; an empty
+   * field means the manifest's byok_router once a key is set.
+   *
+   * :param engine: The booted runtime engine of a visitor the build server does not serve.
+   */
+  static keepKeyOffSite(engine) {
+    const siteRoute = String(engine.top?.manifest?.llm_router?.base_url ?? "").replace(/\/+$/, "");
+    const field = document.querySelector("#ns-router");
+    if (!siteRoute || !field) return;
+    const clear = () => {
+      if (field.value.trim().replace(/\/+$/, "") === siteRoute) field.value = "";
+    };
+    clear();
+    if (AssistantMount.savingGuard) return;
+    // Capture on the document runs before the button's own listener, which saves the field.
+    AssistantMount.savingGuard = true;
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("#ns-apply")) {
+        const current = document.querySelector("#ns-router");
+        if (current && current.value.trim().replace(/\/+$/, "") === siteRoute) current.value = "";
+      }
+    }, true);
   }
 
   /**

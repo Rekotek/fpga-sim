@@ -312,6 +312,7 @@ starts with a pointer to a later decision.
 - 231. The sign-in limits by address count an IPv6 address by its /64 network
 - 232. A model call is counted at its estimate before the call
 - 233. Smaller items of the security check: the cache header, sessions, the archive
+- 237. A visitor's own key is not saved with the site's /v1/llm route
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4894,4 +4895,22 @@ accounts spec), so a password typed into the login field by mistake is logged; a
 author's choice. Also the parsing of a job's log and the SQLite writes run on the event loop (a
 job that controls its `result.json` can hold the loop about half a second); the refusal by port width inside the
 job, before compilation.
+
+### 237. A visitor's own key is not saved with the site's /v1/llm route
+
+2026-12-16. Decision 219 lets a visitor the build server does not serve use their own provider key, sent to the
+manifest's `byok_router`. The security check of 2026-12-09 found that the runtime fills the Provider URL field with
+the manifest's `base_url`, the build server's `/v1/llm`, when there is no key. A key the runtime recognises
+replaces the field with its provider's address; an unrecognised one (a provider outside the runtime's list, a local
+server) keeps it, and "Save and start" saves that key with the site's route. The key then goes to the build
+server as `Authorization`, which answers 401: the visitor's key reaches the site's host.
+
+- `agentic/site/site.js` (`keepKeyOffSite`) clears the field when it holds the site's route, at boot and again
+  before the runtime saves the setup (a click listener on the document in the capture phase, which runs before the
+  button's own listener). An empty field is the runtime's "configured default", with a key `byok_router`. Only
+  visitors the page boots without a key and router get this; the served visitors keep `/v1/llm`.
+- The vendored runtime does not change (decision 215). A setup a visitor saved before this change keeps its route
+  until the visitor saves another.
+- The end-to-end test fills the field with the site's route, saves an unknown key and reads the tab's saved route:
+  empty. Without the listener before saving it holds the site's route.
 
