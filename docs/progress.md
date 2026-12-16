@@ -3,7 +3,7 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-10)
+## Where we are now (2026-12-16)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
@@ -15,7 +15,8 @@ its deleted files (decision 227); the job queue serves owners in turn and limits
 228); the assistant takes tool results only as the answer to its own tool calls (decision 229); a link with a
 key does not replace a session (decision 230); the sign-in limits by address count an IPv6 address by its
 /64 network (decision 231); a model call is counted at its estimate before the call (decision 232); three smaller items
-(decision 233). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
+(decision 233); on 2026-12-16 the guest class (decision 234), the guest's name (decision 235), the bridge folder's
+content policy (decision 236) and the visitor's key route in the lab (decision 237). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
 `make e2e-prod`), push after, because the decisions name the inputs and the repository is public. Before
 `make deploy-server`: look for accounts over 50 MB in the production database, because such an account loses
 its oldest trashed projects at its first growing sync (decision 227).
