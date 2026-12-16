@@ -46,13 +46,14 @@ export class AssistantMount {
       // A key and router from the page win over the visitor's saved setup (runtime/index.js): only the visitors
       // the build server's /v1/llm serves get them.
       const served = options.byokKey && options.router ? { byokKey: options.byokKey, router: options.router } : {};
+      if (!served.router) await AssistantMount.guardSiteRoute(siteBase);
       const booted = await boot(options.mount ?? "#agent-app", {
         originUrl: siteBase,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
         ...served,
       });
       AssistantMount.engine = booted.engine;
-      if (!served.router) AssistantMount.keepKeyOffSite(booted.engine);
+      if (!served.router) AssistantMount.keepFieldOffSite();
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
@@ -81,31 +82,87 @@ export class AssistantMount {
   }
 
   /**
-   * Keep a visitor's own key away from this site's /v1/llm (decision 237). Without a key the runtime fills the
-   * Provider URL field with the manifest's base_url, the build server's /v1/llm, which serves only the visitors the
-   * page boots with a key and router. A key the runtime does not recognise keeps the field as it is, so "Save and
-   * start" would send that key to the build server. The field is cleared at boot and again before saving; an empty
-   * field means the manifest's byok_router once a key is set.
+   * Keep a visitor's own key away from this site's /v1/llm (decision 237). The route serves only the visitors the
+   * page boots with a key and router; for everyone else the runtime still offers it: the Provider URL field shows
+   * the manifest's base_url while there is no key, a key it does not recognise keeps that field, and saved or
+   * selected setups, the model check and a later chat turn all send the key with the route they hold. So the page
+   * refuses every request to the route before it leaves, whatever path in the runtime made it, and the key is
+   * never sent.
    *
-   * :param engine: The booted runtime engine of a visitor the build server does not serve.
+   * :param siteBase: The folder of this site's agent-manifest.json.
    */
-  static keepKeyOffSite(engine) {
-    const siteRoute = String(engine.top?.manifest?.llm_router?.base_url ?? "").replace(/\/+$/, "");
-    const field = document.querySelector("#ns-router");
-    if (!siteRoute || !field) return;
-    const clear = () => {
-      if (field.value.trim().replace(/\/+$/, "") === siteRoute) field.value = "";
+  static async guardSiteRoute(siteBase) {
+    if (AssistantMount.siteRoute !== undefined) return;
+    AssistantMount.siteRoute = null;
+    try {
+      const manifest = await (await fetch(new URL("agent-manifest.json", siteBase), { cache: "no-store" })).json();
+      AssistantMount.siteRoute = new URL(manifest.llm_router.base_url);
+    } catch {
+      // Without the manifest the runtime does not start either, so no request can carry a key.
+      return;
+    }
+    const pageFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (AssistantMount.isSiteRoute(input instanceof Request ? input.url : String(input))) {
+        return Promise.reject(
+          new TypeError(
+            "This site's AI route serves only signed-in visitors with access. Your key was not sent; use your provider's URL or leave Provider URL empty.",
+          ),
+        );
+      }
+      return pageFetch(input, init);
     };
-    clear();
+  }
+
+  /**
+   * True when a request URL reaches this site's /v1/llm: the same origin (the URL parser lowers the host) and a
+   * path under the route's, compared after decoding and merging repeated slashes, as the server's proxy does.
+   */
+  static isSiteRoute(url) {
+    const route = AssistantMount.siteRoute;
+    if (!route) return false;
+    let target;
+    try {
+      target = new URL(url, document.baseURI);
+    } catch {
+      return false;
+    }
+    if (target.origin !== route.origin) return false;
+    const path = (value) => {
+      let text = value;
+      try {
+        text = decodeURIComponent(value);
+      } catch {
+        // A malformed escape is compared as it is.
+      }
+      return text.replace(/\/{2,}/g, "/").replace(/\/+$/, "");
+    };
+    const base = path(route.pathname);
+    const asked = path(target.pathname);
+    return asked === base || asked.startsWith(`${base}/`);
+  }
+
+  /**
+   * Do not offer the site's route in the Provider URL field (decision 237): an empty field means the configured
+   * default, which with a key is the manifest's byok_router. The request guard above is what keeps the key away;
+   * this only keeps the visitor from saving a route that would be refused.
+   */
+  static keepFieldOffSite() {
+    const field = document.querySelector("#ns-router");
+    if (field && AssistantMount.isSiteRoute(field.value.trim())) field.value = "";
     if (AssistantMount.savingGuard) return;
     // Capture on the document runs before the button's own listener, which saves the field.
     AssistantMount.savingGuard = true;
-    document.addEventListener("click", (event) => {
-      if (event.target instanceof Element && event.target.closest("#ns-apply")) {
-        const current = document.querySelector("#ns-router");
-        if (current && current.value.trim().replace(/\/+$/, "") === siteRoute) current.value = "";
-      }
-    }, true);
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.target instanceof Element && event.target.closest("#ns-apply")) {
+          const current = document.querySelector("#ns-router");
+          if (current && AssistantMount.isSiteRoute(current.value.trim())) current.value = "";
+        }
+      },
+      true,
+    );
   }
 
   /**
