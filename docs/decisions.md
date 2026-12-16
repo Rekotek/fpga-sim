@@ -312,7 +312,7 @@ starts with a pointer to a later decision.
 - 231. The sign-in limits by address count an IPv6 address by its /64 network
 - 232. A model call is counted at its estimate before the call
 - 233. Smaller items of the security check: the cache header, sessions, the archive
-- 237. A visitor's own key is not saved with the site's /v1/llm route
+- 237. A visitor's own key never reaches the site's /v1/llm
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4896,7 +4896,7 @@ author's choice. Also the parsing of a job's log and the SQLite writes run on th
 job that controls its `result.json` can hold the loop about half a second); the refusal by port width inside the
 job, before compilation.
 
-### 237. A visitor's own key is not saved with the site's /v1/llm route
+### 237. A visitor's own key never reaches the site's /v1/llm
 
 2026-12-16. Decision 219 lets a visitor the build server does not serve use their own provider key, sent to the
 manifest's `byok_router`. The security check of 2026-12-09 found that the runtime fills the Provider URL field with
