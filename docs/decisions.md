@@ -4917,8 +4917,8 @@ Verilator with the build's time budget. One address that keeps its checks in the
   new day. No client in the repository sends a guest check (the lab's bridge builds), so the number is a bound,
   not a quota a page needs; it is 2.5 times the builds because a check is the cheaper job.
 - **Not changed.** A guest is an address (decision 220): a class behind one NAT is one guest with two jobs. The
-  budget of a guest check stays the build's: a shorter one would need its own outcome in the cache, so that an
-  account never gets a guest's cut result. Behind Cloudflare the limits count visitors only once nginx takes the
+  budget of a guest check stays the build's: the job runner sets the budget by the operation, not by the owner,
+  and a shorter number for a guest needs a measure of the longest check of a lesson first. Behind Cloudflare the limits count visitors only once nginx takes the
   visitor's address (`docs/deploy-server.md`, "Builds without an account").
 - The protocol and the error codes did not change. As with decisions 227 and 228, remove the new names from
   `config.toml` before starting an older image.

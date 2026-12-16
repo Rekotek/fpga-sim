@@ -228,7 +228,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   `make deploy-server` and `make deploy-web`.
 - **2026-12-16. The guest class** (decision 234, a finding of the security check): one guest has at most two jobs
   running and waiting; guest checks that took a job have a day limit of 100. Guests stay off on production. Not
-  done: a shorter time budget for a guest check (it needs its own cache outcome). Needs `make deploy-server`.
+  done: a shorter time budget for a guest check (the budget is set by the operation; the number needs a measure). Needs `make deploy-server`.
 
 ## Deployments
 
