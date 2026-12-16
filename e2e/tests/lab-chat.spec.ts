@@ -110,5 +110,59 @@ test("лаборатория без допуска: свой ключ посет
   await openLab(page);
   expect(await sim(page, (api) => api.labChat())).toEqual({ state: "ready", served: false, error: null });
   await expect(page.getByTestId("lab-status")).toContainText("needs your AI provider key");
+  // The visitor's own key never goes to this site's /v1/llm (decision 237): the Provider URL field does not offer it,
+  // and a key the runtime does not recognise is saved with the default route, not with the site's.
+  const router = page.locator("#ns-router");
+  expect(await router.inputValue()).not.toContain("/v1/llm");
+  const siteRoute = await page.evaluate(async () => {
+    const manifest = (await (await fetch("/agent-manifest.json")).json()) as { llm_router: { base_url: string } };
+    return manifest.llm_router.base_url;
+  });
+  expect(siteRoute).toMatch(/\/v1\/llm$/);
+  for (const details of await page.locator(".ns-settings, .ns-settings-advanced").all()) {
+    await details.evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  }
+  await router.fill(siteRoute); // as the runtime filled it before decision 237
+  await page.locator("#ns-key").fill("unknown-provider-key-123");
+  await page.locator("#ns-apply").click();
+  await page.waitForLoadState("load");
+  await openLab(page);
+  // The runtime's tab setup holds the route the key goes to (third_party/agentic-web/runtime/byok.js).
+  expect(await page.evaluate(() => sessionStorage.getItem("nsweb-byok-router"))).toBe("");
+  expect(await page.locator("#ns-router").inputValue()).not.toContain("/v1/llm");
+  // Whatever path in the runtime makes the request (a saved setup, the model check), the page refuses it before it
+  // leaves, also for the same address written differently.
+  const refused = await page.evaluate(async (route) => {
+    const url = new URL(route);
+    const variants = [
+      `${route}/models`,
+      `${url.protocol}//${url.host.toUpperCase()}${url.pathname}/chat/completions`,
+      `${url.origin}/${url.pathname}/models`,
+    ];
+    const outcomes = [];
+    for (const variant of variants) {
+      outcomes.push(
+        await fetch(variant, { headers: { Authorization: "Bearer unknown-provider-key-123" } }).then(
+          () => "sent",
+          (e: unknown) => (e instanceof TypeError && e.message.includes("was not sent") ? "refused" : String(e)),
+        ),
+      );
+    }
+    return outcomes;
+  }, siteRoute);
+  expect(refused).toEqual(["refused", "refused", "refused"]);
+
+  // A setup the runtime already holds with the site's route (saved before the guard, or by "Save setup"): a chat
+  // turn after a reload is refused in the page and the visitor reads why.
+  await page.evaluate((route) => {
+    sessionStorage.setItem("nsweb-byok-tab-key", "unknown-provider-key-123");
+    sessionStorage.setItem("nsweb-byok-model", "some-model");
+    sessionStorage.setItem("nsweb-byok-router", route);
+  }, siteRoute);
+  await page.reload();
+  await openLab(page);
+  await page.locator("#ns-input").fill("What does top.v do?");
+  await page.locator("#ns-send").click();
+  await expect(page.locator("#ns-msgs")).toContainText("Your key was not sent", { timeout: 30_000 });
   expect(relayed).toEqual([]);
 });

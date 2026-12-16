@@ -14,8 +14,10 @@ import asyncio
 import contextlib
 import dataclasses
 import hashlib
+import hmac
 import ipaddress
 import json
+import secrets
 import sqlite3
 import sys
 import time
@@ -48,7 +50,7 @@ from .cache import ARTIFACTS, TB_DUMP, BuildCache, TestbenchStore
 from .config import Settings, load_settings
 from .diagnostics import Diagnostic, diag, has_errors, load_gowin_primitives, parse_iverilog, parse_verilator
 from .guard import MAX_QUESTION, Guard, GuardFailed, Verdict, make_guard
-from .jobs import Busy, JobOutcome, JobRunner, TooMany
+from .jobs import Busy, JobOutcome, JobRunner, TooMany, is_guest
 from .keys import KeyStore
 from .llm import LabModel, make_lab_model, to_anthropic, to_openai_stream
 from .projects import Change, ProjectStore
@@ -233,9 +235,15 @@ def address_group(address: str) -> str:
         return address.strip()[:64]
 
 
+# The key of guest names (decision 235): made at start and kept only in memory. A bare hash of an IPv4 address is
+# undone by hashing all 2^32 addresses; a keyed one is not. The guest counters live in memory too, so a name that
+# changes at a restart loses nothing. The service is one process (Dockerfile.api), so every request shares it.
+GUEST_KEY = secrets.token_bytes(32)
+
+
 def guest_owner(address: str) -> str:
-    """A guest's name (decision 220): a hash of the address group. The address itself is not kept or logged."""
-    return hashlib.sha256(address_group(address).encode()).hexdigest()[:16]
+    """A guest's name (decisions 220, 235): a keyed hash of the address group. The address is not kept or logged."""
+    return hmac.new(GUEST_KEY, address_group(address).encode(), hashlib.sha256).hexdigest()[:16]
 
 
 def error_response(status: int, code: str, text: str, values: dict[str, str | int] | None = None) -> JSONResponse:
@@ -298,9 +306,10 @@ class Service:
         self.gowin = load_gowin_primitives(settings.share_dir)
         self._recent: dict[str, deque[float]] = {}
         self._swept = time.monotonic()
-        # Guest builds that took a job, per UTC day (decision 220): {owner: count} of the day in guest_day.
+        # Guest builds and checks that took a job, per UTC day (decisions 220, 234): {"<op>:<owner>": count} of
+        # the day in guest_day.
         self.guest_day = ""
-        self.guest_builds: dict[str, int] = {}
+        self.guest_jobs: dict[str, int] = {}
         self._inflight: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._purged_day: dict[str, str] = {}  # the day (UTC) each daily cleanup last ran without a failure
         # The assistant (decision 175): None when it is off or has no key; tests put a fake model here.
@@ -399,18 +408,25 @@ class Service:
             raise ApiError(429, "RATE_LIMITED", "Слишком много запросов за минуту, подождите")
         recent.append(now)
 
-    def guest_day_check(self, owner: str) -> None:
-        """429 when a guest has used its builds of the UTC day (decision 220)."""
+    def _guest_today(self) -> None:
         day = datetime.now(UTC).strftime("%Y-%m-%d")
         if day != self.guest_day:
-            self.guest_day, self.guest_builds = day, {}
-        if self.guest_builds.get(owner, 0) >= self.settings.guest.builds_per_day:
-            raise ApiError(
-                429, "RATE_LIMITED", "Сборки без входа на сегодня кончились, войдите или подождите до завтра"
-            )
+            self.guest_day, self.guest_jobs = day, {}
 
-    def guest_day_add(self, owner: str) -> None:
-        self.guest_builds[owner] = self.guest_builds.get(owner, 0) + 1
+    def guest_day_check(self, owner: str, op: str = "build") -> None:
+        """429 when a guest has used its builds or checks of the UTC day (decisions 220, 234)."""
+        self._guest_today()
+        guests = self.settings.guest
+        limit = guests.checks_per_day if op == "check" else guests.builds_per_day
+        if self.guest_jobs.get(f"{op}:{owner}", 0) >= limit:
+            what = "Проверки" if op == "check" else "Сборки"
+            text = f"{what} без входа на сегодня кончились, войдите или подождите до завтра"
+            raise ApiError(429, "RATE_LIMITED", text)
+
+    def guest_day_add(self, owner: str, op: str = "build") -> None:
+        self._guest_today()  # a job let in before midnight and ended after it counts in the new day
+        key = f"{op}:{owner}"
+        self.guest_jobs[key] = self.guest_jobs.get(key, 0) + 1
 
     @contextlib.asynccontextmanager
     async def password_turn(self, login: str, address: str) -> AsyncIterator[None]:
@@ -850,7 +866,13 @@ class Service:
         meta = await asyncio.to_thread(self.cache.get, res.build_id)
         if meta is not None and meta["outcome"] in ("ok", "verilator_failed"):
             return meta
+        if is_guest(owner):
+            # Only a check that needs a job is refused: a ready build answers a guest whose day is used up.
+            self.guest_day_check(owner, "check")
         async with self.runner.job("check", res.job, res.sources, owner) as outcome:
+            if is_guest(owner):
+                # Counted whatever the outcome: a check that ran out of its time took the job too (decision 234).
+                self.guest_day_add(owner, "check")
             return self._meta(outcome)
 
     # --- Testbench ------------------------------------------------------------------

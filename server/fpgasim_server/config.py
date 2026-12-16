@@ -139,16 +139,19 @@ class GuestSettings:
     /v1/build and the build files. Off by default; one line turns it off again.
 
     A guest is the visitor's address (an IPv6 address by its /64 network). Guests wait behind accounts for a job
-    slot: at most jobs_at_once guest jobs run, at most jobs_waiting wait, the next one gets 503 BUSY.
-    builds_per_day counts the builds that took a job; a build from the cache is not counted.
+    slot: at most jobs_at_once guest jobs run, at most jobs_waiting wait, the next one gets 503 BUSY. One guest has
+    at most jobs_per_guest jobs running and waiting, the next one gets 429 (decision 234).
+    builds_per_day and checks_per_day count the requests that took a job; one served from the cache is not counted.
     """
 
     enabled: bool = False
     builds_per_minute: int = 3
     checks_per_minute: int = 30
     builds_per_day: int = 40
+    checks_per_day: int = 100
     jobs_at_once: int = 1
     jobs_waiting: int = 4
+    jobs_per_guest: int = 2
     max_project_bytes: int = 1024 * 1024
 
 

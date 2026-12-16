@@ -312,6 +312,10 @@ starts with a pointer to a later decision.
 - 231. The sign-in limits by address count an IPv6 address by its /64 network
 - 232. A model call is counted at its estimate before the call
 - 233. Smaller items of the security check: the cache header, sessions, the archive
+- 234. The guest class: two jobs per guest, a day limit of guest checks
+- 235. The guest's name is a keyed hash of the address
+- 236. The bridge folder keeps a content policy without frame-ancestors and has its own 404 page
+- 237. A visitor's own key never reaches the site's /v1/llm
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4334,6 +4338,8 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 
 ### 219. The "Agent lab" tab: the runtime outside React, the files at the site root, a scripted lab model
 
+> **Changed later.** Decision 236: `bridge/` gets the site's policy without `frame-ancestors` instead of no policy, and a detach and its new value stand in one block of `_headers`.
+
 2026-12-07. Plan step 5.
 
 - **The tab.** A tab of the bottom panel, "Agent lab", for every open project. `web/src/lab/chat.ts` boots the
@@ -4374,7 +4380,7 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 
 ### 220. Builds without an account: a guest by address on check, build and the build files
 
-> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running.
+> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running. Decision 234: one guest has at most two jobs running and waiting, and guest checks that took a job have a day limit. Decision 235: the guest's name is a keyed hash (HMAC-SHA-256) with a key made at start.
 
 2026-12-07. Plan step 6 (hackathon plan section 5).
 
@@ -4894,4 +4900,112 @@ accounts spec), so a password typed into the login field by mistake is logged; a
 author's choice. Also the parsing of a job's log and the SQLite writes run on the event loop (a
 job that controls its `result.json` can hold the loop about half a second); the refusal by port width inside the
 job, before compilation.
+
+### 234. The guest class: two jobs per guest, a day limit of guest checks
+
+2026-12-16. The security check of 2026-12-09 found that one address could take the whole guest class of decision
+220: the waiting places of guests are counted over all guests, and a guest check had no day count, though it runs
+Verilator with the build's time budget. One address that keeps its checks in the queue gives every other guest
+503 `BUSY` all day.
+
+- **Two jobs per guest** (`[guest] jobs_per_guest = 2`): one running and one waiting. The next request of the
+  same guest gets 429 `RATE_LIMITED` at once, the answer an owner past its 8 jobs gets (decision 228); keys and
+  accounts keep their 8. The bridge's `check_design` sends one build at a time, so it does not reach the limit.
+  Other guests keep the remaining waiting places, and a freed guest slot goes first to a guest that had none
+  (the order of decision 228).
+- **Guest checks have a day limit** (`[guest] checks_per_day = 100`) next to the 40 builds, counted the same
+  way: per guest and UTC day, in memory. A check is counted when it took a job, whatever its outcome (a check
+  that runs out of time held the slot too); a check answered from a ready build takes no job and is not
+  counted, and it is answered also after the day's checks are used up: the day count is looked at only when a
+  check needs a job. Two checks sent at once both pass the look and both count, so a guest can end the day one
+  check over; the two jobs per guest bound it. A job let in before midnight and ended after it counts in the
+  new day. No client in the repository sends a guest check (the lab's bridge builds), so the number is a bound,
+  not a quota a page needs; it is 2.5 times the builds because a check is the cheaper job.
+- **Not changed.** A guest is an address (decision 220): a class behind one NAT is one guest with two jobs. The
+  budget of a guest check stays the build's: the job runner sets the budget by the operation, not by the owner,
+  and a shorter number for a guest needs a measure of the longest check of a lesson first. Behind Cloudflare the limits count visitors only once nginx takes the
+  visitor's address (`docs/deploy-server.md`, "Builds without an account").
+- The protocol and the error codes did not change. As with decisions 227 and 228, remove the new names from
+  `config.toml` before starting an older image.
+
+### 235. The guest's name is a keyed hash of the address
+
+2026-12-16. Decision 220 names a guest by the first 16 hex digits of SHA-256 of the address group and says the
+address is not kept or logged. The security check of 2026-12-09 found that the promise did not hold: there are
+2^32 IPv4 addresses, and one thread hashes a million of them in half a second, so the `owner` of a log line gives
+the address back in minutes.
+
+- The name is now the first 16 hex digits of HMAC-SHA-256 of the address group with a 32-byte key that the
+  service makes at start (`secrets.token_bytes`) and keeps only in memory. Without the key a name cannot be
+  checked against an address, and the key is in no file, log or backup.
+- A restart makes a new key, so one visitor gets a new name. Nothing is lost: the guest counters (per minute,
+  per day, the queue) live in memory and start again at a restart anyway (decision 220). Log lines of one
+  visitor are linked only within one run of the service.
+- The service is one process (`server/docker/Dockerfile.api` starts uvicorn without workers), so every request
+  sees the same key. Starting several workers would give one visitor a name per worker and split its limits;
+  the key would then have to be shared.
+- What it does not cover: a log that holds the address next to the time and the path, such as an nginx access
+  log of the host, can be matched with the service's log by time and build id without the key. Such a log is the
+  host's setting, outside the service (`deploy/nginx-build.conf.example` leaves it to the host).
+- The protocol, the log fields and the settings did not change.
+
+### 236. The bridge folder keeps a content policy without frame-ancestors and has its own 404 page
+
+2026-12-16. Decision 219 removed the content security policy from `/bridge/*`, because other sites load the
+action bridge in a hidden frame and `frame-ancestors 'none'` would block it. The security check of 2026-12-09
+found two consequences: the bridge page and `bridge/headless.js` run on the site's origin with no policy at all,
+and the site has no top-level `404.html`, so Cloudflare Pages serves the whole application for any path that is
+no file, `/bridge/anything` included, there without a policy and open to framing by any site.
+
+- **The bridge gets the site's policy without `frame-ancestors`**: the same sources for scripts, connections
+  and the rest as the application, so the bridge frame needs nothing new (the end-to-end bridge test builds and
+  runs designs in it under the policy).
+- **The removal and the new value stand in one block of `_headers`.** Checked with `wrangler pages dev`
+  (4.124): when a detach and a new value of the same header stand in two blocks of the same path, Pages joins
+  the policy of `/*` and the new one with a comma, and a browser applies both, so `frame-ancestors 'none'` stays
+  and the bridge could not be framed; in one block only the new value is sent. The sandbox worker's policy
+  (decision 219) stood in two blocks too and now stands in one: before, it was sent together with the site's
+  policy, which was stricter than intended, not weaker. Decision 219 left this order to be checked at the first
+  deployment.
+- **`web/public/bridge/404.html`.** Pages looks for the nearest `404.html` up the path; with this file a path
+  under `/bridge/` that is no file answers 404 with a short page, also while the site has no top-level
+  `404.html` and serves the application for other paths (checked with `wrangler pages dev`). The application
+  is therefore never served under `/bridge/`.
+- **`vite preview` follows the same rules** for the end-to-end setup: it refuses a second block of one path in
+  `_headers` (a split detach would pass there and fail on Pages), and a path under `/bridge/` that is no file gets
+  `bridge/404.html` with 404 instead of its own fallback to the application. The bridge test checks both.
+- The emulator is not the production service. After `make deploy-web`: `curl -sI https://<site>/bridge/x` must
+  answer 404, and `curl -sI https://<site>/bridge/action-bridge.html` a policy without `frame-ancestors` and
+  without a comma.
+
+### 237. A visitor's own key never reaches the site's /v1/llm
+
+2026-12-16. Decision 219 lets a visitor the build server does not serve use their own provider key, sent to the
+manifest's `byok_router`. The security check of 2026-12-09 found that the runtime fills the Provider URL field with
+the manifest's `base_url`, the build server's `/v1/llm`, when there is no key. A key the runtime recognises
+replaces the field with its provider's address; an unrecognised one (a provider outside the runtime's list, a local
+server) keeps it, and "Save and start" saves that key with the site's route. The key then goes to the build
+server as `Authorization`, which answers 401: the visitor's key reaches the site's host.
+
+- **The page refuses every request to the site's route** for a visitor it boots without a key and router
+  (`agentic/site/site.js`, `guardSiteRoute`): before the runtime boots it reads the route from the manifest and
+  wraps `window.fetch`, which the runtime calls at the moment of each request. A request whose URL has the
+  route's origin (the URL parser lowers the host) and a path under the route's (decoded, repeated slashes
+  merged, as a proxy reads it) is rejected with a `TypeError` that says the key was not sent. The review of the
+  first version, which only cleared the Provider URL field before "Save and start", found four other ways the
+  runtime sends a key with the route it holds: a setup saved earlier or saved with "Save setup", a selected
+  profile, the model check before a chat turn, and the same address written in another case. The request guard
+  covers all of them, and the visitor's setups saved before this change too.
+- **No route, no lab.** If the page cannot read the route from the manifest, the start fails and the lab shows
+  that it could not load; the next start reads again. The runtime reads the manifest on its own, so going on
+  would run it without the guard as soon as its own read succeeds. A `Request` object is read by its `url`
+  field, so one made in another frame is checked too.
+- The field is still cleared at boot and before saving (`keepFieldOffSite`), so the visitor does not save a
+  route that would be refused; an empty field is the runtime's "configured default", with a key `byok_router`.
+- The served visitors (the judges' key, the author's session) are booted with the route and get no guard. The
+  lab boots once per page, so the guard holds for the page's life. The vendored runtime does not change
+  (decision 215).
+- The end-to-end test saves an unknown key with the site's route in the field and reads the tab's saved route
+  (empty), then sends three requests to the route as written, with the host in capitals and with a doubled
+  slash: all three are refused and none reaches the network.
 

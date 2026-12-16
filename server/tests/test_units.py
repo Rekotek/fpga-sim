@@ -940,6 +940,36 @@ def test_fair_slots_limit_jobs_of_one_owner() -> None:
 # --- Guests (decision 220) -----------------------------------------------------------
 
 
+def test_у_одного_гостя_не_больше_двух_заданий_и_слот_уходит_другому_гостю() -> None:
+    """One address does not take the whole guest class: one job runs and one waits (the security check, item 15)."""
+
+    async def run() -> None:
+        slots = FairSlots(2, guests_at_once=1, guests_waiting=4, per_owner=8, per_guest=2)
+        await slots.acquire("guest:a", 1)
+        a2 = asyncio.create_task(slots.acquire("guest:a", 1))
+        await asyncio.sleep(0)
+        with pytest.raises(TooMany):
+            await slots.acquire("guest:a", 1)  # the third job of the same address
+        b = asyncio.create_task(slots.acquire("guest:b", 1))  # another address still finds a waiting place
+        await asyncio.sleep(0)
+        assert not a2.done() and not b.done()
+        slots.release("guest:a")
+        await b  # the freed guest slot goes to the address that has not had one
+        assert not a2.done()
+        slots.release("guest:b")
+        await a2
+        slots.release("guest:a")
+        await slots.acquire("key:k", 1)  # the guest limit does not touch accounts: per_owner holds for them
+        await slots.acquire("key:k", 1)
+        waits = [asyncio.create_task(slots.acquire("key:k", 0.05)) for _ in range(2)]
+        assert all(isinstance(r, TimeoutError) for r in await asyncio.gather(*waits, return_exceptions=True))
+        slots.release("key:k")
+        slots.release("key:k")
+        assert slots.running == {} and slots._held == {} and not slots._waiting  # noqa: SLF001
+
+    asyncio.run(run())
+
+
 def test_гость_ждёт_за_учётными_записями_и_очередь_гостей_ограничена() -> None:
     async def run() -> list[str]:
         slots = FairSlots(2, guests_at_once=1, guests_waiting=1)
@@ -996,7 +1026,14 @@ def test_имя_гостя_по_адресу_ipv6_по_сети_64() -> None:
     assert guest_owner("2001:db8:1:2::5") == guest_owner("2001:db8:1:2:ffff::1")
     assert guest_owner("2001:db8:1:2::5") != guest_owner("2001:db8:1:3::5")
     assert guest_owner("203.0.113.5") != guest_owner("203.0.113.6")
-    assert len(guest_owner("203.0.113.5")) == 16 and "203" not in guest_owner("203.0.113.5")
+    assert re.fullmatch("[0-9a-f]{16}", guest_owner("203.0.113.5"))  # 16 hex digits: the address is not in it
+
+
+def test_имя_гостя_не_восстанавливается_перебором_адресов() -> None:
+    """The name is keyed by a secret of the process (decision 235): a bare hash of every address does not find it."""
+    name = guest_owner("203.0.113.5")
+    assert name == guest_owner(" 203.0.113.5 ")
+    assert name != hashlib.sha256(b"203.0.113.5").hexdigest()[:16]
 
 
 def test_настройки_гостя(tmp_path: Path) -> None:

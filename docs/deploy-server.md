@@ -297,8 +297,9 @@ ssh <host> '/opt/fpgasim/deploy/fpgasim-admin llm usage'
 
 The `[guest]` section of `/etc/fpgasim/config.toml` admits `/v1/check`, `/v1/build` and the build files without a key
 or session. It is off by default; `enabled = false` (or no section) turns it off again after a restart. Optional
-keys and their defaults: `builds_per_minute = 3`, `checks_per_minute = 30`, `builds_per_day = 40` (builds that took a
-job), `jobs_at_once = 1`, `jobs_waiting = 4`, `max_project_bytes = 1048576`. `/v1/health` shows `guest`.
+keys and their defaults: `builds_per_minute = 3`, `checks_per_minute = 30`, `builds_per_day = 40` and
+`checks_per_day = 100` (requests that took a job), `jobs_at_once = 1`, `jobs_waiting = 4`, `jobs_per_guest = 2`
+(decision 234), `max_project_bytes = 1048576`. `/v1/health` shows `guest`.
 
 A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
 Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
