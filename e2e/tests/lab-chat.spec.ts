@@ -130,5 +130,26 @@ test("лаборатория без допуска: свой ключ посет
   // The runtime's tab setup holds the route the key goes to (third_party/agentic-web/runtime/byok.js).
   expect(await page.evaluate(() => sessionStorage.getItem("nsweb-byok-router"))).toBe("");
   expect(await page.locator("#ns-router").inputValue()).not.toContain("/v1/llm");
+  // Whatever path in the runtime makes the request (a saved setup, the model check), the page refuses it before it
+  // leaves, also for the same address written differently.
+  const refused = await page.evaluate(async (route) => {
+    const url = new URL(route);
+    const variants = [
+      `${route}/models`,
+      `${url.protocol}//${url.host.toUpperCase()}${url.pathname}/chat/completions`,
+      `${url.origin}/${url.pathname}/models`,
+    ];
+    const outcomes = [];
+    for (const variant of variants) {
+      outcomes.push(
+        await fetch(variant, { headers: { Authorization: "Bearer unknown-provider-key-123" } }).then(
+          () => "sent",
+          (e: unknown) => (e instanceof TypeError && e.message.includes("was not sent") ? "refused" : String(e)),
+        ),
+      );
+    }
+    return outcomes;
+  }, siteRoute);
+  expect(refused).toEqual(["refused", "refused", "refused"]);
   expect(relayed).toEqual([]);
 });

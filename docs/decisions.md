@@ -315,7 +315,7 @@ starts with a pointer to a later decision.
 - 234. The guest class: two jobs per guest, a day limit of guest checks
 - 235. The guest's name is a keyed hash of the address
 - 236. The bridge folder keeps a content policy without frame-ancestors and has its own 404 page
-- 237. A visitor's own key is not saved with the site's /v1/llm route
+- 237. A visitor's own key never reaches the site's /v1/llm
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4948,6 +4948,7 @@ the address back in minutes.
   log of the host, can be matched with the service's log by time and build id without the key. Such a log is the
   host's setting, outside the service (`deploy/nginx-build.conf.example` leaves it to the host).
 - The protocol, the log fields and the settings did not change.
+
 ### 236. The bridge folder keeps a content policy without frame-ancestors and has its own 404 page
 
 2026-12-16. Decision 219 removed the content security policy from `/bridge/*`, because other sites load the
@@ -4976,7 +4977,8 @@ no file, `/bridge/anything` included, there without a policy and open to framing
 - The emulator is not the production service. After `make deploy-web`: `curl -sI https://<site>/bridge/x` must
   answer 404, and `curl -sI https://<site>/bridge/action-bridge.html` a policy without `frame-ancestors` and
   without a comma.
-### 237. A visitor's own key is not saved with the site's /v1/llm route
+
+### 237. A visitor's own key never reaches the site's /v1/llm
 
 2026-12-16. Decision 219 lets a visitor the build server does not serve use their own provider key, sent to the
 manifest's `byok_router`. The security check of 2026-12-09 found that the runtime fills the Provider URL field with
@@ -4985,12 +4987,30 @@ replaces the field with its provider's address; an unrecognised one (a provider 
 server) keeps it, and "Save and start" saves that key with the site's route. The key then goes to the build
 server as `Authorization`, which answers 401: the visitor's key reaches the site's host.
 
-- `agentic/site/site.js` (`keepKeyOffSite`) clears the field when it holds the site's route, at boot and again
-  before the runtime saves the setup (a click listener on the document in the capture phase, which runs before the
-  button's own listener). An empty field is the runtime's "configured default", with a key `byok_router`. Only
-  visitors the page boots without a key and router get this; the served visitors keep `/v1/llm`.
-- The vendored runtime does not change (decision 215). A setup a visitor saved before this change keeps its route
-  until the visitor saves another.
-- The end-to-end test fills the field with the site's route, saves an unknown key and reads the tab's saved route:
-  empty. Without the listener before saving it holds the site's route.
+- **The page refuses every request to the site's route** for a visitor it boots without a key and router
+  (`agentic/site/site.js`, `guardSiteRoute`): before the runtime boots it reads the route from the manifest and
+  wraps `window.fetch`, which the runtime calls at the moment of each request. A request whose URL has the
+  route's origin (the URL parser lowers the host) and a path under the route's (decoded, repeated slashes
+  merged, as a proxy reads it) is rejected with a `TypeError` that says the key was not sent. The review of the
+  first version, which only cleared the Provider URL field before "Save and start", found four other ways the
+  runtime sends a key with the route it holds: a setup saved earlier or saved with "Save setup", a selected
+  profile, the model check before a chat turn, and the same address written in another case. The request guard
+  covers all of them, and the visitor's setups saved before this change too.
+- **No route, no lab.** If the page cannot read the route from the manifest, the start fails and the lab shows
+  that it could not load; the next start reads again. The runtime reads the manifest on its own, so going on
+  would run it without the guard as soon as its own read succeeds. A `Request` object is read by its `url`
+  field, so one made in another frame is checked too.
+- Left as it is (the second review): a `fetch` captured before the guard or a frame's own `fetch` is not
+  wrapped (no code of the lab does that); in `make dev` the build server answers at both `localhost` and
+  `127.0.0.1`, and only the advertised one is guarded (production has one origin and its content policy allows
+  only it); a page that starts the lab unserved and later served would keep the guard (the page starts it once);
+  the runtime's model check swallows the refusal, so the visitor sees it at the first chat turn.
+- The field is still cleared at boot and before saving (`keepFieldOffSite`), so the visitor does not save a
+  route that would be refused; an empty field is the runtime's "configured default", with a key `byok_router`.
+- The served visitors (the judges' key, the author's session) are booted with the route and get no guard. The
+  lab boots once per page, so the guard holds for the page's life. The vendored runtime does not change
+  (decision 215).
+- The end-to-end test saves an unknown key with the site's route in the field and reads the tab's saved route
+  (empty), then sends three requests to the route as written, with the host in capitals and with a doubled
+  slash: all three are refused and none reaches the network.
 
