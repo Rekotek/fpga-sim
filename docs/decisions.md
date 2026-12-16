@@ -312,6 +312,7 @@ starts with a pointer to a later decision.
 - 231. The sign-in limits by address count an IPv6 address by its /64 network
 - 232. A model call is counted at its estimate before the call
 - 233. Smaller items of the security check: the cache header, sessions, the archive
+- 236. The bridge folder keeps a content policy without frame-ancestors and has its own 404 page
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4334,6 +4335,8 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 
 ### 219. The "Agent lab" tab: the runtime outside React, the files at the site root, a scripted lab model
 
+> **Changed later.** Decision 236: `bridge/` gets the site's policy without `frame-ancestors` instead of no policy, and a detach and its new value stand in one block of `_headers`.
+
 2026-12-07. Plan step 5.
 
 - **The tab.** A tab of the bottom panel, "Agent lab", for every open project. `web/src/lab/chat.ts` boots the
@@ -4894,4 +4897,30 @@ accounts spec), so a password typed into the login field by mistake is logged; a
 author's choice. Also the parsing of a job's log and the SQLite writes run on the event loop (a
 job that controls its `result.json` can hold the loop about half a second); the refusal by port width inside the
 job, before compilation.
+
+### 236. The bridge folder keeps a content policy without frame-ancestors and has its own 404 page
+
+2026-12-16. Decision 219 removed the content security policy from `/bridge/*`, because other sites load the
+action bridge in a hidden frame and `frame-ancestors 'none'` would block it. The security check of 2026-12-09
+found two consequences: the bridge page and `bridge/headless.js` run on the site's origin with no policy at all,
+and the site has no top-level `404.html`, so Cloudflare Pages serves the whole application for any path that is
+no file, `/bridge/anything` included, there without a policy and open to framing by any site.
+
+- **The bridge gets the site's policy without `frame-ancestors`**: the same sources for scripts, connections
+  and the rest as the application, so the bridge frame needs nothing new (the end-to-end bridge test builds and
+  runs designs in it under the policy).
+- **The removal and the new value stand in one block of `_headers`.** Checked with `wrangler pages dev`
+  (4.124): when a detach and a new value of the same header stand in two blocks of the same path, Pages joins
+  the policy of `/*` and the new one with a comma, and a browser applies both, so `frame-ancestors 'none'` stays
+  and the bridge could not be framed; in one block only the new value is sent. The sandbox worker's policy
+  (decision 219) stood in two blocks too and now stands in one: before, it was sent together with the site's
+  policy, which was stricter than intended, not weaker. Decision 219 left this order to be checked at the first
+  deployment.
+- **`web/public/bridge/404.html`.** Pages looks for the nearest `404.html` up the path; with this file a path
+  under `/bridge/` that is no file answers 404 with a short page, also while the site has no top-level
+  `404.html` and serves the application for other paths (checked with `wrangler pages dev`). The application
+  is therefore never served under `/bridge/`.
+- The emulator is not the production service. After `make deploy-web`: `curl -sI https://<site>/bridge/x` must
+  answer 404, and `curl -sI https://<site>/bridge/action-bridge.html` a policy without `frame-ancestors` and
+  without a comma.
 

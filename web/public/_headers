@@ -18,7 +18,10 @@
 
 # The agent lab's public files (decision 219, agentify-website skill, references/bundle_and_hosting.md): other agent
 # sites and tools read them; the runtime's sandbox worker gets its own policy; the action bridge loads in other
-# sites' hidden frames, so it has no frame-ancestors policy.
+# sites' hidden frames, so it has no frame-ancestors policy: it gets the site's policy without that directive
+# (decision 236). The removal and the new value are in one block: in two blocks Pages joins the two policies
+# with a comma, and frame-ancestors 'none' stays (checked with wrangler pages dev). A path under /bridge/ that is no
+# file gets bridge/404.html, not the application.
 /agent-manifest.json
   Access-Control-Allow-Origin: *
 /fpga_lab.network.json
@@ -33,7 +36,7 @@
   Access-Control-Allow-Origin: *
 /runtime/sandbox-worker.js
   ! Content-Security-Policy
-/runtime/sandbox-worker.js
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
 /bridge/*
   ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __BUILD_URL__ https://openrouter.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'

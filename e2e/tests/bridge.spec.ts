@@ -36,6 +36,12 @@ test("мост лаборатории: другой сайт читает при
       toServer.push({ url: request.url(), authorization: request.headers().authorization ?? null });
     }
   });
+  // The bridge has the site's content policy without frame-ancestors (decision 236): other sites frame it.
+  const policy = async (path: string) =>
+    (await page.request.get(SITE + path)).headers()["content-security-policy"] ?? "";
+  const sitePolicy = await policy("/");
+  expect(sitePolicy).toContain("frame-ancestors 'none'");
+  expect(await policy("/bridge/action-bridge.html")).toBe(sitePolicy.replace("; frame-ancestors 'none'", ""));
   await page.goto(`${CALLER}/caller.html`);
   const run = (name: string | null, args: unknown = {}) =>
     page.evaluate(

@@ -226,6 +226,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   `Cache-Control: private`; an account keeps its 20 newest sessions and the
   daily job deletes expired ones; the archive import does not inflate entries past the limits. Needs
   `make deploy-server` and `make deploy-web`.
+- **2026-12-16. The bridge folder** (decision 236, a finding of the security check): `/bridge/*` gets the site's
+  content policy without `frame-ancestors` and its own `404.html`; a detach and its new value stand in one block
+  of `_headers` (the sandbox worker's too). Needs `make deploy-web`, then the two `curl` checks of the decision.
 
 ## Deployments
 
