@@ -234,6 +234,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-16. The bridge folder** (decision 236, a finding of the security check): `/bridge/*` gets the site's
   content policy without `frame-ancestors` and its own `404.html`; a detach and its new value stand in one block
   of `_headers` (the sandbox worker's too). Needs `make deploy-web`, then the two `curl` checks of the decision.
+- **2026-12-16. The visitor's key route** (decision 237, a finding of the security check): the lab's Provider URL
+  field never keeps this site's `/v1/llm` for a visitor the build server does not serve, so an unrecognised key is
+  saved with the default route. Needs `make deploy-web`.
 
 ## Deployments
 
