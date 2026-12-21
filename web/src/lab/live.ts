@@ -99,6 +99,7 @@ declare global {
       operations: readonly string[];
       call(name: string, args?: unknown): Promise<unknown>;
       check(args: unknown): unknown;
+      startTurn(): void;
     };
   }
 }
@@ -112,5 +113,8 @@ export function installLab(): void {
     operations: lab.operations,
     call: (name, args) => lab.call(name, args),
     check: (args) => lab.check(args),
+    startTurn: () => {
+      lab.startTurn();
+    },
   };
 }
