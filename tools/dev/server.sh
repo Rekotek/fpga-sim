@@ -25,6 +25,23 @@ export FPGASIM_API_IMAGE="${API_IMAGE}"
 docker image inspect "${BUILD_IMAGE}" > /dev/null 2>&1 || { echo "нет образа ${BUILD_IMAGE}: выполните make image" >&2; exit 1; }
 docker image inspect "${API_IMAGE}" > /dev/null 2>&1 || { echo "нет образа ${API_IMAGE}: выполните make image-api" >&2; exit 1; }
 
+# The Docker socket is given to the launcher only (decision 242), as in deploy/compose.yaml.
+launcher() {  # launcher <container name> <data folder>
+    docker run -d --rm --name "$1" --network none \
+        --read-only --tmpfs /tmp --security-opt no-new-privileges \
+        --cap-drop ALL --cap-add DAC_OVERRIDE --cap-add FOWNER \
+        -v /var/run/docker.sock:/var/run/docker.sock \
+        -v "$2":"$2":ro -v "$2/data/jobs":"$2/data/jobs" -v "$1":/run/fpgasim \
+        -e FPGASIM_IMAGE="${BUILD_IMAGE}" -e FPGASIM_DATA_DIR="$2/data" -e FPGASIM_CONFIG="$2/config.toml" \
+        -e FPGASIM_LAUNCHER=/run/fpgasim/launcher.sock \
+        "${API_IMAGE}" python -m fpgasim_server.launcher serve > /dev/null
+}
+
+stop_launcher() {  # stop_launcher <container name>
+    docker stop -t 2 "$1" > /dev/null 2>&1 || true
+    docker volume rm "$1" > /dev/null 2>&1 || true
+}
+
 api() {  # api <container name> <data folder> <docker run parameters...> -- <command...>
     local name="$1" dir="$2"; shift 2
     local opts=()
@@ -35,8 +52,7 @@ api() {  # api <container name> <data folder> <docker run parameters...> -- <com
     docker run --rm --name "${name}" ${opts[@]+"${opts[@]}"} \
         --read-only --tmpfs /tmp --security-opt no-new-privileges \
         --cap-drop ALL --cap-add DAC_OVERRIDE --cap-add FOWNER \
-        -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "${dir}":"${dir}" \
+        -v "${dir}":"${dir}" --tmpfs "${dir}/data/jobs" \
         -e FPGASIM_IMAGE="${BUILD_IMAGE}" -e FPGASIM_DATA_DIR="${dir}/data" \
         -e FPGASIM_KEYS="${dir}/keys.toml" -e FPGASIM_CONFIG="${dir}/config.toml" \
         "${API_IMAGE}" "$@"
@@ -44,7 +60,7 @@ api() {  # api <container name> <data folder> <docker run parameters...> -- <com
 
 ensure_key() {  # ensure_key <data folder>
     local dir="$1"
-    mkdir -p "${dir}/data"
+    mkdir -p "${dir}/data/jobs"
     if [ ! -s "${dir}/key" ] || [ ! -s "${dir}/keys.toml" ]; then
         rm -f "${dir}/keys.toml"
         ( umask 077; api "fpgasim-admin-$$" "${dir}" -- fpgasim-admin key add dev > "${dir}/key" )
@@ -73,13 +89,19 @@ case "${MODE}" in
         ensure_users "${DIR}"
         echo "сервер сборки: http://localhost:8080, ключ разработки в файле ${DIR}/key" >&2
         echo "вход: логин admin, пароль в файле ${DIR}/admin.password; логин user, пароль в файле ${DIR}/user.password" >&2
-        api "fpgasim-dev-$$" "${DIR}" -p 127.0.0.1:8080:8080 -- 
+        LAUNCHER="fpgasim-dev-launcher-$$"
+        trap 'stop_launcher "${LAUNCHER}"' EXIT
+        launcher "${LAUNCHER}" "${DIR}"
+        api "fpgasim-dev-$$" "${DIR}" -p 127.0.0.1:8080:8080 \
+            -v "${LAUNCHER}":/run/fpgasim -e FPGASIM_LAUNCHER=/run/fpgasim/launcher.sock --
         ;;
     with)
         DIR="${ROOT}/.fpgasim/run-$$"
         NAME="fpgasim-run-$$"
+        LAUNCHER="fpgasim-run-launcher-$$"
         cleanup() {
             docker stop -t 2 "${NAME}" > /dev/null 2>&1 || true
+            stop_launcher "${LAUNCHER}"
             # The cache files belong to the user of the service container.
             docker run --rm -v "${ROOT}/.fpgasim":/fpgasim "${API_IMAGE}" rm -rf "/fpgasim/run-$$" > /dev/null 2>&1 || true
             rm -rf "${DIR}"
@@ -98,7 +120,9 @@ case "${MODE}" in
         if [ -n "${FPGASIM_CORS_ORIGIN:-}" ]; then
             printf '[server]\ncors_origins = ["%s"]\n' "${FPGASIM_CORS_ORIGIN}" >> "${DIR}/config.toml"
         fi
-        api "${NAME}" "${DIR}" -d -p 127.0.0.1::8080 -- > /dev/null
+        launcher "${LAUNCHER}" "${DIR}"
+        api "${NAME}" "${DIR}" -d -p 127.0.0.1::8080 \
+            -v "${LAUNCHER}":/run/fpgasim -e FPGASIM_LAUNCHER=/run/fpgasim/launcher.sock -- > /dev/null
         PORT="$(docker port "${NAME}" 8080/tcp | head -n 1 | sed 's/.*://')"
         export FPGASIM_SERVER="http://127.0.0.1:${PORT}"
         for _ in $(seq 50); do

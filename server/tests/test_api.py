@@ -17,7 +17,7 @@ import pytest
 from conftest import PROJECTS, Env, codes, load_project, one
 from fastapi.testclient import TestClient
 from fpgasim_server.api import ApiError, Service, create_app
-from fpgasim_server.jobs import docker_command
+from fpgasim_server.launcher import docker_command
 from pydantic import BaseModel
 
 # --- Keys and request limits -----------------------------------------------------------

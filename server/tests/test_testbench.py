@@ -12,7 +12,7 @@ import pytest
 from conftest import REPO, Env, load_project, one
 from fpgasim_server.cache import TestbenchStore
 from fpgasim_server.diagnostics import parse_iverilog
-from fpgasim_server.jobs import docker_command
+from fpgasim_server.launcher import docker_command
 from fpgasim_server.resolve import resolve_testbench
 
 sys.path.insert(0, str(REPO / "tools" / "wave"))

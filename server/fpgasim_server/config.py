@@ -167,6 +167,8 @@ class Settings:
     assistant: AssistantSettings = field(default_factory=AssistantSettings)
     llm: LlmSettings = field(default_factory=LlmSettings)
     guest: GuestSettings = field(default_factory=GuestSettings)
+    # Socket of the process that starts the job containers (decision 242); None: the service starts them itself.
+    launcher: Path | None = None
 
     @property
     def accounts_file(self) -> Path:
@@ -289,4 +291,5 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         assistant=AssistantSettings(**assistant),
         llm=LlmSettings(**llm),
         guest=GuestSettings(**guest),
+        launcher=Path(env["FPGASIM_LAUNCHER"]) if env.get("FPGASIM_LAUNCHER") else None,
     )

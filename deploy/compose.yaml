@@ -15,12 +15,16 @@ services:
   api:
     image: ${FPGASIM_API_IMAGE:?}
     restart: unless-stopped
-    # The Docker socket equals root on the VPS (decision 41), so the service itself has nothing extra:
-    # read-only file system, no privilege escalation, and two capabilities kept:
-    # reading and deleting the job files that belong to user 10001.
+    depends_on:
+      - launcher
+    # The service has no Docker socket: it equals root on the VPS, and only the launcher below has it (decision 242).
+    # The folders of the jobs and of the deployment are covered with empty ones: a service taken over could otherwise
+    # put a link in place of a job folder, or change the image names of the next deployment.
     read_only: true
     tmpfs:
       - /tmp
+      - /var/lib/fpgasim/jobs
+      - /var/lib/fpgasim/deploy
     security_opt:
       - no-new-privileges
     cap_drop:
@@ -33,12 +37,12 @@ services:
     environment:
       FPGASIM_IMAGE: ${FPGASIM_BUILD_IMAGE:?}
       FPGASIM_CORS_ORIGINS: ${FPGASIM_CORS_ORIGINS:-}
+      FPGASIM_LAUNCHER: /run/fpgasim/launcher.sock
     volumes:
-      # The service starts jobs with the docker run command; it never runs foreign code itself.
-      - /var/run/docker.sock:/var/run/docker.sock
+      - launcher:/run/fpgasim
       # Settings and keys. fpgasim-admin writes the key file from inside the container.
       - /etc/fpgasim:/etc/fpgasim
-      # Cache and job folders. The path is the same in the container and on the VPS: Docker binds the job folder by it.
+      # Accounts, cache and results.
       - /var/lib/fpgasim:/var/lib/fpgasim
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/v1/health', timeout=3)"]
@@ -50,3 +54,41 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
+
+  # Starts the job containers (decision 242). It has the Docker socket and no network; the service reaches it over a
+  # Unix socket in the volume "launcher". What decides which image and folder reach Docker is in its environment.
+  launcher:
+    image: ${FPGASIM_API_IMAGE:?}
+    command: ["python", "-m", "fpgasim_server.launcher", "serve"]
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
+    cap_add:
+      # Reading and deleting the job files that belong to user 10001.
+      - DAC_OVERRIDE
+      - FOWNER
+    environment:
+      FPGASIM_IMAGE: ${FPGASIM_BUILD_IMAGE:?}
+      FPGASIM_DATA_DIR: /var/lib/fpgasim
+      FPGASIM_LAUNCHER: /run/fpgasim/launcher.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The job limits of config.toml.
+      - /etc/fpgasim:/etc/fpgasim:ro
+      # The path is the same in the container and on the VPS: Docker binds the job folder by it.
+      - /var/lib/fpgasim/jobs:/var/lib/fpgasim/jobs
+      - launcher:/run/fpgasim
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  launcher:
