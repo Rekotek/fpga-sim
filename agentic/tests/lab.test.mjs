@@ -133,5 +133,19 @@ test("диалог правки: проверка страницы до диал
   assert.equal(removed.details.With, "(nothing: the text is removed)");
   const stale = AssistantMount.dialogContent(item({ path: "top.v", old_text: "stale", new_text: "x" }));
   assert.equal(stale.refusal, "old_text is not in the file; read it again");
-  assert.equal(AssistantMount.excerpt("a".repeat(700)).length, 601);
+  // The dialog shows the whole text, not its start (decision 239).
+  const long = `${"a".repeat(5000)} the end`;
+  const whole = AssistantMount.dialogContent(item({ path: "top.v", old_text: long, new_text: long }));
+  assert.equal(whole.details.Replace, long);
+  assert.equal(whole.details.With, long);
+});
+
+test("каждый ход рантайма сообщает странице о новом вопросе", async () => {
+  let turns = 0;
+  globalThis.window = { fpgasimLab: { startTurn: () => (turns += 1) } };
+  const engine = { name: "e", runTurn(text, options) { return Promise.resolve([this.name, text, options]); } };
+  AssistantMount.countTurns(engine);
+  assert.deepEqual(await engine.runTurn("hi", { a: 1 }), ["e", "hi", { a: 1 }]);
+  await engine.runTurn("again");
+  assert.equal(turns, 2);
 });

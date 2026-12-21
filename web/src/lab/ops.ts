@@ -9,6 +9,10 @@ export const MAX_RUN_MS = 5_000; // simulated time of one run_for, record or pre
 export const STEP_TIMEOUT_MS = 30_000; // wall time a step of the simulation may take
 export const MAX_RECORD_SIGNALS = 16;
 export const MAX_EDIT_BYTES = 256_000;
+// Calls of an operation in one turn (one message of the visitor), decision 239. The runtime runs these without a
+// question, so a text in a project that steers the agent could otherwise fill the visitor's project list and spend
+// their build limits.
+export const TURN_LIMITS: Readonly<Record<string, number>> = { open_example: 3, build: 5, run_testbench: 5 };
 const MAX_STDOUT = 8_000;
 const MAX_UART_SEND = 256;
 
@@ -322,6 +326,9 @@ async function uartSend(args: Args, driver: LabDriver): Promise<LabAnswer> {
 async function record(args: Args, driver: LabDriver): Promise<LabAnswer> {
   const missing = needSimulation(driver);
   if (missing) return missing;
+  // Recording writes the signal list into fpgasim.json (decision 239), as an edit does.
+  if (driver.project()?.view)
+    return refuse("This is a copy of another user's project; its recording cannot be changed here");
   const wanted = Array.isArray(args.signals) ? args.signals.filter((s): s is string => typeof s === "string") : [];
   if (wanted.length === 0) return refuse("signals is empty; call list_signals");
   if (wanted.length > MAX_RECORD_SIGNALS) return refuse(`At most ${String(MAX_RECORD_SIGNALS)} signals`);
@@ -463,10 +470,30 @@ export interface LabCall {
 export class Lab {
   private busy: string | null = null;
   readonly calls: LabCall[] = [];
+  private readonly used = new Map<string, number>();
 
   constructor(private readonly driver: LabDriver) {}
 
   readonly operations: readonly string[] = OPERATIONS;
+
+  // A new message of the visitor: site.js calls it before each turn of the runtime.
+  startTurn(): void {
+    this.used.clear();
+  }
+
+  // Counts a call against TURN_LIMITS; the refusal once the turn has no calls left.
+  private spend(name: string): LabRefusal | null {
+    const limit = TURN_LIMITS[name];
+    if (limit === undefined) return null;
+    const used = this.used.get(name) ?? 0;
+    if (used >= limit) {
+      return refuse(
+        `At most ${String(limit)} ${name} calls for one message of the visitor; report what you have and let them ask to go on`,
+      );
+    }
+    this.used.set(name, used + 1);
+    return null;
+  }
 
   async call(name: string, args: unknown = {}): Promise<LabAnswer> {
     const start = this.driver.now();
@@ -492,6 +519,8 @@ export class Lab {
       if ((READS as readonly string[]).includes(name)) answer = read(name, args, this.driver);
       else {
         if (this.busy) return refuse(`${this.busy} is still running; wait for its result`);
+        const spent = this.spend(name);
+        if (spent) return spent;
         this.busy = name;
         try {
           answer = await write(name, args, this.driver);
