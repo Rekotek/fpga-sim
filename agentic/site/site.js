@@ -379,6 +379,14 @@ export class AssistantMount {
     dialog.append(exact, confirmButton, declineButton);
     document.body.append(dialog);
     dialog.showModal();
+    // Some systems hide scroll bars, and a cut text would look whole.
+    for (const field of dialog.querySelectorAll("dd")) {
+      if (field.scrollHeight <= field.clientHeight + 1) continue;
+      const note = document.createElement("dd");
+      note.className = "assistant-more";
+      note.textContent = `The text goes on: scroll the field above to read all ${field.textContent.length} characters.`;
+      field.after(note);
+    }
   }
 
   /**

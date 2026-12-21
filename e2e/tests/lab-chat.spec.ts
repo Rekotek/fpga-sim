@@ -95,7 +95,8 @@ test("лаборатория агентов: чат через /v1/llm, дейс
   const long = `${"reg [2:0]  q = 3'b001; // ".padEnd(2000, "x")} THE_END`;
   const longEdit = await send(page, `#edit top.v|reg [2:0]  q = 3'b001;|${long}`);
   await expect(dialog).toBeVisible({ timeout: 30_000 });
-  const field = dialog.locator("dd").last();
+  const field = dialog.locator("dd").nth(2);
+  await expect(dialog.locator(".assistant-more")).toHaveText(/scroll the field above to read all \d+ characters/);
   await expect(field).toContainText("THE_END");
   expect(await field.evaluate((d) => d.clientHeight <= window.innerHeight * 0.31)).toBe(true);
   await dialog.getByRole("button", { name: "Keep the file" }).click();

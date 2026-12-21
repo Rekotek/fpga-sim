@@ -358,6 +358,11 @@ body > dialog button {
   max-height: 30vh;
   overflow: auto;
 }
+.assistant-review .assistant-more {
+  grid-column: 2;
+  font-family: inherit;
+  font-weight: 600;
+}
 .assistant-review details {
   margin: 12px 0;
 }

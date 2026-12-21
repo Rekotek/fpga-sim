@@ -5058,7 +5058,8 @@ without a question (decision 218).
   `web/src/lab/ops.ts`). The next call is refused with a reason for the model. `site.js` wraps `engine.runTurn`, through
   which every turn goes, and calls `fpgasimLab.startTurn()`.
 - **`record` is refused in a view copy** of another user's project: it writes the signal list into `fpgasim.json`.
-- **The dialog of `apply_edit` shows both texts whole**, each in a field that scrolls; before, only 600 characters.
+- **The dialog of `apply_edit` shows both texts whole**, each in a field that scrolls, with a
+  line under it that says so (some systems hide scroll bars); before, only 600 characters.
 - **A link in an answer shows its address** after its text, by CSS (`#ns-msgs a[href]::after`): the vendored runtime is
   not edited (decision 215).
 
