@@ -94,10 +94,11 @@ def test_сборка_проверка_и_тестбенч_через_серви
     bench = env.post("testbench", {**load_project("blink3"), "testbench": "tb_top.v"})
     assert bench["status"] == "ok" and bench["vcd"], bench
     assert env.client.get(bench["vcd"], headers=env.auth).content.startswith(b"$")
-    # Nothing is left on either side, and the service made no job folder of its own.
+    # Nothing is left on either side, and the service made no job folder of its own
     running.wait_idle()
     assert not any((env.settings.data_dir / "results").iterdir())
-    assert not (env.settings.data_dir / "jobs").exists()
+    # (the empty "jobs" is from the first app of Env, made without a launcher).
+    assert not any((env.settings.data_dir / "jobs").iterdir())
     assert asyncio.run(probe(env.settings, running.socket)) is True
 
 

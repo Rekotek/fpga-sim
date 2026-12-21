@@ -3,7 +3,7 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-16)
+## Where we are now (2026-12-21)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
@@ -16,11 +16,8 @@ its deleted files (decision 227); the job queue serves owners in turn and limits
 key does not replace a session (decision 230); the sign-in limits by address count an IPv6 address by its
 /64 network (decision 231); a model call is counted at its estimate before the call (decision 232); three smaller items
 (decision 233); on 2026-12-16 the guest class (decision 234), the guest's name (decision 235), the bridge folder's
-content policy (decision 236) and the visitor's key route in the lab (decision 237). Merged into `main`, not deployed and not pushed: deploy first (`make deploy-server`, `make deploy-web`,
-`make e2e-prod`), push after, because the decisions name the inputs and the repository is public. Before
-`make deploy-server`: look for accounts over 50 MB in the production database, because such an account loses
-its oldest trashed projects at its first growing sync (decision 227).
-The other findings of the check are the next tasks. Before it (2026-12-10): `flatten.py` leaves out a testbench
+content policy (decision 236) and the visitor's key route in the lab (decision 237). These are deployed (2026-12-16) and pushed. On 2026-12-21 the
+rest: decisions 238–242, in the branch `check/sec-items-2`, not merged and not deployed. Before it (2026-12-10): `flatten.py` leaves out a testbench
 that lacks a data file made by `make` (decision 225).
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11). The
@@ -40,8 +37,8 @@ are in the author's host map, not here (decision 173). The move plan is in the G
 
 ## Next tasks
 
-The other findings of the security check of 2026-12-09, by the author's word of 2026-12-10 ("Open: deferred",
-Security check). After them the author names the next task. The interface list of "Open: deferred" chosen on 2026-11-28 is done (decisions 187,
+Deploy decisions 238–242 (nginx first, decision 240). After that the author names the next
+task. The interface list of "Open: deferred" chosen on 2026-11-28 is done (decisions 187,
 195, 197–200, 203, 204), and so are the server and core items chosen on 2026-12-03 (decisions 201, 202) and the
 `db restore` check of 2026-12-04. The design work (a part dialog on a click, WS2812 size) is the designer's; the
 author did not name it. The hackathon work continues by its plan. The postponed work of version 2 is spec section
@@ -238,6 +235,10 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-16. The visitor's key route** (decision 237, a finding of the security check): the lab's
   page refuses every request to this site's `/v1/llm` for a visitor the build server does not serve, so their own
   key never goes there by any path of the runtime. Needs `make deploy-web`.
+- **2026-12-21. The rest of the security check** (decisions 238–242), by the author's choice of 2026-12-21: C code in a
+  design is refused by the Verilator tree; the lab limits actions per message, shows the whole edit and the address of a
+  link; a share by address inside a lab key; the log keeps only logins of accounts; a separate process with the Docker
+  socket starts the jobs. Needs `make deploy-server` and `make deploy-web`. Order: the host's nginx by `deploy/nginx-build.conf.example` first, then the server.
 
 ## Deployments
 
@@ -322,9 +323,8 @@ A summary list. Version 1 items beyond spec section 15.2; some are repeated in s
 
 Security check of 2026-12-09:
 
-- The findings other than the four of decision 226 are not fixed. Their list is kept outside Git until they are
-  fixed (the repository is public): the author's folder `docs/plans/security-audit-2026-12-09/`, file `TODO.md`.
-  The author named them the next tasks.
+- The numbered findings are fixed in the code (decisions 226–242). The small items without a number are in the author's folder
+  `docs/plans/security-audit-2026-12-09/`, outside Git.
 
 Projects on the server:
 
@@ -346,9 +346,6 @@ Import of files:
 
 Sign-in:
 
-- A failed sign-in writes the login as typed into the log (accounts spec 3.7): a password typed into the login
-  field by mistake is logged in plain text. To log only a login that has an account would hide which unknown
-  logins are tried. Found by the security check of 2026-12-09; the author's choice (decision 233).
 - More than 10 failures for one login lock it for everyone for 15 minutes (accounts spec 3.1): anyone who knows
   a login can keep its owner, an administrator too, out of sign-in and password change; `fpgasim-admin` cannot
   clear the lock (the counter is in process memory). Found by the security check of 2026-12-09; decision 231

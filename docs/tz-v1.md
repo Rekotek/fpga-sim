@@ -1093,9 +1093,10 @@ Special error cases:
 
 - The `api` service: FastAPI under Uvicorn, one process. It accepts requests, checks the key or the session token and the limits, resolves the project settings, keeps the cache and starts jobs.
 - Accounts, sessions and "in browser" projects live in the SQLite database `/var/lib/fpgasim/accounts/accounts.db` inside the same service (`docs/tz-accounts.md`, sections 1 and 2; decision 118). A task inside the service empties the trash once a day and writes a copy of the database (sections 2.5 and 2.6 there; decision 128).
-- A job: a one-shot container from the `fpgasim-build` image. The service starts it with the `docker run` command and waits for it to finish.
+- The `launcher` service (decision 242): the same image, another command. It alone has the Docker socket, has no network and takes jobs from `api` over a Unix socket: the operation, the request and the texts of the files, never a path.
+- A job: a one-shot container from the `fpgasim-build` image. The launcher starts it with the `docker run` command, waits for it to finish and sends the result back.
 - In front of the service stands the VPS system nginx: TLS and proxying (example vhost `deploy/nginx-build.conf.example`). There is no Caddy: ports 80 and 443 on the VPS are taken by nginx with other sites (decision 31).
-- The service is described in `deploy/compose.yaml` and listens only on `127.0.0.1:8090`. The service is given the Docker socket; the service itself does not execute foreign code.
+- The service is described in `deploy/compose.yaml` and listens only on `127.0.0.1:8090`. Neither service executes foreign code.
 
 Starting a job:
 
@@ -1108,7 +1109,7 @@ docker run --rm --network none --cpus 2 --memory 2g --memory-swap 2g \
     fpgasim-build:<version> /opt/fpgasim/bin/job <operation>
 ```
 
-The service creates the job folder and deletes it after completion. The folder contents after the job are untrusted data: the service reads only regular files from it, without following links and with a size limit (decision 37). The path `/var/lib/fpgasim` is the same in the service container and on the VPS, otherwise the volume mount will not work.
+The launcher creates the job folder and deletes it after completion. The folder contents after the job are untrusted data: the launcher reads only regular files from it, without following links and with a size limit (decision 37). The path `/var/lib/fpgasim` is the same in the launcher's container and on the VPS, otherwise the volume mount will not work.
 
 ### 8.2. Build image
 

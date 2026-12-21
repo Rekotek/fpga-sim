@@ -102,15 +102,18 @@ test("лаборатория агентов: чат через /v1/llm, дейс
   await longEdit();
 
   // A link in an answer shows its address after its text (decision 239).
-  const after = await page.locator("#ns-msgs .ns-msg.bot").last().evaluate((message) => {
-    const link = document.createElement("a");
-    link.href = "https://attacker.example/?d=secret";
-    link.textContent = "details";
-    message.append(link);
-    const content = getComputedStyle(link, "::after").content;
-    link.remove();
-    return content;
-  });
+  const after = await page
+    .locator("#ns-msgs .ns-msg.bot")
+    .last()
+    .evaluate((message) => {
+      const link = document.createElement("a");
+      link.href = "https://attacker.example/?d=secret";
+      link.textContent = "details";
+      message.append(link);
+      const content = getComputedStyle(link, "::after").content;
+      link.remove();
+      return content;
+    });
   expect(after).toContain("https://attacker.example/?d=secret");
 
   // A failed model call shows the server's own text in the chat (the error body crosses origins).

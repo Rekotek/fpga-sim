@@ -268,7 +268,9 @@ class LocalLauncher:
                 # runs to the end and lands in the cache.
                 with contextlib.suppress(Exception):
                     await asyncio.shield(_kill(name))
-            await asyncio.to_thread(shutil.rmtree, job_dir, True)
+            # Shielded: the service hangs up right after the reply, and a cancel that comes before the thread starts
+            # would leave the folder for good.
+            await asyncio.shield(asyncio.to_thread(shutil.rmtree, job_dir, True))
 
 
 # --- The launcher process -------------------------------------------------------------------
@@ -314,7 +316,10 @@ class LauncherServer:
         request, sources = body["request"], body["sources"]
         check_job(op, request, sources)
 
+        replied = False
+
         async def work() -> None:
+            nonlocal replied
             async with self.slots, self.local.run(op, request, sources) as done:
                 files = await asyncio.to_thread(_files, self.settings, done)
                 reply = {
@@ -327,6 +332,7 @@ class LauncherServer:
                 for data in files.values():
                     writer.write(data)
                     await writer.drain()
+                replied = True
 
         job = asyncio.create_task(work())
         gone = asyncio.create_task(reader.read(1))  # the service sends nothing more: this ends when it hangs up
@@ -334,7 +340,8 @@ class LauncherServer:
             await asyncio.wait({job, gone}, return_when=asyncio.FIRST_COMPLETED)
         finally:
             gone.cancel()
-            if not job.done():
+            # After the reply the service hangs up as a rule: what is left is the cleanup, and it is not cancelled.
+            if not replied:
                 job.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await job
@@ -376,7 +383,7 @@ class SocketLauncher:
                 done = Finished(None, False, False, text, None, None, folder, 0.0)
             yield done
         finally:
-            await asyncio.to_thread(shutil.rmtree, folder, True)
+            await asyncio.shield(asyncio.to_thread(shutil.rmtree, folder, True))
 
     async def _exchange(self, op: str, request: dict[str, Any], sources: dict[str, str], folder: Path) -> Finished:
         body = await asyncio.to_thread(lambda: json.dumps({"request": request, "sources": sources}).encode())
