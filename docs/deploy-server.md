@@ -286,7 +286,9 @@ The settings are a `[llm]` section of `/etc/fpgasim/config.toml`: `enabled = tru
 `Principal.limit_id` values allowed to use it (`"key:judges"` and `"session:<the author's login>"`); everyone else gets
 403 and uses their own provider key in the lab. Write the section with an editor or append it as the last section:
 a later `printf … >>` of an `[assistant]` key (as for Jev above) would then land in `[llm]`. Optional keys:
-`models`, `effort`, `max_tokens`, `dollars_per_day` (one principal, $3 by default), `dollars_per_day_total` ($10).
+`models`, `effort`, `max_tokens`, `dollars_per_day` (one principal, $3 by default), `dollars_per_day_per_address` (one
+visitor address inside a key, $1), `dollars_per_day_total` ($10). The share by address needs the visitor's address
+from nginx (the `real_ip` block of `deploy/nginx-build.conf.example`).
 Restart as above; `/v1/info` shows `llm.enabled` and, for the caller, `llm.allowed`. The spend:
 
 ```
@@ -304,8 +306,9 @@ keys and their defaults: `builds_per_minute = 3`, `checks_per_minute = 30`, `bui
 A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
 Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
 accounts spec section 3.6 are shared the same way). Before turning guests on, give nginx the visitor's address:
-the commented block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP` with
-`set_real_ip_from` for Cloudflare's ranges, `https://www.cloudflare.com/ips-v4` and `ips-v6`). Turn guests on first
+the block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP`)
+includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range; make it with
+`deploy/cloudflare-real-ip.sh > cloudflare-real-ip.conf` and run it again when Cloudflare changes the ranges. Turn guests on first
 on the staging server, and on production only after the load run there.
 
 ## Checking a build on the VPS
