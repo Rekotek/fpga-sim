@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import socket as sockets
@@ -50,13 +51,14 @@ class Running:
             self.task = asyncio.current_task()
             await serve(self.settings, self.socket)
 
-        try:
-            self.loop.run_until_complete(main())
-        except asyncio.CancelledError:
-            pass
+        # The runner also waits for the threads that remove the job folders, as asyncio.run does in the real process.
+        with contextlib.suppress(asyncio.CancelledError), asyncio.Runner(loop_factory=lambda: self.loop) as runner:
+            runner.run(main())
 
     def stop(self) -> None:
         assert self.task is not None
+        if not self.thread.is_alive():
+            return
         self.loop.call_soon_threadsafe(self.task.cancel)
         self.thread.join(20)
 
