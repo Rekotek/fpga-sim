@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from conftest import Env
+from fpgasim_server.api import guest_owner
 from fpgasim_server.assistant import Reply
 from fpgasim_server.config import LlmSettings, load_settings
 from fpgasim_server.llm import FakeLabModel, to_anthropic, to_openai_stream
@@ -309,6 +310,38 @@ def test_расход_вызова_лаборатории_по_исходам(te
     refused = chat(env, QUESTION)
     assert refused.status_code == 502 and "spend record" in refused.text
     assert called == [] and usage.dollars_today("key:tester") == pytest.approx(spent + 0.0005)
+
+
+def test_доля_адреса_внутри_ключа(test_root: Path) -> None:
+    """Decision 240: one address does not spend a shared key for the others; an account has no such share."""
+    env = lab_env(test_root, dollars_per_day_per_address=0.0008, principals=("key:tester", "session:author"))
+    first = {**env.auth, "X-Real-IP": "203.0.113.7"}
+    second = {**env.auth, "X-Real-IP": "203.0.113.8"}
+    assert chat(env, QUESTION, first).status_code == 200  # $0.0005 a call
+    assert chat(env, [{"role": "user", "content": "#fail"}], first).status_code == 502  # free
+    assert chat(env, QUESTION, first).status_code == 200
+    spent = chat(env, QUESTION, first)
+    assert spent.status_code == 429 and "Your share" in spent.text
+    assert chat(env, QUESTION, second).status_code == 200
+    assert "203.0.113" not in json.dumps(env.log)
+    # A call that may have been paid stays counted at its estimate.
+    assert chat(env, [{"role": "user", "content": "#fail #paid"}], second).status_code == 502
+    assert chat(env, QUESTION, second).status_code == 429
+    session = env.login("author", env.add_user("author"))
+    for _ in range(3):
+        assert chat(env, QUESTION, {**session, "X-Real-IP": "203.0.113.7"}).status_code == 200
+    clock = env.service.accounts.clock
+    env.service.accounts.clock = lambda: clock() + 24 * 3600 * 1000
+    assert chat(env, QUESTION, first).status_code == 200
+    assert env.service.lab_visitors.calls == {}
+
+
+def test_вызовы_одного_адреса_в_полёте(test_root: Path) -> None:
+    env = lab_env(test_root)
+    name = guest_owner("203.0.113.7")
+    env.service.lab_visitors.calls[name] = env.settings.limits.llm_calls_per_address
+    assert chat(env, QUESTION, {**env.auth, "X-Real-IP": "203.0.113.7"}).status_code == 429
+    assert chat(env, QUESTION, {**env.auth, "X-Real-IP": "203.0.113.8"}).status_code == 200
 
 
 def test_вызовы_в_полёте(test_root: Path) -> None:

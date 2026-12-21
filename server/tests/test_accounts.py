@@ -94,12 +94,27 @@ def test_bad_credentials_are_identical(acc: Env) -> None:
     assert {r.status_code for r in answers} == {401}
     assert len({r.text for r in answers}) == 1
     assert answers[0].json()["error"]["code"] == "BAD_CREDENTIALS"
-    # A failed login writes the login from the request into the login field, not owner.
+    # A failed login writes the login of an account into the login field, not owner; an unknown one is not written.
     assert [(r["op"], r["owner"], r["login"], r["result"]) for r in acc.log[-3:]] == [
-        ("login", None, "nosuch", "BAD_CREDENTIALS"),
+        ("login", None, None, "BAD_CREDENTIALS"),
         ("login", None, "misha", "BAD_CREDENTIALS"),
         ("login", None, "off", "BAD_CREDENTIALS"),
     ]
+
+
+def test_password_typed_as_login_is_not_logged(acc: Env) -> None:
+    """Decision 241: the log gets the login of an account, for anything else the visitor's address."""
+    acc.add_user("misha")
+    headers = {"X-Real-IP": "203.0.113.7"}
+    for typed in ("Correct-Horse-9", "correct horse battery", "secret"):
+        for _ in range(11):  # the lock answers before the password is checked: its line has no login either
+            response = acc.client.post("/v1/auth/login", json={"login": typed, "password": "x"}, headers=headers)
+            assert response.status_code in (401, 429)
+            line = acc.log[-1]
+            assert (line["login"], line["address"]) == (None, "203.0.113.7")
+            assert typed.lower() not in json.dumps(line, ensure_ascii=False).lower()
+    acc.client.post("/v1/auth/login", json={"login": " Misha ", "password": "x"}, headers={"X-Real-IP": "203.0.113.8"})
+    assert acc.log[-1]["login"] == "misha" and "address" not in acc.log[-1]
 
 
 def test_eleventh_failure_locks_login_until_window_passes(acc: Env) -> None:

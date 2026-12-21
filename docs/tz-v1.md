@@ -1265,8 +1265,8 @@ Failed builds are cached too (messages without files), except for failures that 
 | Assistant tokens of the server per UTC day | 4,000,000 |
 | Assistant model calls in flight | one per key or account (429 `RATE_LIMITED`), 4 on the server (503 `BUSY`); one attempt of at most 100 s |
 | Lab model requests (`/v1/llm`) from one key | 120 per minute |
-| Lab model spend per UTC day | $3 for one allowed key or account, $10 for the server, at the prices of `server/fpgasim_server/usage.py` (cache reads at their price) |
-| Lab model calls in flight | 4 per key or account (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
+| Lab model spend per UTC day | $3 for one allowed key or account, $1 for one visitor address inside a key (decision 240), $10 for the server, at the prices of `server/fpgasim_server/usage.py` (cache reads at their price) |
+| Lab model calls in flight | 4 per key or account, 2 per visitor address inside a key (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
 
 | Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds and 100 checks a UTC day that took a job (one answered from the cache is not counted; 429 `RATE_LIMITED`, decision 234); a project of at most 1 MB |
 | Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; at most 2 running and waiting of one guest, the next one gets 429 `RATE_LIMITED` (decision 234); a freed slot goes to a guest only when no key or account that may run waits (decision 228) |
