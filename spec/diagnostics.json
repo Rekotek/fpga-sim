@@ -691,12 +691,12 @@
     "C_CODE_UNSUPPORTED": {
       "level": "important",
       "text": {
-        "ru": "Вставки кода C в схему (`$c`, `systemc_*`) не поддерживаются",
-        "en": "C code inserts in the design (`$c`, `systemc_*`) are not supported"
+        "ru": "Вставки кода C в схему (`$c`, `systemc_*`, DPI) не поддерживаются",
+        "en": "C code inserts in the design (`$c`, `systemc_*`, DPI) are not supported"
       },
       "explain": {
-        "ru": "Системная функция `$c` и вставки `` `systemc_… `` добавляют в модель код на C++. Сервер такой код не исполняет из соображений безопасности. Уберите вставки из схемы.",
-        "en": "The `$c` system function and `` `systemc_… `` inserts add C++ code to the model. For security reasons the server does not run such code. Remove the inserts from the design."
+        "ru": "Системная функция `$c`, вставки `` `systemc_… `` и функции `import \"DPI-C\"` добавляют в модель код на C++. Сервер такой код не исполняет из соображений безопасности. Уберите вставки из схемы.",
+        "en": "The `$c` system function, `` `systemc_… `` inserts and `import \"DPI-C\"` functions add C++ code to the model. For security reasons the server does not run such code. Remove the inserts from the design."
       }
     },
     "TOP_NO_PORTS": {

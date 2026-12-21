@@ -63,7 +63,8 @@ MAX_CONFIG_ITEMS = 1000
 MAX_CONFIG_ERRORS = 100
 MAX_PORT_NAME = 255  # characters of a port name
 PORT_DIRS = ("In", "Out", "InOut")  # as server/job/shimgen.py names them
-# C code insertions in a design (decision 42): $c and the `systemc_* directives. The third part catches a "$"
+# C code insertions in a design (decision 42): $c and the `systemc_* directives. This is only the fast first
+# message; what is built is decided by the job from the Verilator tree (decision 238). The third part catches a "$"
 # that is not followed by a letter: this is how the name $c is assembled by pasting in a macro ($``c).
 # [$] and [$:N] are allowed.
 C_CODE_RE = re.compile(r"(?<![A-Za-z0-9_$])\$c\d*(?![A-Za-z0-9_$])|`systemc_\w+|(?<![A-Za-z0-9_$])\$(?![A-Za-z_\]:])")
@@ -573,7 +574,7 @@ def resolve(
         if (found := C_CODE_RE.search(code)) is not None:
             out.append(
                 diag("project", "error", "C_CODE_UNSUPPORTED",
-                     "Вставки кода C в схему ($c, `systemc_*) не поддерживаются",
+                     "Вставки кода C в схему ($c, `systemc_*, DPI) не поддерживаются",
                      file=p, line=code.count("\n", 0, found.start()) + 1)
             )  # fmt: skip
     if res.failed:

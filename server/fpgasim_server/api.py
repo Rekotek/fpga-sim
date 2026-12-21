@@ -775,7 +775,21 @@ class Service:
 
     # --- Build ----------------------------------------------------------------------
 
-    def _meta(self, outcome: JobOutcome) -> dict[str, Any]:
+    @staticmethod
+    def _c_code(place: object, sources: dict[str, str]) -> Diagnostic:
+        """The job found C code in what Verilator made of the design (decision 238). The place comes from the job, so
+        only a file of the project and a line number are taken from it."""
+        found = place if isinstance(place, dict) else {}
+        file, line = found.get("file"), found.get("line")
+        known = isinstance(file, str) and file in sources
+        return diag(
+            "project", "error", "C_CODE_UNSUPPORTED",
+            "Вставки кода C в схему ($c, `systemc_*, DPI) не поддерживаются",
+            file=file if known else None,
+            line=line if known and type(line) is int and line > 0 else None,
+        )  # fmt: skip
+
+    def _meta(self, outcome: JobOutcome, sources: dict[str, str]) -> dict[str, Any]:
         """A job result as a cache entry: state, messages, ports."""
         result = outcome.result
         diagnostics = parse_verilator(result.get("verilatorLog", ""), self.gowin)
@@ -797,6 +811,8 @@ class Service:
                 "toolchain", "error", "WASM_TOO_LARGE", "Собранная схема больше допустимого размера",
                 bytes=result.get("wasmBytes"), limit=self.settings.limits.max_wasm_bytes,
             )  # fmt: skip
+        elif outcome.status == "c_code":
+            failure = self._c_code(result.get("cCode"), sources)
         elif outcome.status == "toolchain_failed" or (outcome.status != "ok" and not has_errors(diagnostics)):
             failure = diag(
                 "toolchain", "error", "TOOLCHAIN_FAILED", result.get("log", "") or "Сбой инструментов сборки"
@@ -815,10 +831,10 @@ class Service:
     async def _run_build(self, res: Resolution, owner: str) -> dict[str, Any]:
         assert res.job is not None and res.build_id is not None
         async with self.runner.job("build", res.job, res.sources, owner) as outcome:
-            meta = self._meta(outcome)
+            meta = self._meta(outcome, res.sources)
             # Failures that depend on the server load do not go to the cache: a repeated build may succeed.
             # A Verilator failure is cached only when it named an error in the project itself.
-            if outcome.status in ("ok", "too_large") or (
+            if outcome.status in ("ok", "too_large", "c_code") or (
                 outcome.status == "verilator_failed" and meta["outcome"] == "verilator_failed"
             ):
                 artifacts = outcome.out_dir if outcome.status == "ok" else None
@@ -864,7 +880,7 @@ class Service:
         """Quick check: a ready build from the cache or Verilator without compilation."""
         assert res.job is not None and res.build_id is not None
         meta = await asyncio.to_thread(self.cache.get, res.build_id)
-        if meta is not None and meta["outcome"] in ("ok", "verilator_failed"):
+        if meta is not None and meta["outcome"] in ("ok", "verilator_failed", "c_code"):
             return meta
         if is_guest(owner):
             # Only a check that needs a job is refused: a ready build answers a guest whose day is used up.
@@ -873,7 +889,7 @@ class Service:
             if is_guest(owner):
                 # Counted whatever the outcome: a check that ran out of its time took the job too (decision 234).
                 self.guest_day_add(owner, "check")
-            return self._meta(outcome)
+            return self._meta(outcome, res.sources)
 
     # --- Testbench ------------------------------------------------------------------
 

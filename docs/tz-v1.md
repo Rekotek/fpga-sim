@@ -1080,7 +1080,7 @@ The explanations (two or three sentences with an example of a fix) are written b
 Special error cases:
 
 - Verilator did not find a module. If the name is in `spec/gowin-primitives.txt` (the list of Gowin primitives, compiled at stage 3), the server issues `GOWIN_PRIMITIVE_UNSUPPORTED` with the name: "The Gowin primitive `rPLL` is not supported yet; it will come in version 2". Otherwise `MODULE_NOT_FOUND`.
-- C code inserts in the design (`$c`, `` `systemc_* ``) are the error `C_CODE_UNSUPPORTED` before the build (decision 42).
+- C code inserts in the design (`$c`, `` `systemc_* ``, DPI functions) are the error `C_CODE_UNSUPPORTED`: the server looks for them in the source text before the build (decision 42), and the job in the tree Verilator makes of the design (decision 238).
 - A C++ compile or link failure is `TOOLCHAIN_FAILED` with the last 40 lines of output. The interface shows "Internal build error" and a "Copy report" button.
 - Exceeding time or memory is `BUILD_TIMEOUT`, `BUILD_OOM`; running out of disk space in the job folder is `BUILD_DISK_LIMIT`; exceeding the `sim.wasm` size is `WASM_TOO_LARGE`.
 - More messages than the limit in section 8.5: the extra ones are dropped, and `DIAGNOSTICS_TRUNCATED` is added at the end.

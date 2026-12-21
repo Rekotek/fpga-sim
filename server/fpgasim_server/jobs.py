@@ -202,7 +202,7 @@ def is_guest(owner: str) -> bool:
 
 @dataclass
 class JobOutcome:
-    # ok, verilator_failed, toolchain_failed, oom, too_large, timeout, disk; the testbench also has compile_failed
+    # ok, verilator_failed, c_code, toolchain_failed, oom, too_large, timeout, disk; a testbench also has compile_failed
     status: str
     result: dict[str, Any]
     out_dir: Path  # /work/out of the job; exists while the context is open
