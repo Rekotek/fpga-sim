@@ -6,7 +6,8 @@
 # It changes nothing by itself. A range that does not look like one stops the script: an empty or broken list would
 # make nginx take the visitor's address from anybody or from nobody.
 set -euo pipefail
-echo "# Cloudflare ranges, $(date -u +%Y-%m-%d): https://www.cloudflare.com/ips-v4, https://www.cloudflare.com/ips-v6"
+# Printed at the end: a failed download must not leave half a list.
+out="# Cloudflare ranges, $(date -u +%Y-%m-%d): https://www.cloudflare.com/ips-v4, https://www.cloudflare.com/ips-v6"
 for list in ips-v4 ips-v6; do
     ranges="$(curl -fsS --max-time 20 "https://www.cloudflare.com/${list}")"
     count=0
@@ -16,8 +17,9 @@ for list in ips-v4 ips-v6; do
             echo "неожиданная строка в списке ${list}: ${range}" >&2
             exit 1
         fi
-        echo "set_real_ip_from ${range};"
+        out+=$'\n'"set_real_ip_from ${range};"
         count=$((count + 1))
     done <<< "${ranges}"
     [ "${count}" -ge 3 ] || { echo "список ${list} слишком короткий: ${count}" >&2; exit 1; }
 done
+printf '%s\n' "${out}"

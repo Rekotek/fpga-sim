@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import socket as sockets
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -35,9 +37,13 @@ class Running:
         self.thread = threading.Thread(target=self._run)
         self.thread.start()
         deadline = time.monotonic() + 20
-        while not self.socket.exists():
+        while not self.answers():
             assert time.monotonic() < deadline
             time.sleep(0.02)
+
+    def answers(self) -> bool:
+        with sockets.socket(sockets.AF_UNIX) as probe_socket:
+            return probe_socket.connect_ex(str(self.socket)) == 0
 
     def _run(self) -> None:
         async def main() -> None:
@@ -102,8 +108,10 @@ def test_сборка_проверка_и_тестбенч_через_серви
     assert asyncio.run(probe(env.settings, running.socket)) is True
 
 
-def test_сервис_запуска_не_отвечает(pair: tuple[Env, Running]) -> None:
+def test_сервис_запуска_не_отвечает(pair: tuple[Env, Running], monkeypatch: pytest.MonkeyPatch) -> None:
     env, running = pair
+    assert running.socket.stat().st_mode & 0o777 == 0o600
+    monkeypatch.setattr(launcher, "CONNECT_SECONDS", 0.3)
     running.stop()
     body = env.build("ok")
     failure = one(body, "TOOLCHAIN_FAILED")
@@ -111,6 +119,48 @@ def test_сервис_запуска_не_отвечает(pair: tuple[Env, Runn
     assert asyncio.run(probe(env.settings, running.socket)) is False
     # The failure is not cached: with the launcher back the same project builds.
     assert env.build("ok")["cached"] is False
+
+
+def test_остановка_сервиса_запуска_убирает_контейнер(env: Env) -> None:
+    """SIGTERM of a deployment: the process stops its containers itself, before Docker's 10 s end."""
+    folder = env.root / f"stop-{uuid.uuid4().hex[:8]}"
+    socket = Path(tempfile.mkdtemp()) / "l.sock"
+    variables = {
+        "PATH": os.environ["PATH"],
+        "PYTHONPATH": str(Path(launcher.__file__).parents[1]),
+        "FPGASIM_IMAGE": env.settings.image,
+        "FPGASIM_DATA_DIR": str(folder),
+        "FPGASIM_LAUNCHER": str(socket),
+    }
+    proc = subprocess.Popen([sys.executable, "-m", "fpgasim_server.launcher", "serve"], env=variables)
+    settings = replace(env.settings, data_dir=folder)
+    label = f"label={launcher.JOB_LABEL}={folder}"
+
+    def containers() -> str:
+        return subprocess.run(["docker", "ps", "-q", "--filter", label], capture_output=True, text=True).stdout
+
+    async def stop_in_the_middle() -> Finished:
+        request = {"files": ["tb.v"], "roots": ["t"], "includeDirs": ["."], "defines": {}, "tbSeconds": 60,
+                   "maxOutputBytes": 1000, "maxVcdBytes": 1000}  # fmt: skip
+
+        async def job() -> Finished:
+            sources = {"tb.v": "module t; initial forever #1; endmodule\n"}
+            async with SocketLauncher(settings, socket).run("testbench", request, sources) as done:
+                return done
+
+        running = asyncio.create_task(job())
+        while not await asyncio.to_thread(containers):
+            await asyncio.sleep(0.05)
+        proc.terminate()
+        return await running
+
+    try:
+        done = asyncio.run(asyncio.wait_for(stop_in_the_middle(), 40))
+        assert done.code is None and "не ответил" in done.output
+        assert proc.wait(9) == 0
+        assert containers() == "" and list((folder / "jobs").iterdir()) == []
+    finally:
+        proc.kill()
 
 
 def test_закрытое_соединение_останавливает_контейнер(pair: tuple[Env, Running]) -> None:
@@ -214,5 +264,8 @@ def test_образ_и_папка_сервиса_запуска_из_окруж�
 def test_остатки_результатов_убираются_при_старте(env: Env, tmp_path: Path) -> None:
     settings = replace(env.settings, data_dir=tmp_path)
     (tmp_path / "results" / "old").mkdir(parents=True)
-    SocketLauncher(settings, tmp_path / "l.sock")
+    remote = SocketLauncher(settings, tmp_path / "l.sock")
+    # The trial job of a deployment makes its own SocketLauncher next to a live service: it removes nothing.
+    assert (tmp_path / "results" / "old").is_dir()
+    remote.cleanup_leftovers()
     assert list((tmp_path / "results").iterdir()) == []

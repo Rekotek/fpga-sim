@@ -5071,7 +5071,8 @@ without a question (decision 218).
   `[llm]`) and have 3 calls in flight. The limits of the key (decision 216) stay. An account is one person and has no
   share.
 - Three calls, not two: the front agent may ask its three specialists at once, and the runtime does not repeat a call
-  refused with 429.
+  refused with 429. A key or an account has 6 calls in flight instead of 4 (decision 216), so one address at its
+  limit leaves room for another; the server keeps 8.
 - The count is in memory under a keyed hash of the address (decision 235). A restart clears it; the key's own limit is in
   `usage.db` and holds.
 - **It needs the visitor's address from nginx.** Behind Cloudflare without the `real_ip` block all visitors share a few
@@ -5103,10 +5104,13 @@ the separate service.
 - **The image and the data folder come from the environment** of the launcher, which refuses to start without them: the
   service can write `config.toml`. From that file the launcher takes the job limits only.
 - The queue, the limits by owner and the reading of the result stay in the service. The launcher checks the operation and
-  the paths itself and runs at most `concurrent_jobs` at a time. A closed connection stops the container.
+  the paths itself. The job limits, `concurrent_jobs` too, it reads from `config.toml` at its start: a service taken
+  over can change them there, which costs the host's resources but gives no access. A closed connection stops the
+  container; at SIGTERM the launcher stops its containers itself, and the service waits up to 10 s for a restarted one.
 - **Deployment.** `deploy/remote.sh` picks the Compose file by a label of the image: a release before this decision runs
   with `deploy/compose.before-launcher.yaml`. After `/v1/health` it runs one trial job, because health answers "ok" also
   when no job can start; a failure brings the previous release back.
+  `deploy/remote.sh restart` restarts both containers after a change of `config.toml`, with the right Compose file.
 - `tools/dev/server.sh` runs the same two containers, so the end-to-end tests go through the launcher. Without
   `FPGASIM_LAUNCHER` the service starts the containers itself; only the server tests do so.
 - What stays: a service taken over still reads the accounts, the keys and the projects, and can run jobs in the isolated

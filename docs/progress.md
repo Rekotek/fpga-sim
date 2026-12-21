@@ -239,6 +239,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   design is refused by the Verilator tree; the lab limits actions per message, shows the whole edit and the address of a
   link; a share by address inside a lab key; the log keeps only logins of accounts; a separate process with the Docker
   socket starts the jobs. Needs `make deploy-server` and `make deploy-web`. Order: the host's nginx by `deploy/nginx-build.conf.example` first, then the server.
+  Push after the deployment: the decisions name what the older release lacks, and the repository is public.
 
 ## Deployments
 

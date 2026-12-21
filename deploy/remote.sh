@@ -3,6 +3,7 @@
 #
 #   deploy/remote.sh deploy <release>   build images, restart the service, check /v1/health
 #   deploy/remote.sh rollback           restore the previous release
+#   deploy/remote.sh restart            restart the active release (after a change of config.toml)
 #   deploy/remote.sh status             current release and service state
 #
 # It touches only its own Compose project (fpgasim), its own images (fpgasim-*) and /var/lib/fpgasim.
@@ -48,14 +49,19 @@ trial_job() {
     return 1
 }
 
-activate() {  # activate <service image> <build image>
+activate() {  # activate <service image> <build image> [docker compose up parameters...]
     # CORS origins of the site come from site.env, which deploy/deploy.sh writes (decision 173).
     local cors=""
     if [ -f "${STATE}/site.env" ]; then cors="$(sed -n 's/^FPGASIM_CORS_ORIGINS=//p' "${STATE}/site.env")"; fi
     printf 'FPGASIM_API_IMAGE=%s\nFPGASIM_BUILD_IMAGE=%s\nFPGASIM_PORT=%s\nFPGASIM_CORS_ORIGINS=%s\n' \
         "$1" "$2" "${PORT}" "${cors}" > "${STATE}/compose.env"
     COMPOSE_FILE="$(compose_file "$1")"
-    compose up -d --remove-orphans
+    # Checked here: inside "if ! activate" set -e is off, and the old container would answer the checks below.
+    if ! compose up -d --remove-orphans "${@:3}"; then
+        echo "docker compose up не удался" >&2
+        compose logs --tail 40 >&2 || true
+        return 1
+    fi
     for _ in $(seq 60); do
         if curl -fsS "http://127.0.0.1:${PORT}/v1/health" 2> /dev/null | grep -q '"ok"'; then
             echo "сервис отвечает: http://127.0.0.1:${PORT}/v1/health"
@@ -129,12 +135,19 @@ case "${1:-}" in
         fi
         echo "отменена выкладка ${BAD}, действует ${RELEASE}"
         ;;
+    restart)
+        # After a change of /etc/fpgasim/config.toml: the service and the launcher both read it at start.
+        [ -s "${STATE}/releases" ] || { echo "выкладок не было" >&2; exit 1; }
+        read -r RELEASE API_IMAGE BUILD_IMAGE < <(tail -n 1 "${STATE}/releases")
+        activate "${API_IMAGE}" "${BUILD_IMAGE}" --force-recreate
+        echo "перезапущена выкладка ${RELEASE}"
+        ;;
     status)
         if [ -f "${STATE}/releases" ]; then tail -n 1 "${STATE}/releases"; else echo "выкладок не было"; fi
         if [ -f "${STATE}/compose.env" ]; then compose ps; fi
         ;;
     *)
-        echo "использование: deploy/remote.sh deploy <выкладка> | rollback | status" >&2
+        echo "использование: deploy/remote.sh deploy <выкладка> | rollback | restart | status" >&2
         exit 2
         ;;
 esac

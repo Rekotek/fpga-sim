@@ -24,6 +24,7 @@ import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -51,6 +52,7 @@ JOB_GRACE_SECONDS = 15
 TB_GRACE_SECONDS = 3
 DISK_CHECK_SECONDS = 1.0
 KILL_SECONDS = 20  # docker run ends within this time after docker kill
+CONNECT_SECONDS = 10.0  # a job that comes while the launcher restarts waits this long for it
 REPLY_GRACE_SECONDS = 60  # the launcher's margin over the job time: preparing, killing, sending the files
 
 
@@ -208,7 +210,13 @@ class LocalLauncher:
                 "jobs": budget.cpus,
                 "maxSeconds": budget.job_seconds,
             }
-            await asyncio.to_thread(_prepare, job_dir, payload, sources)
+            preparing = asyncio.ensure_future(asyncio.to_thread(_prepare, job_dir, payload, sources))
+            try:
+                await asyncio.shield(preparing)
+            except asyncio.CancelledError:
+                # The thread goes on after a cancel: the folder is removed only when nothing writes to it any more.
+                await asyncio.wait({preparing})
+                raise
             started = time.monotonic()
             proc = await asyncio.create_subprocess_exec(
                 *docker_command(self.settings, name, job_dir, op),
@@ -295,17 +303,30 @@ class LauncherServer:
         self.local = LocalLauncher(settings)
         # The queue is in the service; this only keeps the promise of the limit if the service does not.
         self.slots = asyncio.Semaphore(settings.limits.concurrent_jobs)
+        self.connections: set[asyncio.Task[None]] = set()
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        task = asyncio.current_task()
+        assert task is not None
+        self.connections.add(task)
         try:
             await self._job(reader, writer)
         except (ValueError, KeyError, TypeError, OSError, EOFError) as e:
             # The text of the request does not go into the log: it is the source of a project.
             print(f"launcher: задание не выполнено: {type(e).__name__}", file=sys.stderr, flush=True)
         finally:
+            self.connections.discard(task)
             writer.close()
             with contextlib.suppress(OSError):
                 await writer.wait_closed()
+
+    async def stop(self) -> None:
+        """Cancels the running jobs and waits until their containers and folders are gone."""
+        running = set(self.connections)
+        for task in running:
+            task.cancel()
+        if running:
+            await asyncio.wait(running)
 
     async def _job(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         head = json.loads(await reader.readline())
@@ -350,10 +371,28 @@ class LauncherServer:
 async def serve(settings: Settings, socket: Path) -> None:
     server = LauncherServer(settings)
     socket.unlink(missing_ok=True)
-    listener = await asyncio.start_unix_server(server.handle, path=socket, limit=MAX_LINE_BYTES)
-    os.chmod(socket, 0o600)
-    async with listener:
-        await listener.serve_forever()
+    # The mode comes from the umask, not from chmod: the service can write this folder, and chmod follows a link.
+    before = os.umask(0o177)
+    try:
+        listener = await asyncio.start_unix_server(
+            server.handle, path=socket, limit=MAX_LINE_BYTES, start_serving=False
+        )
+    finally:
+        os.umask(before)
+    await listener.start_serving()
+    try:
+        await asyncio.Event().wait()  # until the task is cancelled
+    finally:
+        listener.close()
+        await server.stop()
+
+
+async def serve_until_stopped(settings: Settings, socket: Path) -> None:
+    """The process is the first of its container: without a handler SIGTERM would not reach it."""
+    task = asyncio.ensure_future(serve(settings, socket))
+    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
 
 
 # --- The service's side -----------------------------------------------------------------------
@@ -367,6 +406,9 @@ class SocketLauncher:
         self.socket = socket
         self.results_dir = settings.data_dir / "results"
         self.results_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def cleanup_leftovers(self) -> None:
+        """Only at the start of the service: the trial job of a deployment runs next to the jobs of a live one."""
         for leftover in self.results_dir.iterdir():
             shutil.rmtree(leftover, ignore_errors=True)
 
@@ -385,9 +427,19 @@ class SocketLauncher:
         finally:
             await asyncio.shield(asyncio.to_thread(shutil.rmtree, folder, True))
 
+    async def _connect(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        deadline = time.monotonic() + CONNECT_SECONDS
+        while True:
+            try:
+                return await asyncio.open_unix_connection(self.socket, limit=MAX_LINE_BYTES)
+            except (FileNotFoundError, ConnectionRefusedError):
+                if time.monotonic() > deadline:
+                    raise
+                await asyncio.sleep(0.2)
+
     async def _exchange(self, op: str, request: dict[str, Any], sources: dict[str, str], folder: Path) -> Finished:
         body = await asyncio.to_thread(lambda: json.dumps({"request": request, "sources": sources}).encode())
-        reader, writer = await asyncio.open_unix_connection(self.socket, limit=MAX_LINE_BYTES)
+        reader, writer = await self._connect()
         try:
             writer.write(json.dumps({"op": op, "size": len(body)}).encode() + b"\n" + body)
             await writer.drain()
@@ -411,7 +463,9 @@ class SocketLauncher:
 
 def make_launcher(settings: Settings) -> Launch:
     if settings.launcher is not None:
-        return SocketLauncher(settings, settings.launcher).run
+        remote = SocketLauncher(settings, settings.launcher)
+        remote.cleanup_leftovers()
+        return remote.run
     return LocalLauncher(settings).run
 
 
@@ -439,7 +493,7 @@ def main() -> int:
     if missing := [name for name in ("FPGASIM_IMAGE", "FPGASIM_DATA_DIR") if not os.environ.get(name)]:
         print(f"не заданы переменные: {', '.join(missing)}", file=sys.stderr)
         return 2
-    asyncio.run(serve(settings, settings.launcher))
+    asyncio.run(serve_until_stopped(settings, settings.launcher))
     return 0
 
 
