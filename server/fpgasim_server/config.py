@@ -89,7 +89,9 @@ class Limits:
     # One visitor message of the lab runs up to 24 agent calls of several model calls each.
     llm_requests_per_minute: int = 120
     llm_calls_per_owner: int = 4  # in flight for one key or account (429 RATE_LIMITED)
-    llm_calls_per_address: int = 2  # in flight for one visitor address inside a key (decision 240)
+    # In flight for one visitor address inside a key (decision 240). Three: the front agent may ask its three
+    # specialists at the same time, and the runtime does not repeat a refused call.
+    llm_calls_per_address: int = 3
     llm_calls_at_once: int = 8  # in flight on the whole server (503 BUSY), in the lab's own threads
 
 

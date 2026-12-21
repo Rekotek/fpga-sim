@@ -306,8 +306,9 @@ keys and their defaults: `builds_per_minute = 3`, `checks_per_minute = 30`, `bui
 A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
 Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
 accounts spec section 3.6 are shared the same way). Before turning guests on, give nginx the visitor's address:
-the commented block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP` with
-`set_real_ip_from` for Cloudflare's ranges, `https://www.cloudflare.com/ips-v4` and `ips-v6`). Turn guests on first
+the block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP`)
+includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range; make it with
+`deploy/cloudflare-real-ip.sh > cloudflare-real-ip.conf` and run it again when Cloudflare changes the ranges. Turn guests on first
 on the staging server, and on production only after the load run there.
 
 ## Checking a build on the VPS
