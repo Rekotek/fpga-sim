@@ -30,6 +30,17 @@ Cloudflare panel.
 Rollback: Cloudflare panel → Workers & Pages → `fpga-sim` → Deployments → the earlier deployment →
 Rollback to this deployment.
 
+## The demo site "Verilog tutor" (decision 245)
+
+A second Pages project calls the lab from another origin. The order matters: the site's address is known only after its
+first deployment. Not run yet.
+
+1. Turn guests on (`docs/deploy-server.md`, "Builds without an account").
+2. Name the project in `FPGASIM_CALLER_PROJECT` of the site settings and run `make deploy-caller`; it calls the lab at
+   `FPGASIM_WEB_URL`.
+3. Put the site's address into `FPGASIM_LAB_CALLERS` and run `make deploy-web`: before it the lab does not check
+   designs for that site.
+
 ## What the author does once
 
 1. Binds the domain: Workers & Pages → `fpga-sim` → Custom domains → `fpga-sim.scriptorium.cc`.

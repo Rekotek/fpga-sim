@@ -1011,6 +1011,7 @@ export async function signOut(): Promise<void> {
   // visitor of this page, a guest too, would talk on it. A new page starts without it (decision 243). It comes before
   // the form, and a server that does not answer does not hold it up.
   if (labChat.state !== "idle") {
+    set({ screen: "projects", authStatus: "checking" }); // nothing to press while the server answers
     if (server && access.kind === "session") await server.logout(3000).catch(() => undefined);
     location.reload();
     return;

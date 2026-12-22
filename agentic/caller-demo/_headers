@@ -1,7 +1,7 @@
 # Headers on Cloudflare Pages. __LAB_ORIGIN__ is the lab's address. A removal and its new value stand in one block:
 # in two blocks Pages joins the two policies with a comma (decision 236).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __LAB_ORIGIN__ https://openrouter.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; frame-src __LAB_ORIGIN__; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __LAB_ORIGIN__ https://openrouter.ai https://otari.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; frame-src __LAB_ORIGIN__; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
 /agent-manifest.json
@@ -21,4 +21,4 @@
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
 /bridge/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __LAB_ORIGIN__ https://openrouter.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; frame-src __LAB_ORIGIN__; object-src 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __LAB_ORIGIN__ https://openrouter.ai https://otari.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; frame-src __LAB_ORIGIN__; object-src 'none'; base-uri 'self'; form-action 'self'
