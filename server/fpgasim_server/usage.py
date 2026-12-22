@@ -98,6 +98,13 @@ def cost(model: str, usage: Usage) -> float | None:
     return sum(n * p for n, p in zip(usage, price, strict=True)) / 1e6
 
 
+def spend(calls: Iterable[tuple[str, Usage]]) -> float:
+    """The cost in USD of calls by model. A model without a price counts at the highest price of the table, so that a
+    limit is not skipped."""
+    top = max(PRICES, key=lambda model: PRICES[model][1])
+    return sum(cost(model if model in PRICES else top, usage) or 0.0 for model, usage in calls)
+
+
 class UsageStore:
     """Daily token counts. clock() is milliseconds; tests replace it."""
 
@@ -185,10 +192,7 @@ class UsageStore:
         return self._sum(None)
 
     def dollars_today(self, owner: str | None = None) -> float:
-        """Today's cost in USD of one owner, or of the server with None (the lab's limits, decision 216).
-
-        A model without a price counts at the highest price of the table, so that the limit is not skipped.
-        """
+        """Today's cost in USD of one owner, or of the server with None (the lab's limits, decision 216)."""
         where, args = ("WHERE owner = ?", (owner,)) if owner else ("", ())
         with self._db() as conn:
             rows = conn.execute(
@@ -196,13 +200,7 @@ class UsageStore:
                 f"{where} GROUP BY model",
                 (self.day(), *args),
             ).fetchall()
-        top = max(PRICES.values(), key=lambda p: p[1])
-        total = 0.0
-        for row in rows:
-            usage = Usage(*(int(n) for n in row[1:]))
-            price = cost(row[0], usage)
-            total += price if price is not None else sum(n * p for n, p in zip(usage, top, strict=True)) / 1e6
-        return total
+        return spend((row[0], Usage(*(int(n) for n in row[1:]))) for row in rows)
 
     def report(self, days: int) -> list[dict[str, Any]]:
         """Rows of the last `days` UTC days, today included, by day, owner and model."""

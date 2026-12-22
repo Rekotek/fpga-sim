@@ -1080,7 +1080,7 @@ The explanations (two or three sentences with an example of a fix) are written b
 Special error cases:
 
 - Verilator did not find a module. If the name is in `spec/gowin-primitives.txt` (the list of Gowin primitives, compiled at stage 3), the server issues `GOWIN_PRIMITIVE_UNSUPPORTED` with the name: "The Gowin primitive `rPLL` is not supported yet; it will come in version 2". Otherwise `MODULE_NOT_FOUND`.
-- C code inserts in the design (`$c`, `` `systemc_* ``) are the error `C_CODE_UNSUPPORTED` before the build (decision 42).
+- C code inserts in the design (`$c`, `` `systemc_* ``, DPI functions) are the error `C_CODE_UNSUPPORTED`: the server looks for them in the source text before the build (decision 42), and the job in the tree Verilator makes of the design (decision 238).
 - A C++ compile or link failure is `TOOLCHAIN_FAILED` with the last 40 lines of output. The interface shows "Internal build error" and a "Copy report" button.
 - Exceeding time or memory is `BUILD_TIMEOUT`, `BUILD_OOM`; running out of disk space in the job folder is `BUILD_DISK_LIMIT`; exceeding the `sim.wasm` size is `WASM_TOO_LARGE`.
 - More messages than the limit in section 8.5: the extra ones are dropped, and `DIAGNOSTICS_TRUNCATED` is added at the end.
@@ -1093,9 +1093,10 @@ Special error cases:
 
 - The `api` service: FastAPI under Uvicorn, one process. It accepts requests, checks the key or the session token and the limits, resolves the project settings, keeps the cache and starts jobs.
 - Accounts, sessions and "in browser" projects live in the SQLite database `/var/lib/fpgasim/accounts/accounts.db` inside the same service (`docs/tz-accounts.md`, sections 1 and 2; decision 118). A task inside the service empties the trash once a day and writes a copy of the database (sections 2.5 and 2.6 there; decision 128).
-- A job: a one-shot container from the `fpgasim-build` image. The service starts it with the `docker run` command and waits for it to finish.
+- The `launcher` service (decision 242): the same image, another command. It alone has the Docker socket, has no network and takes jobs from `api` over a Unix socket: the operation, the request and the texts of the files, never a path.
+- A job: a one-shot container from the `fpgasim-build` image. The launcher starts it with the `docker run` command, waits for it to finish and sends the result back.
 - In front of the service stands the VPS system nginx: TLS and proxying (example vhost `deploy/nginx-build.conf.example`). There is no Caddy: ports 80 and 443 on the VPS are taken by nginx with other sites (decision 31).
-- The service is described in `deploy/compose.yaml` and listens only on `127.0.0.1:8090`. The service is given the Docker socket; the service itself does not execute foreign code.
+- The service is described in `deploy/compose.yaml` and listens only on `127.0.0.1:8090`. Neither service executes foreign code.
 
 Starting a job:
 
@@ -1108,7 +1109,7 @@ docker run --rm --network none --cpus 2 --memory 2g --memory-swap 2g \
     fpgasim-build:<version> /opt/fpgasim/bin/job <operation>
 ```
 
-The service creates the job folder and deletes it after completion. The folder contents after the job are untrusted data: the service reads only regular files from it, without following links and with a size limit (decision 37). The path `/var/lib/fpgasim` is the same in the service container and on the VPS, otherwise the volume mount will not work.
+The launcher creates the job folder and deletes it after completion. The folder contents after the job are untrusted data: the launcher reads only regular files from it, without following links and with a size limit (decision 37). The path `/var/lib/fpgasim` is the same in the launcher's container and on the VPS, otherwise the volume mount will not work.
 
 ### 8.2. Build image
 
@@ -1265,8 +1266,8 @@ Failed builds are cached too (messages without files), except for failures that 
 | Assistant tokens of the server per UTC day | 4,000,000 |
 | Assistant model calls in flight | one per key or account (429 `RATE_LIMITED`), 4 on the server (503 `BUSY`); one attempt of at most 100 s |
 | Lab model requests (`/v1/llm`) from one key | 120 per minute |
-| Lab model spend per UTC day | $3 for one allowed key or account, $10 for the server, at the prices of `server/fpgasim_server/usage.py` (cache reads at their price) |
-| Lab model calls in flight | 4 per key or account (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
+| Lab model spend per UTC day | $3 for one allowed key or account, $1 for one visitor address inside a key (decision 240), $10 for the server, at the prices of `server/fpgasim_server/usage.py` (cache reads at their price) |
+| Lab model calls in flight | 6 per key or account, 3 per visitor address inside a key (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
 
 | Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds and 100 checks a UTC day that took a job (one answered from the cache is not counted; 429 `RATE_LIMITED`, decision 234); a project of at most 1 MB |
 | Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; at most 2 running and waiting of one guest, the next one gets 429 `RATE_LIMITED` (decision 234); a freed slot goes to a guest only when no key or account that may run waits (decision 228) |
@@ -1286,7 +1287,7 @@ The values are in `/etc/fpgasim/config.toml` and are returned in `/v1/info`.
 
 ### 8.7. Log
 
-One JSON line per request: time, the key owner or login (`owner`), the sign-in kind (`auth`: `session`, `key`, `guest` (decision 220; `owner` is then a keyed hash of the address with a key made at start, decision 235; the address is not written) or `null`), operation, `buildId`, cache hit, duration, outcome, project size. Sources are not written to the log. An `assistant` line has `model`, `tokensIn`, `tokensOut`, `cacheRead`, `cacheWrite` and `stopReason`, and for a checked question `guard` (`pass`, the refusal reason or `failed: …`) and `guardScores` (the Jev probabilities); questions, answers and tool results are not written. An `llm` line (decision 216) has the same token fields and `model`; the conversation is not written. The log goes to the container's standard output. The operations of accounts and projects on the server and their fields are in section 3.7 of `docs/tz-accounts.md` and decision 129; the lines of the maintenance task (`trash-purge`, `backup`) are in decision 128. Passwords, session tokens and file contents do not go to the log.
+One JSON line per request: time, the key owner or login (`owner`), the sign-in kind (`auth`: `session`, `key`, `guest` (decision 220; `owner` is then a keyed hash of the address with a key made at start, decision 235; the address is not written) or `null`), operation, `buildId`, cache hit, duration, outcome, project size. Sources are not written to the log. An `assistant` line has `model`, `tokensIn`, `tokensOut`, `cacheRead`, `cacheWrite` and `stopReason`, and for a checked question `guard` (`pass`, the refusal reason or `failed: …`) and `guardScores` (the Jev probabilities); questions, answers and tool results are not written. An `llm` line (decision 216) has the same token fields and `model`; the conversation is not written. A failed `login` line has the visitor's `address` when no account has the login typed (decision 241). The log goes to the container's standard output. The operations of accounts and projects on the server and their fields are in section 3.7 of `docs/tz-accounts.md` and decision 129; the lines of the maintenance task (`trash-purge`, `backup`) are in decision 128. Passwords, session tokens and file contents do not go to the log.
 
 ## 9. Interface
 

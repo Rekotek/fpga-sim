@@ -143,7 +143,7 @@ day); the source was a copy of the database taken right after step 1, not a dail
 3. Start the service and check it:
 
    ```
-   ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml up -d --remove-orphans'
+   ssh fpga-build 'cd /opt/fpgasim && deploy/remote.sh restart'
    curl https://fpga-build.scriptorium.cc/v1/health
    ```
 
@@ -175,6 +175,14 @@ curl https://fpga-build.scriptorium.cc/v1/health
 ```
 
 Expected response: `{"status":"ok"}`.
+
+The vhost includes `/etc/nginx/cloudflare-real-ip.conf` (Cloudflare's address ranges). Install that file first: with
+the vhost in place and the file missing, nginx does not start after a reboot, for any site of the host. Repeat this when
+Cloudflare changes the ranges:
+
+```
+deploy/cloudflare-real-ip.sh > /tmp/cloudflare-real-ip.conf && scp /tmp/cloudflare-real-ip.conf fpga-build:/tmp/ && ssh -t fpga-build 'sudo install -m 644 /tmp/cloudflare-real-ip.conf /etc/nginx/cloudflare-real-ip.conf && sudo nginx -t && sudo systemctl reload nginx'
+```
 
 Deployment does not update the vhost on the VPS. If the file in the repository changed, install it
 (root is required):
@@ -235,7 +243,7 @@ depend on `sudo` on the host (on the first host it asked for a password). Creati
 
 ```
 ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml exec -T api sh -c "printf \"[assistant]\nenabled = true\n\" > /etc/fpgasim/config.toml"'
-ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml up -d --force-recreate api'
+ssh fpga-build 'cd /opt/fpgasim && deploy/remote.sh restart'
 ```
 
 The model and the effort are the keys `model` and `effort` of the same section (defaults
@@ -256,7 +264,7 @@ restart):
 ```
 security find-generic-password -s fpgasim-typesafe -w | ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant guard-key'
 ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml exec -T api sh -c "printf \"guard = \\\"jev\\\"\n\" >> /etc/fpgasim/config.toml"'
-ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml up -d --force-recreate api'
+ssh fpga-build 'cd /opt/fpgasim && deploy/remote.sh restart'
 ```
 
 After the restart check `${FPGASIM_BUILD_URL}/v1/health` and the container status. If the service does not start,
@@ -264,7 +272,7 @@ the running container cannot be entered; remove the line from a one-off containe
 step before a rollback to a deployment without the check; used on 2026-11-29):
 
 ```
-ssh fpga-build 'cd /opt/fpgasim && C="docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml"; $C run --rm --no-deps -T api sh -c "sed -i \"/^guard = /d\" /etc/fpgasim/config.toml" && $C up -d --force-recreate api'
+ssh fpga-build 'cd /opt/fpgasim && C="docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml"; $C run --rm --no-deps -T api sh -c "sed -i \"/^guard = /d\" /etc/fpgasim/config.toml" && deploy/remote.sh restart'
 ```
 
 The `printf` appends `guard = "jev"` to the end of the file: the `[assistant]` section must be the last one
@@ -286,7 +294,9 @@ The settings are a `[llm]` section of `/etc/fpgasim/config.toml`: `enabled = tru
 `Principal.limit_id` values allowed to use it (`"key:judges"` and `"session:<the author's login>"`); everyone else gets
 403 and uses their own provider key in the lab. Write the section with an editor or append it as the last section:
 a later `printf … >>` of an `[assistant]` key (as for Jev above) would then land in `[llm]`. Optional keys:
-`models`, `effort`, `max_tokens`, `dollars_per_day` (one principal, $3 by default), `dollars_per_day_total` ($10).
+`models`, `effort`, `max_tokens`, `dollars_per_day` (one principal, $3 by default), `dollars_per_day_per_address` (one
+visitor address inside a key, $1), `dollars_per_day_total` ($10). The share by address needs the visitor's address
+from nginx (the `real_ip` block of `deploy/nginx-build.conf.example`).
 Restart as above; `/v1/info` shows `llm.enabled` and, for the caller, `llm.allowed`. The spend:
 
 ```
@@ -304,8 +314,9 @@ keys and their defaults: `builds_per_minute = 3`, `checks_per_minute = 30`, `bui
 A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
 Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
 accounts spec section 3.6 are shared the same way). Before turning guests on, give nginx the visitor's address:
-the commented block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP` with
-`set_real_ip_from` for Cloudflare's ranges, `https://www.cloudflare.com/ips-v4` and `ips-v6`). Turn guests on first
+the block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP`)
+includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range; make it with
+`deploy/cloudflare-real-ip.sh > cloudflare-real-ip.conf` and run it again when Cloudflare changes the ranges. Turn guests on first
 on the staging server, and on production only after the load run there.
 
 ## Checking a build on the VPS

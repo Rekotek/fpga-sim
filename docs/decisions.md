@@ -317,6 +317,14 @@ starts with a pointer to a later decision.
 - 236. The bridge folder keeps a content policy without frame-ancestors and has its own 404 page
 - 237. A visitor's own key never reaches the site's /v1/llm
 
+**2026-12-21. Author's tasks: the rest of the security check**
+
+- 238. C code in a design is refused by the tree Verilator makes of it
+- 239. The lab: a limit of actions per message, the whole edit in the dialog, the address of a link
+- 240. A share by visitor address inside a lab key
+- 241. The log of a failed sign-in keeps only the login of an account
+- 242. A separate process with the Docker socket starts the jobs
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -975,6 +983,8 @@ Added after the automatic security review; each has a test.
 
 ### 41. The Docker socket of the service is a deliberate risk of spec section 8.1
 
+> **Changed later.** Decision 242: the socket moved from the service to a process of its own.
+
 The service starts jobs with the `docker run` command, and for this it gets the Docker socket (section 8.1).
 Access to the socket equals root rights on the VPS: if a code-execution vulnerability is found in the service,
 the neighboring services of the host are also at risk. The automatic security review noted this
@@ -996,6 +1006,9 @@ the build server opens to outsiders — then jobs should run in a separate servi
 without a network, and the service should keep the queue.
 
 ### 42. C code insertions in a design are not built
+
+> **Changed later.** Decision 238: the job decides by the Verilator tree, DPI functions included; the check of the
+> text stays as the fast first message.
 
 Verilator accepts `$c("…")` and the directives `` `systemc_* ``: the text goes into the model as C++ code
 without a warning. Through the Emscripten macros such code becomes arbitrary JavaScript
@@ -5009,3 +5022,96 @@ server as `Authorization`, which answers 401: the visitor's key reaches the site
   (empty), then sends three requests to the route as written, with the host in capitals and with a doubled
   slash: all three are refused and none reaches the network.
 
+## 2026-12-21. The rest of the security check
+
+### 238. C code in a design is refused by the tree Verilator makes of it
+
+2026-12-21. Decision 42 checks the source text and says to return to the question when projects are exchanged; they
+are now (archives, the lab's bridge). A text check cannot know everything Verilator reads as C code, and the premise
+that a DPI function always fails at linking was never checked.
+
+- **The job reads the design tree** (`server/job/job.py`). A pass with `--json-only`, with the same flags and files as
+  the main pass, gives the tree; a design with a user C node (`CSTMTUSER`, `CEXPRUSER`), a `SYSTEMCSECTION` or a
+  function marked as a DPI import or export gets the status `c_code` and is not compiled. The service answers
+  `C_CODE_UNSUPPORTED` with the file and line from the tree. In the grammar of Verilator 5.050 every form of the C
+  system functions makes one of the two user nodes (read in the source, not run).
+- **It fails closed.** If the main pass accepts a design whose tree is missing, the build ends with
+  `TOOLCHAIN_FAILED`. A function declared in the generated `Vtop__Dpi.h` is a second sign; the file alone is not one,
+  because Verilator writes it empty when signals are readable.
+- **The text check stays** as the fast first message; nothing relies on it. No source, define or name is
+  parsed anew.
+- **The tree is read as text**, line by line: as Python objects a large one takes gigabytes. Quotes in JSON strings are
+  escaped, so a name of the design cannot look like a field.
+- `core/VERSION` is 0.2.4 with no change in the core: it is part of the cache key, and builds made before the check must
+  not be served.
+- Checked: `$c` as a statement and an expression, a `` `systemc_* `` section, a DPI import and export, each with the text
+  check switched off; all 180 course projects in the modes `ports` and `all` pass (360 runs). The extra pass takes
+  30–100 ms. Not checked: whether a design that passed the old check ever ran C code; no such design was made.
+- The lab's bridge (`web/src/lab/headless.ts`) runs builds of this server only, so the same check covers it.
+
+### 239. The lab: a limit of actions per message, the whole edit in the dialog, the address of a link
+
+2026-12-21. A text in a project (a comment, UART output) can steer the lab's agent, and the runtime runs `write` actions
+without a question (decision 218).
+
+- **A limit per message of the visitor**: 3 `open_example`, 5 `build`, 5 `run_testbench` (`TURN_LIMITS` in
+  `web/src/lab/ops.ts`). The next call is refused with a reason for the model. `site.js` wraps `engine.runTurn`, through
+  which every turn goes, and calls `fpgasimLab.startTurn()`.
+- **`record` is refused in a view copy** of another user's project: it writes the signal list into `fpgasim.json`.
+- **The dialog of `apply_edit` shows both texts whole**, each in a field that scrolls, with a
+  line under it that says so (some systems hide scroll bars); before, only 600 characters.
+- **A link in an answer shows its address** after its text, by CSS (`#ns-msgs a[href]::after`): the vendored runtime is
+  not edited (decision 215).
+
+### 240. A share by visitor address inside a lab key
+
+2026-12-21. The judges share one key, so one of them could spend its daily limit for the others.
+
+- Inside a key one visitor address (decision 231's groups) may spend $1 a UTC day (`dollars_per_day_per_address` of
+  `[llm]`) and have 3 calls in flight. The limits of the key (decision 216) stay. An account is one person and has no
+  share.
+- Three calls, not two: the front agent may ask its three specialists at once, and the runtime does not repeat a call
+  refused with 429. A key or an account has 6 calls in flight instead of 4 (decision 216), so one address at its
+  limit leaves room for another; the server keeps 8.
+- The count is in memory under a keyed hash of the address (decision 235). A restart clears it; the key's own limit is in
+  `usage.db` and holds.
+- **It needs the visitor's address from nginx.** Behind Cloudflare without the `real_ip` block all visitors share a few
+  addresses, and the share would be worse than none. The block is now part of `deploy/nginx-build.conf.example`, and
+  `deploy/cloudflare-real-ip.sh` makes the list of ranges.
+- Not covered: a person who changes addresses still reaches the key's limit.
+
+### 241. The log of a failed sign-in keeps only the login of an account
+
+2026-12-21. The author's choice. A password typed into the login field was logged in plain text (accounts spec 3.7).
+
+- The field `login` gets the login only if an account with it exists; otherwise it is `null`, and the new field `address`
+  has the visitor's address (an IPv6 one by its /64 network).
+- What is lost: the log no longer shows which unknown logins are tried; it shows from where.
+
+### 242. A separate process with the Docker socket starts the jobs
+
+2026-12-21. Decision 41 says to do this when the server opens to outsiders; the guest entry does that. The author chose
+the separate service.
+
+- **The launcher** (`server/fpgasim_server/launcher.py`) is the service image with another command. Only it has the
+  Docker socket; it has no network and listens on a Unix socket in a volume it shares with the service.
+- **Data go over the socket, not paths.** The service sends the operation, the request and the texts of the files; the
+  launcher makes the job folder, runs the container and sends back `result.json` and the known files. If the service
+  gave a folder, a service taken over could put a link to the host's root in its place between the check and the
+  moment Docker binds it; no check in the launcher closes that.
+- **The service does not see the job folders**: `/var/lib/fpgasim/jobs` and `/var/lib/fpgasim/deploy` are covered with
+  empty `tmpfs`. The second holds the image names of the next deployment.
+- **The image and the data folder come from the environment** of the launcher, which refuses to start without them: the
+  service can write `config.toml`. From that file the launcher takes the job limits only.
+- The queue, the limits by owner and the reading of the result stay in the service. The launcher checks the operation and
+  the paths itself. The job limits, `concurrent_jobs` too, it reads from `config.toml` at its start: a service taken
+  over can change them there, which costs the host's resources but gives no access. A closed connection stops the
+  container; at SIGTERM the launcher stops its containers itself, and the service waits up to 10 s for a restarted one.
+- **Deployment.** `deploy/remote.sh` picks the Compose file by a label of the image: a release before this decision runs
+  with `deploy/compose.before-launcher.yaml`. After `/v1/health` it runs one trial job, because health answers "ok" also
+  when no job can start; a failure brings the previous release back.
+  `deploy/remote.sh restart` restarts both containers after a change of `config.toml`, with the right Compose file.
+- `tools/dev/server.sh` runs the same two containers, so the end-to-end tests go through the launcher. Without
+  `FPGASIM_LAUNCHER` the service starts the containers itself; only the server tests do so.
+- What stays: a service taken over still reads the accounts, the keys and the projects, and can run jobs in the isolated
+  container. It no longer gets the host.

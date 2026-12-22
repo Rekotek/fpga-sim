@@ -20,7 +20,9 @@ through a .vlt file; a check ignores it.
 The field vStandard is the standard of .v files (+<standard>ext+v, also for .V); without it Verilator
 reads them as SystemVerilog, as before the field existed.
 
-Result (field status): ok, verilator_failed, toolchain_failed, oom, too_large.
+Result (field status): ok, verilator_failed, c_code, toolchain_failed, oom, too_large.
+Status c_code: the design would put its own C code into the model (decision 238); the field cCode is
+{"file": path or null, "line": number or null} of the first such place.
 
 Testbench request:
     { "files": ["top.v", "tb_top.v"], "roots": ["tb_top"], "includeDirs": ["."], "defines": {},
@@ -216,23 +218,73 @@ def select_pairs(tree: dict, top: str, paths: list[str]) -> list[tuple[str, str]
     return pairs
 
 
-def selection_file(req: dict, result: dict) -> Path | None:
+# What in the Verilator tree puts the author's text into the C++ model (decision 238): $c as a statement and as an
+# expression, the `systemc_* sections, functions of the DPI. In a JSON string a quote is escaped, so a name or a text
+# of the design cannot look like a field. The tree is read as text: as Python objects a large one takes gigabytes.
+C_NODE_RE = re.compile(rb'"type":"(?:CSTMTUSER|CEXPRUSER|SYSTEMCSECTION)"|"dpi(?:Import|Export)":true')
+# A function of the DPI in Vtop__Dpi.h. The file alone says nothing: with readable signals Verilator writes it empty.
+DPI_DECLARATION_RE = re.compile(rb'^\s*extern\s+(?!"C")', re.M)
+NODE_LOC_RE = re.compile(rb'"loc":"([a-z]+),(\d+):')
+
+
+def design_tree(req: dict, result: dict) -> Path | None:
+    """The design as Verilator reads it (--json-only: a fraction of a second, no C++).
+
+    None if the pass failed: that is a design error, and the main pass reports it.
+    """
+    started = time.perf_counter()
+    folder = WORK / "tree"
+    cmd = verilator_cmd(req, folder)
+    cmd[cmd.index("--cc")] = "--json-only"
+    res = run(cmd, cwd=WORK)
+    result["timings"]["treeMs"] = round((time.perf_counter() - started) * 1000, 1)
+    tree_file = folder / "Vtop.tree.json"
+    return tree_file if res.returncode == 0 and tree_file.exists() else None
+
+
+def find_c_code(tree_file: Path) -> dict | None:
+    """The first place of C code in the tree: {"file", "line"}, null when Verilator names no file; None if none."""
+    with tree_file.open("rb") as lines:
+        for line in lines:
+            found = C_NODE_RE.search(line)
+            if found is None:
+                continue
+            # A node takes one line up to its children, and "loc" stands before the dpi* fields and after "type".
+            place: dict = {"file": None, "line": None}
+            if loc := NODE_LOC_RE.search(line):
+                try:
+                    meta = json.loads(tree_file.with_name("Vtop.tree.meta.json").read_text(encoding="utf-8"))
+                    name = str(meta["files"][loc.group(1).decode()]["filename"])
+                except (OSError, ValueError, KeyError, TypeError):
+                    return place
+                place = {"file": name.removeprefix("src/"), "line": int(loc.group(2))}
+            return place
+    return None
+
+
+def reject_c_code(tree_file: Path | None, objdir: Path, result: dict) -> None:
+    """Runs after the main pass: a design Verilator accepted, but whose tree is missing, is not built."""
+    if tree_file is None:
+        raise StepFailed("toolchain_failed", "дерево схемы не получено: проверить её на код C нельзя")
+    place = find_c_code(tree_file)
+    if place is None and any(DPI_DECLARATION_RE.search(h.read_bytes()) for h in objdir.glob("*__Dpi*.h")):
+        place = {"file": None, "line": None}  # the second sign of the DPI, in the C++ itself
+    if place is not None:
+        result["cCode"] = place
+        raise StepFailed("c_code", "")
+
+
+def selection_file(req: dict, result: dict, tree_file: Path | None) -> Path | None:
     """Mode "selected": a .vlt file that makes only the listed signals readable; None if there is nothing to mark.
 
-    The module of each instance comes from a separate Verilator pass with --json-only (a fraction of a second, no
-    C++). Its failure is not the user's error: the main pass reports the design errors.
+    The module of each instance comes from the design tree.
     """
     paths = req.get("signals") or []
     if req.get("visibility") != "selected" or not paths:
         return None
     started = time.perf_counter()
-    jsondir = WORK / "select"
-    cmd = verilator_cmd(req, jsondir)
-    cmd[cmd.index("--cc")] = "--json-only"
-    run(cmd, cwd=WORK)
-    tree_file = jsondir / "Vtop.tree.json"
     pairs: list[tuple[str, str]] = []
-    if tree_file.exists():
+    if tree_file is not None:
         try:
             pairs = select_pairs(json.loads(tree_file.read_text(encoding="utf-8")), req["top"], paths)
         except (ValueError, OSError):
@@ -271,7 +323,9 @@ def verilator_cmd(req: dict, objdir: Path, config: Path | None = None) -> list[s
     return cmd + [f"src/{path}" for path in req["files"]]
 
 
-def verilate(req: dict, objdir: Path, result: dict, config: Path | None = None) -> list[shimgen.Port]:
+def verilate(req: dict, objdir: Path, result: dict, select: bool = False) -> list[shimgen.Port]:
+    tree_file = design_tree(req, result)
+    config = selection_file(req, result, tree_file) if select else None
     started = time.perf_counter()
     res = run(verilator_cmd(req, objdir, config), cwd=WORK)
     result["timings"]["verilatorMs"] = round((time.perf_counter() - started) * 1000, 1)
@@ -282,6 +336,7 @@ def verilate(req: dict, objdir: Path, result: dict, config: Path | None = None) 
     header = objdir / "Vtop.h"
     if res.returncode != 0 or not header.exists():
         raise StepFailed("verilator_failed", "")
+    reject_c_code(tree_file, objdir, result)
     try:
         ports = shimgen.parse_ports(header.read_text(encoding="utf-8"))
     except ValueError as e:
@@ -298,7 +353,7 @@ def op_check(req: dict, result: dict) -> None:
 
 def op_build(req: dict, result: dict) -> None:
     objdir = WORK / "obj"
-    ports = verilate(req, objdir, result, selection_file(req, result))
+    ports = verilate(req, objdir, result, select=True)
 
     started = time.perf_counter()
     shim = WORK / "shim.cpp"

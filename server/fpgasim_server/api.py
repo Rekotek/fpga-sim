@@ -55,7 +55,7 @@ from .keys import KeyStore
 from .llm import LabModel, make_lab_model, to_anthropic, to_openai_stream
 from .projects import Change, ProjectStore
 from .resolve import CONFIG_FILE, DESIGN_EXT, Resolution, bind, resolve, resolve_testbench
-from .usage import Usage, UsageStore
+from .usage import DAY_MS, Usage, UsageStore, spend
 
 MAX_PATH_BYTES = 1024
 MAX_NAME_BYTES = 255  # limit of a file name in the server file system
@@ -246,6 +246,45 @@ def guest_owner(address: str) -> str:
     return hmac.new(GUEST_KEY, address_group(address).encode(), hashlib.sha256).hexdigest()[:16]
 
 
+class AddressSpend:
+    """What each visitor address spent today inside a shared key of the lab (decision 240), in dollars.
+
+    In memory: after a restart the count starts again, and the key's own limit, which is in usage.db, still holds.
+    The names are those of guests (keyed hashes), so no address is kept.
+    """
+
+    def __init__(self, clock: Callable[[], int]) -> None:
+        self.clock = clock
+        self._day = 0
+        self._spent: dict[str, float] = {}
+        self.calls: dict[str, int] = {}  # calls in flight
+
+    def _today(self) -> dict[str, float]:
+        day = self.clock() // DAY_MS
+        if day != self._day:
+            self._day, self._spent = day, {}
+        return self._spent
+
+    def dollars(self, name: str) -> float:
+        return self._today().get(name, 0.0)
+
+    def add(self, name: str, dollars: float) -> None:
+        spent = self._today()
+        # A call reserved before midnight and settled after it gives back more than the new day holds.
+        spent[name] = max(0.0, spent.get(name, 0.0) + dollars)
+
+    def start(self, name: str, estimate: float) -> None:
+        self.calls[name] = self.calls.get(name, 0) + 1
+        self.add(name, estimate)
+
+    def end(self, name: str, change: float) -> None:
+        """The call is over; change is its real cost less the estimate."""
+        self.calls[name] -= 1
+        if not self.calls[name]:
+            del self.calls[name]
+        self.add(name, change)
+
+
 def error_response(status: int, code: str, text: str, values: dict[str, str | int] | None = None) -> JSONResponse:
     error: dict[str, Any] = {"code": code, "text": text}
     if values:
@@ -339,6 +378,7 @@ class Service:
         self.count_stale(self.lab_usage)
         self.lab_pool = ThreadPoolExecutor(settings.limits.llm_calls_at_once, "llm")
         self.lab_calls: dict[str, int] = {}
+        self.lab_visitors = AddressSpend(lambda: self.accounts.clock())
 
     # --- Request checks -------------------------------------------------------------
 
@@ -775,7 +815,21 @@ class Service:
 
     # --- Build ----------------------------------------------------------------------
 
-    def _meta(self, outcome: JobOutcome) -> dict[str, Any]:
+    @staticmethod
+    def _c_code(place: object, sources: dict[str, str]) -> Diagnostic:
+        """The job found C code in what Verilator made of the design (decision 238). The place comes from the job, so
+        only a file of the project and a line number are taken from it."""
+        found = place if isinstance(place, dict) else {}
+        file, line = found.get("file"), found.get("line")
+        known = isinstance(file, str) and file in sources
+        return diag(
+            "project", "error", "C_CODE_UNSUPPORTED",
+            "Вставки кода C в схему ($c, `systemc_*, DPI) не поддерживаются",
+            file=file if known else None,
+            line=line if known and type(line) is int and line > 0 else None,
+        )  # fmt: skip
+
+    def _meta(self, outcome: JobOutcome, sources: dict[str, str]) -> dict[str, Any]:
         """A job result as a cache entry: state, messages, ports."""
         result = outcome.result
         diagnostics = parse_verilator(result.get("verilatorLog", ""), self.gowin)
@@ -797,6 +851,8 @@ class Service:
                 "toolchain", "error", "WASM_TOO_LARGE", "Собранная схема больше допустимого размера",
                 bytes=result.get("wasmBytes"), limit=self.settings.limits.max_wasm_bytes,
             )  # fmt: skip
+        elif outcome.status == "c_code":
+            failure = self._c_code(result.get("cCode"), sources)
         elif outcome.status == "toolchain_failed" or (outcome.status != "ok" and not has_errors(diagnostics)):
             failure = diag(
                 "toolchain", "error", "TOOLCHAIN_FAILED", result.get("log", "") or "Сбой инструментов сборки"
@@ -815,10 +871,10 @@ class Service:
     async def _run_build(self, res: Resolution, owner: str) -> dict[str, Any]:
         assert res.job is not None and res.build_id is not None
         async with self.runner.job("build", res.job, res.sources, owner) as outcome:
-            meta = self._meta(outcome)
+            meta = self._meta(outcome, res.sources)
             # Failures that depend on the server load do not go to the cache: a repeated build may succeed.
             # A Verilator failure is cached only when it named an error in the project itself.
-            if outcome.status in ("ok", "too_large") or (
+            if outcome.status in ("ok", "too_large", "c_code") or (
                 outcome.status == "verilator_failed" and meta["outcome"] == "verilator_failed"
             ):
                 artifacts = outcome.out_dir if outcome.status == "ok" else None
@@ -864,7 +920,7 @@ class Service:
         """Quick check: a ready build from the cache or Verilator without compilation."""
         assert res.job is not None and res.build_id is not None
         meta = await asyncio.to_thread(self.cache.get, res.build_id)
-        if meta is not None and meta["outcome"] in ("ok", "verilator_failed"):
+        if meta is not None and meta["outcome"] in ("ok", "verilator_failed", "c_code"):
             return meta
         if is_guest(owner):
             # Only a check that needs a job is refused: a ready build answers a guest whose day is used up.
@@ -873,7 +929,7 @@ class Service:
             if is_guest(owner):
                 # Counted whatever the outcome: a check that ran out of its time took the job too (decision 234).
                 self.guest_day_add(owner, "check")
-            return self._meta(outcome)
+            return self._meta(outcome, res.sources)
 
     # --- Testbench ------------------------------------------------------------------
 
@@ -1135,12 +1191,17 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         async def handler(record: dict[str, Any], _: Principal | None) -> dict[str, Any]:
             req = await service.read_small(request, LoginRequest)
             name = req.login.strip().lower()
-            record["login"] = name[:64]
             address = client_address(request)
             guard = service.login_guard
             # A login that breaks the account rule does not exist: it goes into the failure counter as one string,
             # so that long random logins do not take memory.
             known = name if LOGIN_RE.fullmatch(name) else ""
+            # A password typed into the login field must not reach the log: only the login of an account is written,
+            # for the others the address of the visitor (decision 241).
+            if known and service.accounts.user(known) is not None:
+                record["login"] = known
+            else:
+                record["login"], record["address"] = None, address
             async with service.password_turn(known, address):
                 if guard.locked(known, address):
                     raise ApiError(429, "LOGIN_LOCKED", LOGIN_LOCKED)
@@ -1516,6 +1577,17 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             limits = settings.limits
             if service.lab_calls.get(owner, 0) >= limits.llm_calls_per_owner:
                 raise ApiError(429, "RATE_LIMITED", "Too many model calls in flight; wait for the running ones.")
+            # A key may be given to many people (the judges' link): one address must not spend it for the others.
+            # An account is one person and has no share by address.
+            visitors = service.lab_visitors
+            visitor = guest_owner(client_address(request)) if principal and principal.auth == "key" else None
+            if visitor is not None:
+                if visitors.dollars(visitor) >= llm.dollars_per_day_per_address:
+                    raise ApiError(
+                        429, "LLM_LIMIT", "Your share of the lab's model for today is spent; it renews at 00:00 UTC."
+                    )
+                if visitors.calls.get(visitor, 0) >= limits.llm_calls_per_address:
+                    raise ApiError(429, "RATE_LIMITED", "Too many model calls in flight; wait for the running ones.")
             if sum(service.lab_calls.values()) >= limits.llm_calls_at_once:
                 raise ApiError(503, "BUSY", "The lab's model is busy; try again in a minute.")
             # The estimate is written before the call, with no await since the limits were read (decision 232).
@@ -1530,6 +1602,9 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             )
             cost: Iterable[tuple[str, Usage]] | None = None  # None is "the estimate": any way out not named below
             service.lab_calls[owner] = service.lab_calls.get(owner, 0) + 1
+            reserved = spend([(lab_request.model, estimate)])
+            if visitor is not None:
+                visitors.start(visitor, reserved)
             try:
                 loop = asyncio.get_running_loop()
                 reply = await loop.run_in_executor(service.lab_pool, model.call, lab_request)
@@ -1541,6 +1616,10 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 service.lab_calls[owner] -= 1
                 if not service.lab_calls[owner]:
                     del service.lab_calls[owner]
+                if cost is not None:
+                    cost = tuple(cost)
+                if visitor is not None:
+                    visitors.end(visitor, 0.0 if cost is None else spend(cost) - reserved)
                 service.settle(service.lab_usage, reservation, owner, cost, record)
             usage: Usage = reply.usage
             record.update(

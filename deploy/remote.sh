@@ -3,6 +3,7 @@
 #
 #   deploy/remote.sh deploy <release>   build images, restart the service, check /v1/health
 #   deploy/remote.sh rollback           restore the previous release
+#   deploy/remote.sh restart            restart the active release (after a change of config.toml)
 #   deploy/remote.sh status             current release and service state
 #
 # It touches only its own Compose project (fpgasim), its own images (fpgasim-*) and /var/lib/fpgasim.
@@ -23,24 +24,56 @@ mkdir -p -m 700 /var/lib/fpgasim/accounts
 # Daily copies of the database (section 2.5): the service writes them, make backup-accounts fetches them.
 mkdir -p -m 700 /var/lib/fpgasim/backup
 
-compose() { docker compose --env-file "${STATE}/compose.env" -f deploy/compose.yaml "$@"; }
+compose() { docker compose --env-file "${STATE}/compose.env" -f "${COMPOSE_FILE:-deploy/compose.yaml}" "$@"; }
 
-activate() {  # activate <service image> <build image>
+# A release runs with the Compose file its image was made for: an older image has no launcher (decision 242), and with
+# the current file it would answer /v1/health and fail every build.
+compose_file() {  # compose_file <service image>
+    if [ "$(docker image inspect -f '{{index .Config.Labels "fpgasim.launcher"}}' "$1")" = "1" ]; then
+        echo deploy/compose.yaml
+    else
+        echo deploy/compose.before-launcher.yaml
+    fi
+}
+
+# /v1/health does not start a job; a trial job checks the launcher, Docker and the build image.
+trial_job() {
+    [ "${COMPOSE_FILE}" = deploy/compose.yaml ] || return 0
+    for _ in 1 2 3; do
+        if compose exec -T api python -m fpgasim_server.launcher probe; then
+            echo "пробное задание выполнено"
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+activate() {  # activate <service image> <build image> [docker compose up parameters...]
     # CORS origins of the site come from site.env, which deploy/deploy.sh writes (decision 173).
     local cors=""
     if [ -f "${STATE}/site.env" ]; then cors="$(sed -n 's/^FPGASIM_CORS_ORIGINS=//p' "${STATE}/site.env")"; fi
     printf 'FPGASIM_API_IMAGE=%s\nFPGASIM_BUILD_IMAGE=%s\nFPGASIM_PORT=%s\nFPGASIM_CORS_ORIGINS=%s\n' \
         "$1" "$2" "${PORT}" "${cors}" > "${STATE}/compose.env"
-    compose up -d --remove-orphans
+    COMPOSE_FILE="$(compose_file "$1")"
+    # Checked here: inside "if ! activate" set -e is off, and the old container would answer the checks below.
+    if ! compose up -d --remove-orphans "${@:3}"; then
+        echo "docker compose up не удался" >&2
+        compose logs --tail 40 >&2 || true
+        return 1
+    fi
     for _ in $(seq 60); do
         if curl -fsS "http://127.0.0.1:${PORT}/v1/health" 2> /dev/null | grep -q '"ok"'; then
             echo "сервис отвечает: http://127.0.0.1:${PORT}/v1/health"
-            return 0
+            trial_job && return 0
+            echo "сервис отвечает, но задания не запускаются" >&2
+            compose logs --tail 40 >&2 || true
+            return 1
         fi
         sleep 1
     done
     echo "сервис не ответил на /v1/health за 60 с" >&2
-    compose logs --tail 40 api >&2 || true
+    compose logs --tail 40 >&2 || true
     return 1
 }
 
@@ -102,12 +135,19 @@ case "${1:-}" in
         fi
         echo "отменена выкладка ${BAD}, действует ${RELEASE}"
         ;;
+    restart)
+        # After a change of /etc/fpgasim/config.toml: the service and the launcher both read it at start.
+        [ -s "${STATE}/releases" ] || { echo "выкладок не было" >&2; exit 1; }
+        read -r RELEASE API_IMAGE BUILD_IMAGE < <(tail -n 1 "${STATE}/releases")
+        activate "${API_IMAGE}" "${BUILD_IMAGE}" --force-recreate
+        echo "перезапущена выкладка ${RELEASE}"
+        ;;
     status)
         if [ -f "${STATE}/releases" ]; then tail -n 1 "${STATE}/releases"; else echo "выкладок не было"; fi
         if [ -f "${STATE}/compose.env" ]; then compose ps; fi
         ;;
     *)
-        echo "использование: deploy/remote.sh deploy <выкладка> | rollback | status" >&2
+        echo "использование: deploy/remote.sh deploy <выкладка> | rollback | restart | status" >&2
         exit 2
         ;;
 esac

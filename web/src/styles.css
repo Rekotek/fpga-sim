@@ -313,6 +313,11 @@
 #agent-app .ns-consent-actions {
   flex-wrap: wrap;
 }
+/* A link in an answer shows where it leads (decision 239): its text is the model's, which a project can steer. */
+#agent-app #ns-msgs a[href]::after {
+  content: " (" attr(href) ")";
+  overflow-wrap: anywhere;
+}
 body > dialog h2 {
   margin: 0 0 12px;
   font-weight: 700;
@@ -350,6 +355,13 @@ body > dialog button {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   font-family: var(--font-mono, monospace);
+  max-height: 30vh;
+  overflow: auto;
+}
+.assistant-review .assistant-more {
+  grid-column: 2;
+  font-family: inherit;
+  font-weight: 600;
 }
 .assistant-review details {
   margin: 12px 0;

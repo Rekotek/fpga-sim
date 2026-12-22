@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ToolSource } from "../assistant/tools";
-import { Lab, MAX_RESULT_BYTES, MAX_RUN_MS, cutBytes, type LabDriver } from "./ops";
+import { Lab, MAX_RESULT_BYTES, MAX_RUN_MS, TURN_LIMITS, cutBytes, type LabDriver } from "./ops";
 
 // A fixture page: a blink design on the 20K, paused at 1 s, LED 0 toggled 4 times (2 Hz).
 function page(over: Partial<LabDriver> = {}) {
@@ -112,6 +112,37 @@ function page(over: Partial<LabDriver> = {}) {
 }
 
 describe("лаборатория агентов", () => {
+  test("действия без вопроса ограничены за один ход, новый ход начинает счёт заново", async () => {
+    const { lab } = page();
+    const args = { open_example: { name: "blink3" }, build: {}, run_testbench: { file: "tb.v" } };
+    for (const [name, limit] of Object.entries(TURN_LIMITS)) {
+      for (let i = 0; i < limit; i++) expect((await lab.call(name, args[name as keyof typeof args])).ok).toBe(true);
+      const refused = await lab.call(name, args[name as keyof typeof args]);
+      expect(refused.ok).toBe(false);
+      expect(refused.reason).toContain(`At most ${String(limit)} ${name} calls`);
+    }
+    expect((await lab.call("read_outputs")).ok).toBe(true);
+    lab.startTurn();
+    expect((await lab.call("open_example", { name: "blink3" })).ok).toBe(true);
+    expect((await lab.call("build")).ok).toBe(true);
+  });
+
+  test("запись в копии чужого проекта отклоняется: она меняет fpgasim.json", async () => {
+    let started = 0;
+    const { lab, state } = page({
+      startRecord: () => {
+        started += 1;
+        return Promise.resolve("stop here");
+      },
+    });
+    state.project = { name: "чужой", kind: "browser", view: "student" };
+    expect((await lab.call("record", { signals: ["top.led"] })).reason).toContain("copy of another user's project");
+    expect(started).toBe(0);
+    state.project = { name: "свой", kind: "browser" };
+    await lab.call("record", { signals: ["top.led"] });
+    expect(started).toBe(1);
+  });
+
   test("состояние и выходы: частота светодиода по переключениям, журнал UART", async () => {
     const { lab } = page();
     const state = await lab.call("lab_state");

@@ -91,6 +91,32 @@ test("лаборатория агентов: чат через /v1/llm, дейс
   ).toBe(0);
   expect(await calls()).toEqual(["lab_state:true", "lab_state:true", "apply_edit:true"]);
 
+  // The end of a long text is in the dialog's own field, not only under "Technical details" (decision 239).
+  const long = `${"reg [2:0]  q = 3'b001; // ".padEnd(2000, "x")} THE_END`;
+  const longEdit = await send(page, `#edit top.v|reg [2:0]  q = 3'b001;|${long}`);
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  const field = dialog.locator("dd").nth(2);
+  await expect(dialog.locator(".assistant-more")).toHaveText(/scroll the field above to read all \d+ characters/);
+  await expect(field).toContainText("THE_END");
+  expect(await field.evaluate((d) => d.clientHeight <= window.innerHeight * 0.31)).toBe(true);
+  await dialog.getByRole("button", { name: "Keep the file" }).click();
+  await longEdit();
+
+  // A link in an answer shows its address after its text (decision 239).
+  const after = await page
+    .locator("#ns-msgs .ns-msg.bot")
+    .last()
+    .evaluate((message) => {
+      const link = document.createElement("a");
+      link.href = "https://attacker.example/?d=secret";
+      link.textContent = "details";
+      message.append(link);
+      const content = getComputedStyle(link, "::after").content;
+      link.remove();
+      return content;
+    });
+  expect(after).toContain("https://attacker.example/?d=secret");
+
   // A failed model call shows the server's own text in the chat (the error body crosses origins).
   await page.locator("#ns-input").fill("#fail");
   await page.locator("#ns-send").click();

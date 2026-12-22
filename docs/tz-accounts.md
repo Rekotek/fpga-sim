@@ -410,8 +410,9 @@ A log line (section 8.7 of `tz-v1.md`) gets the field `auth` (`session`, `key` o
 `owner` is the login or the key owner's name. New values of `op`: `login`, `logout`, `password`,
 `projects`, `sync`, `project-delete`, `admin-…`; lines of the daily job are `session-purge`,
 `trash-purge` and `backup`. For `sync`, the field `projectBytes` is the size of the changes sent. Passwords, tokens
-and file content do not go into the log. A failed sign-in writes the login from the request into
-the field `login`, not into `owner`.
+and file content do not go into the log. A failed sign-in writes the login into
+the field `login`, not into `owner`, and only if an account with it exists; otherwise `login` is `null` and the field
+`address` has the visitor's address, an IPv6 one by its /64 network (decision 241).
 
 `build` and `testbench` requests from a session update the account's `last_build`.
 

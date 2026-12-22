@@ -54,6 +54,7 @@ export class AssistantMount {
       });
       AssistantMount.engine = booted.engine;
       if (!served.router) AssistantMount.keepFieldOffSite();
+      AssistantMount.countTurns(booted.engine);
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
@@ -79,6 +80,20 @@ export class AssistantMount {
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * Tell the page when a turn starts, so that it can limit the actions one message of the visitor may run
+   * (decision 239). Every way to start a turn (the chat box, a form, a choice) goes through engine.runTurn.
+   *
+   * :param engine: The runtime engine.
+   */
+  static countTurns(engine) {
+    const runTurn = engine.runTurn.bind(engine);
+    engine.runTurn = (...args) => {
+      window.fpgasimLab?.startTurn();
+      return runTurn(...args);
+    };
   }
 
   /**
@@ -302,22 +317,11 @@ export class AssistantMount {
       }
       return {
         File: check.path,
-        Replace: AssistantMount.excerpt(args.old_text),
-        With: AssistantMount.excerpt(args.new_text) || "(nothing: the text is removed)",
+        Replace: String(args.old_text),
+        With: String(args.new_text) || "(nothing: the text is removed)",
       };
     }
     return {};
-  }
-
-  /**
-   * The start of a long text for the dialog; the whole text is under "Technical details".
-   *
-   * :param text: The text.
-   * :return: At most 600 characters of it.
-   */
-  static excerpt(text) {
-    const value = String(text ?? "");
-    return value.length > 600 ? `${value.slice(0, 600)}…` : value;
   }
 
   /**
@@ -354,6 +358,8 @@ export class AssistantMount {
         term.textContent = label;
         const description = document.createElement("dd");
         description.textContent = String(value);
+        // A long text scrolls inside its field; the keyboard can reach it too.
+        description.tabIndex = 0;
         list.append(term, description);
       }
       dialog.append(list);
@@ -373,6 +379,14 @@ export class AssistantMount {
     dialog.append(exact, confirmButton, declineButton);
     document.body.append(dialog);
     dialog.showModal();
+    // Some systems hide scroll bars, and a cut text would look whole.
+    for (const field of dialog.querySelectorAll("dd")) {
+      if (field.scrollHeight <= field.clientHeight + 1) continue;
+      const note = document.createElement("dd");
+      note.className = "assistant-more";
+      note.textContent = `The text goes on: scroll the field above to read all ${field.textContent.length} characters.`;
+      field.after(note);
+    }
   }
 
   /**

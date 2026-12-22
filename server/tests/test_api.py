@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import subprocess
 import threading
 import time
@@ -13,10 +14,10 @@ from typing import Any
 
 import httpx
 import pytest
-from conftest import Env, codes, load_project, one
+from conftest import PROJECTS, Env, codes, load_project, one
 from fastapi.testclient import TestClient
 from fpgasim_server.api import ApiError, Service, create_app
-from fpgasim_server.jobs import docker_command
+from fpgasim_server.launcher import docker_command
 from pydantic import BaseModel
 
 # --- Keys and request limits -----------------------------------------------------------
@@ -165,6 +166,51 @@ def test_project_gets_its_code(env: Env, project: str, code: str, severity: str,
     assert body["status"] == status
     errors = [d["code"] for d in body["diagnostics"] if d["severity"] == "error"]
     assert errors == ([code] if severity == "error" else [])
+
+
+DPI = "module top (input wire clk, output reg [31:0] led);\n{}\n  always @(posedge clk) led <= twice(led);\nendmodule\n"
+DPI_IMPORT = '  import "DPI-C" function int twice(input int a);'
+DPI_EXPORT = '  export "DPI-C" function twice;\n  function int twice(input int a); return a * 2; endfunction'
+SYSTEMC = (
+    "module top (input wire clk, output reg led);\n`systemc_header\nint fpgasim_probe;\n`verilog\n"
+    "  always @(posedge clk) led <= ~led;\nendmodule\n"
+)
+C_EXPRESSION = (
+    "module top (input wire clk, output reg [31:0] led);\n  always @(posedge clk) led <= $c32(1);\nendmodule\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("code", "line"),
+    [
+        (DPI.format(DPI_IMPORT), 2),
+        (DPI.format(DPI_EXPORT), 3),
+        (SYSTEMC, 2),
+        (C_EXPRESSION, 2),
+        ((PROJECTS / "c_code" / "top.v").read_text(encoding="utf-8"), 8),
+    ],
+    ids=["dpi_import", "dpi_export", "systemc", "c_expression", "c_statement"],
+)
+def test_job_rejects_c_code_by_the_tree(
+    make_env: Any,  # noqa: ANN401
+    monkeypatch: pytest.MonkeyPatch,
+    code: str,
+    line: int,
+) -> None:
+    """Without the check of the source text the job itself refuses the design (decision 238)."""
+    env = make_env()  # its own request limits
+    monkeypatch.setattr("fpgasim_server.resolve.C_CODE_RE", re.compile(r"(?!)"))
+    body = {
+        "files": [{"path": "top.sv", "content": code}],
+        "config": None,
+        "options": {"visibility": None},
+    }
+    for op in ("check", "build", "build"):
+        answer = env.post(op, body)
+        errors = [d for d in answer["diagnostics"] if d["severity"] == "error"]
+        assert [(d["code"], d["file"], d["line"]) for d in errors] == [("C_CODE_UNSUPPORTED", "top.sv", line)]
+        assert answer["status"] == "failed" and "artifacts" not in answer
+    assert answer["cached"] is True
 
 
 def test_code_details(env: Env) -> None:
