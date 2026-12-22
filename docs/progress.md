@@ -3,7 +3,7 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-21)
+## Where we are now (2026-12-22)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
@@ -17,7 +17,7 @@ key does not replace a session (decision 230); the sign-in limits by address cou
 /64 network (decision 231); a model call is counted at its estimate before the call (decision 232); three smaller items
 (decision 233); on 2026-12-16 the guest class (decision 234), the guest's name (decision 235), the bridge folder's
 content policy (decision 236) and the visitor's key route in the lab (decision 237). These are deployed (2026-12-16) and pushed. On 2026-12-21 the
-rest: decisions 238–242, in the branch `check/sec-items-2`, not merged and not deployed. Before it (2026-12-10): `flatten.py` leaves out a testbench
+rest: decisions 238–242, merged and deployed on 2026-12-22. Before it (2026-12-10): `flatten.py` leaves out a testbench
 that lacks a data file made by `make` (decision 225).
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11). The
@@ -25,8 +25,8 @@ plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision: th
 210–221. Done and merged: plan steps 1–5 and step 6 parts 1–2 (the vendored skill, `/v1/llm`, `window.fpgasimLab`,
 the lab network and site actions, the "Agent lab" tab, builds without an account, the lab's bridge). The server part
 went to production with the deployment `20261207-1845-cea2431`, switched off: `/v1/health` answers `"guest": false`
-and `/v1/info` answers `"llm": {"enabled": false}`. The interface part is not deployed: the static files are still
-`20261203-2257-c75a48d` (on 2026-12-10 `/site-actions.js` of the production URL still answers the index page). Open: the author's answer on a guest entry in the interface, the staging deployment and the
+and `/v1/info` answers `"llm": {"enabled": false}`. The interface part went out with the static files of
+2026-12-16. Open: the author's answer on a guest entry in the interface, the staging deployment and the
 live checks (section "Open: deferred → Hackathon").
 
 Hosting: the build server runs on a dedicated host since 2026-12-01; the earlier hosts were cleaned on 2026-12-06, so
@@ -37,8 +37,7 @@ are in the author's host map, not here (decision 173). The move plan is in the G
 
 ## Next tasks
 
-Deploy decisions 238–242 (nginx first, decision 240). After that the author names the next
-task. The interface list of "Open: deferred" chosen on 2026-11-28 is done (decisions 187,
+The author names the next task. The interface list of "Open: deferred" chosen on 2026-11-28 is done (decisions 187,
 195, 197–200, 203, 204), and so are the server and core items chosen on 2026-12-03 (decisions 201, 202) and the
 `db restore` check of 2026-12-04. The design work (a part dialog on a click, WS2812 size) is the designer's; the
 author did not name it. The hackathon work continues by its plan. The postponed work of version 2 is spec section
@@ -243,15 +242,14 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 
 ## Deployments
 
-Now (checked 2026-12-10): build server `20261207-1845-cea2431` (the testbench time limit is 90 s, decision 222; the label is
-UTC time) and static files `20261203-2257-c75a48d` (the interface was not part of this deployment). The deployment
-also carried the server changes of the hackathon work merged before it, switched off: `/v1/health` answers
-`"guest": false`, `/v1/info` answers `"llm": {"enabled": false}` (checked 2026-12-10). After the deployment `/v1/info` answers `tb_seconds: 90`; `make e2e-prod`: 39 of 39; on production
-the testbenches of `lesson15_uart` (25 s) and `lesson18_hdmi` (59 s) print «ТЕСТ ПРОЙДЕН». `/etc/fpgasim/config.toml`
-has no `[limits]` section, so the default applies. Not checked: a testbench that waited in the queue up to 60 s and
-then ran 90 s answers after the 100 s Cloudflare timeout, with a gateway error instead of `TB_TIMEOUT` (decision 222).
-The previous server deployment, the rollback target, is now `20261206-2027-45d7a1f` (testbenches without `.sv` files
-run in `iverilog -g2005`, decision 207).
+Now (checked 2026-12-22): build server `20261222-1003-857c998` and static files `20261222-1014-857c998` (decisions
+238–242; the label is UTC time). `make e2e-prod`: 39 of 39. On the VPS: the containers `api` and `launcher` run, `api`
+has no Docker socket, `launcher` has no network; the trial job of the deployment passed. The nginx vhost has the
+`real_ip` block: a request through Cloudflare is logged with the visitor's address. `/v1/health` answers
+`"guest": false`. The rollback target is `20261216-2059-47d1318`, which runs with `deploy/compose.before-launcher.yaml`.
+Not checked on production: the lab with a real model, a question to the assistant, a restart of the launcher during a
+job. Not checked since decision 222: a testbench that waited in the queue up to 60 s and then ran 90 s answers after the
+100 s Cloudflare timeout, with a gateway error instead of `TB_TIMEOUT`.
 Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on the VPS, and this section in the Git history
 (`git log -p -- docs/progress.md`).
 
