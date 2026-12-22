@@ -940,6 +940,12 @@ export async function enterAsGuest(): Promise<void> {
   if (!get().guestOffered) return;
   // Another tab may have signed in since the form was shown: its sign-in is not replaced by a guest.
   if (loadSession() || loadKey()) return authenticate();
+  // A key or session that the server refused leaves the lab's chat running on it (see signOut).
+  if (labChat.state !== "idle") {
+    saveGuest();
+    location.reload();
+    return;
+  }
   becomeGuest();
   await refreshProjects();
 }
@@ -1001,6 +1007,14 @@ export async function signOut(): Promise<void> {
   forgetKey();
   forgetGuest();
   if (get().project) await closeProject();
+  // The lab's chat holds the key or session it was started with and cannot be stopped (decision 219): the next
+  // visitor of this page, a guest too, would talk on it. A new page starts without it (decision 243). It comes before
+  // the form, and a server that does not answer does not hold it up.
+  if (labChat.state !== "idle") {
+    if (server && access.kind === "session") await server.logout(3000).catch(() => undefined);
+    location.reload();
+    return;
+  }
   set({
     authStatus: "missing",
     authProblem: null,
@@ -1018,9 +1032,6 @@ export async function signOut(): Promise<void> {
   await refreshProjects();
   // The session is closed on the server too; a network failure does not hold up sign-out.
   if (server && access.kind === "session") await server.logout().catch(() => undefined);
-  // The lab's chat holds the key or session it was started with and cannot be stopped (decision 219): the next
-  // visitor of this page, a guest too, would talk on it. A new page starts without it (decision 243).
-  if (labChat.state !== "idle") location.reload();
 }
 
 // The server answered 401 to a request: the key or the session no longer works. With an open project

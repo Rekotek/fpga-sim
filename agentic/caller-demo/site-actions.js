@@ -17,7 +17,7 @@ export class SiteActions {
     {
       name: "open_exercise",
       description:
-        "Open another exercise with its starting code. Call it only when the visitor asks. The page's Undo button takes it back.",
+        "Open another exercise. Call it only when the visitor asks. The page keeps the visitor's code of each exercise.",
       effect: "write",
       inputSchema: {
         type: "object",

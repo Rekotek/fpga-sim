@@ -22,6 +22,7 @@ test("демо-сайт собирается для адреса лаборат�
     const network = JSON.parse(read("verilog_tutor.network.json"));
     assert.deepEqual(network.tools[0].tools, [`${LAB}/fpga_lab`]);
     assert.deepEqual(JSON.parse(read("agent-manifest.json")).allowed_peers, [LAB]);
+    assert.match(read("bridge/404.html"), /Not found/); // else Pages serves the page there, framed by any site
     assert.match(read("_headers"), new RegExp(`frame-src ${LAB};`));
     for (const name of readdirSync(out, { withFileTypes: true })) {
       if (name.isFile()) assert.doesNotMatch(read(name.name), /__LAB_ORIGIN__["/;]/, name.name);
@@ -48,7 +49,11 @@ test("действия страницы: смена упражнения, пра
   assert.equal(tutor.getState().files[0].content, "module top; endmodule");
   assert.equal(tutor.undo().ok, true);
   assert.equal(tutor.getState().files[0].content, before);
+  assert.equal(tutor.undo().files[0].content, "module top; endmodule");
   assert.equal(tutor.open("button").exercise.id, "button");
+  assert.equal(tutor.undo().ok, false);
+  assert.equal(tutor.open("blink").files[0].content, "module top; endmodule"); // the visitor's text is kept
+  tutor.open("button");
   assert.match(tutor.getState().files[1].content, /IO_LOC "s1" 88;\nIO_PORT/);
 });
 

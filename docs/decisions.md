@@ -5145,6 +5145,9 @@ without an account the sign-in form only, though the server can build for guests
   `RATE_LIMITED` says to wait a minute.
 - **Sign-out reloads the page when the lab's chat was started.** The chat keeps the key or session it was started with
   until the page reloads (decision 219). With a guest entry the next visitor of the same page would talk on it.
+  The reload comes before the form, after at most 3 s for the server's answer to the sign-out. After a refused key or
+  session (401) the guest button reloads the page instead. A visitor's own provider key, saved in the chat's settings,
+  stays in the browser as those settings say: the next visitor of the browser can use it ("Open: deferred").
 - **A premise of decision 234 no longer holds**: it says that no client sends a guest check. The editor now sends one
   on each save and after 2 s of idle, so 100 a day can run out in one working session. The checks then stop without
   a message, as with any refusal of a check; builds go on and give the messages. The number is a setting
@@ -5158,7 +5161,8 @@ without an account the sign-in form only, though the server can build for guests
   a time, with the same request as the interface (`visibility: null`): the cache key depends on it. A guest's build of
   an unchanged example is then a cache hit and takes no job. The key is in `FPGASIM_KEY`; `make deploy-server` runs it
   when the variable is set and otherwise says how. The end-to-end test compares with a build from the interface.
-- **The summary** is a log line `guest-day`: the day (UTC), the number of guests, builds and checks that took a job,
+- **The summary** is a log line `guest-day`: the day (UTC), the number of guests, builds and checks that took a job
+  or joined a running one (as the day's limit counts them),
   answers from a ready build, refusals (429, 503). It holds no guest names. The service writes it when the day changes
   and when it stops, so a day with a restart has two lines to add up; a killed process loses its part. The plan said
   "in the deploy log"; the service log is where the numbers are, and nothing else has to run.

@@ -467,7 +467,8 @@ class Service:
 
     def guest_summary(self) -> None:
         """One log line about the guests of the day (decision 244); a day without guests gives none. The service
-        writes it when the day changes and when it stops, so a day with a restart has two lines to add up."""
+        writes it when the day changes and when it stops, so a day with a restart has two lines to add up.
+        Builds and checks count as for the day's limit: a guest who joins a running build of another counts too."""
         if self.guest_seen:
             jobs = self.guest_jobs.items()
             self.log(

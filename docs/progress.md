@@ -437,6 +437,8 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the
   lab files and `/bridge/*`.
+- The lab chat keeps the visitor's own provider key in the browser after a sign-out, and a guest in the same browser can
+  use it. Erasing it at sign-out would also erase it for its owner.
 - The demo caller (decision 245): a real model has not run it, and it is not deployed.
 - Not done: plan step 8 (the submission texts and the video).
 

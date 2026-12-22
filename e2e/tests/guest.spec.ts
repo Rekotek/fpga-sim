@@ -104,6 +104,49 @@ test("после выхода чат лаборатории не держит п
   expect((await chat()).served).toBe(false);
 });
 
+test("выход при молчащем сервере и отказ в ключе: чат лаборатории не достаётся следующему гостю", async ({
+  page,
+  request,
+}) => {
+  const chat = () => sim(page, (api) => api.labChat());
+  const startChat = async (served: boolean) => {
+    await createFromExample(page, "blink3");
+    await page.getByTestId("tab-lab").click();
+    await expect.poll(async () => (await chat()).state, { timeout: 30_000 }).toBe("ready");
+    expect((await chat()).served).toBe(served);
+  };
+  // The server never answers the sign-out: the page reloads all the same.
+  const user = await freshUser(request, "guest");
+  await page.goto("/?debug=1");
+  await signIn(page, user.login, user.password);
+  await startChat(false);
+  await page.route("**/v1/auth/logout", () => undefined);
+  await page.getByTestId("back").click();
+  let reloaded = page.waitForEvent("load");
+  await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-logout").click();
+  await reloaded;
+  await expect(page.getByTestId("login-guest")).toBeVisible();
+  // The server refuses the key during the work: the guest gets a new page.
+  await page.goto("about:blank"); // a change of the address after # alone does not load the page
+  await openWithKey(page);
+  await startChat(true);
+  await page.route("**/v1/build", (route) =>
+    route.fulfill({
+      status: 401,
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { error: { code: "UNAUTHORIZED", message: "" } },
+    }),
+  );
+  await page.getByTestId("build").click();
+  await expect(page.getByText("Для сборки нужен вход")).toBeVisible();
+  await page.getByTestId("back").click();
+  reloaded = page.waitForEvent("load");
+  await page.getByTestId("login-guest").click();
+  await reloaded;
+  await startChat(false);
+});
+
 test("ссылка с ключом заменяет гостя", async ({ page }) => {
   await enter(page);
   await page.goto("about:blank");

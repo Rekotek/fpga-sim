@@ -20,3 +20,5 @@ for file in _headers agent-manifest.json index.html tutor.js verilog_tutor.hocon
     sed "s#__LAB_ORIGIN__#${LAB}#g" "agentic/caller-demo/${file}" > "${OUT}/${file}"
 done
 node third_party/agentic-web/scripts/build_network.mjs "${OUT}/verilog_tutor.hocon" --manifest "${OUT}/agent-manifest.json"
+# Without it Cloudflare Pages serves index.html for a missing /bridge/ path, under a policy that lets any site frame it.
+cp web/public/bridge/404.html "${OUT}/bridge/404.html"

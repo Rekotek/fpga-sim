@@ -117,8 +117,8 @@ export class BuildClient {
 
   // ---- Session and users (accounts spec sections 3.1 and 3.4) ----
 
-  async logout(): Promise<void> {
-    await this.call("POST", "/v1/auth/logout");
+  async logout(timeoutMs?: number): Promise<void> {
+    await this.call("POST", "/v1/auth/logout", undefined, timeoutMs);
   }
 
   async changePassword(current: string, next: string): Promise<void> {

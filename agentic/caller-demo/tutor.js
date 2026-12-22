@@ -47,7 +47,7 @@ endmodule
       id: "button",
       title: "Light while the button is held",
       task: "LED 0 must be lit only while button S1 is held. The other LEDs stay off. The button gives 1 while it is held, and an LED is lit when its pin is 0.",
-      ask: "Is led[0] at 0 only while s1 is held? Simulate 4 ms, press s1 at 1 ms for 2 ms.",
+      ask: "Is led[0] at 0 only while s1 is held? Simulate 4 ms, press s1 at 1 ms for 1 ms.",
       top: `module top (
     input  wire       s1,
     output wire [5:0] led
@@ -63,10 +63,14 @@ endmodule
   static MAX_CODE = 16000;
 
   constructor() {
+    // The visitor's text of each exercise and the text that the last setCode() replaced.
+    this.texts = new Map(Tutor.EXERCISES.map((e) => [e.id, { code: e.top, previous: null }]));
     this.exercise = Tutor.EXERCISES[0];
-    this.code = this.exercise.top;
-    this.previous = null;
     this.changed = () => {};
+  }
+
+  get text() {
+    return this.texts.get(this.exercise.id);
   }
 
   /**
@@ -78,7 +82,7 @@ endmodule
       exercise: { id, title, task },
       exercises: Tutor.EXERCISES.map((e) => ({ id: e.id, title: e.title })),
       files: [
-        { path: "top.v", content: this.code },
+        { path: "top.v", content: this.text.code },
         { path: "top.cst", content: cst },
       ],
       question_for_the_lab: ask,
@@ -87,14 +91,12 @@ endmodule
   }
 
   /**
-   * Open an exercise with its starting text. The visitor's text of the other exercise can be taken back by undo().
+   * Open an exercise. The visitor's text of each exercise is kept.
    */
   open(id) {
     const exercise = Tutor.EXERCISES.find((e) => e.id === id);
     if (!exercise) return { ok: false, reason: `No exercise "${id}"` };
-    this.previous = { exercise: this.exercise, code: this.code };
     this.exercise = exercise;
-    this.code = exercise.top;
     this.changed();
     return { ok: true, ...this.getState() };
   }
@@ -105,19 +107,18 @@ endmodule
   setCode(code) {
     if (typeof code !== "string" || !code.trim()) return { ok: false, reason: "The code is empty" };
     if (code.length > Tutor.MAX_CODE) return { ok: false, reason: `The code is longer than ${Tutor.MAX_CODE} characters` };
-    this.previous = { exercise: this.exercise, code: this.code };
-    this.code = code;
+    this.texts.set(this.exercise.id, { code, previous: this.text.code });
     this.changed();
     return { ok: true, files: this.getState().files };
   }
 
   /**
-   * Take back the last open() or setCode().
+   * Take back the last setCode() of the open exercise. A second undo() brings its text back, with later edits.
    */
   undo() {
-    if (!this.previous) return { ok: false, reason: "Nothing to undo" };
-    ({ exercise: this.exercise, code: this.code } = this.previous);
-    this.previous = null;
+    const { code, previous } = this.text;
+    if (previous === null) return { ok: false, reason: "Nothing to undo" };
+    this.texts.set(this.exercise.id, { code: previous, previous: code });
     this.changed();
     return { ok: true, ...this.getState() };
   }
@@ -138,14 +139,15 @@ endmodule
       list.append(button);
     }
     code.addEventListener("input", () => {
-      this.code = code.value;
+      this.text.code = code.value;
     });
     undo.addEventListener("click", () => this.undo());
+    root.querySelector("#restart").addEventListener("click", () => this.setCode(this.exercise.top));
     this.changed = () => {
       root.querySelector("#title").textContent = this.exercise.title;
       root.querySelector("#task").textContent = this.exercise.task;
-      code.value = this.code;
-      undo.disabled = this.previous === null;
+      code.value = this.text.code;
+      undo.disabled = this.text.previous === null;
       for (const button of list.children) {
         button.setAttribute("aria-pressed", String(button.dataset.exercise === this.exercise.id));
       }
