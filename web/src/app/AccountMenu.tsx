@@ -1,7 +1,8 @@
 // Account menu at the top right of the projects screen (accounts spec section 5.3, docs/tz-accounts.md): a button
 // with the user name; "Change password", "Users" (administrator only), "Sign out".
+// A guest (decision 243) sees "Without signing in" and "Sign in", which leads to the sign-in form.
 // In access-key mode the button shows the key owner's name, and the menu holds only "Sign out".
-import { ChevronDownIcon, KeyRoundIcon, LogOutIcon, UserIcon, UsersIcon } from "lucide-react";
+import { ChevronDownIcon, KeyRoundIcon, LogInIcon, LogOutIcon, UserIcon, UsersIcon } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -140,13 +141,14 @@ export function AccountMenu() {
   const [password, setPassword] = useState(false);
   if (!ok || access.kind === "none") return null;
   const session = access.kind === "session" ? access.user : null;
-  const shown = session ? session.name : t("key.ok", { owner: access.kind === "key" ? access.owner : "" });
+  const guest = access.kind === "guest";
+  const shown = session ? session.name : access.kind === "key" ? t("key.ok", { owner: access.owner }) : t("guest.name");
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="outline" size="sm" aria-label={t("account.menu")} data-testid="account-menu">
-            {session ? <UserIcon /> : <KeyRoundIcon />}
+            {access.kind === "key" ? <KeyRoundIcon /> : <UserIcon />}
             <span data-testid="account-name">{shown}</span>
             <ChevronDownIcon className="text-muted-foreground" />
           </Button>
@@ -174,8 +176,8 @@ export function AccountMenu() {
             </>
           )}
           <DropdownMenuItem onSelect={() => void requestSignOut()} data-testid="account-logout">
-            <LogOutIcon />
-            {t("account.logout")}
+            {guest ? <LogInIcon /> : <LogOutIcon />}
+            {t(guest ? "guest.signIn" : "account.logout")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

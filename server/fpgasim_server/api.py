@@ -461,7 +461,8 @@ class Service:
         if self.guest_jobs.get(f"{op}:{owner}", 0) >= limit:
             what = "Проверки" if op == "check" else "Сборки"
             text = f"{what} без входа на сегодня кончились, войдите или подождите до завтра"
-            raise ApiError(429, "RATE_LIMITED", text)
+            reason = "guestChecks" if op == "check" else "guestBuilds"
+            raise ApiError(429, "RATE_LIMITED", text, reason=reason)
 
     def guest_day_add(self, owner: str, op: str = "build") -> None:
         self._guest_today()  # a job let in before midnight and ended after it counts in the new day

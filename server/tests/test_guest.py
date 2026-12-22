@@ -96,6 +96,7 @@ def test_суточный_лимит_гостя_не_считает_сборки
     assert as_guest(env, "build", "203.0.113.9").status_code == 200  # a cache hit is not counted
     over = as_guest(env, "build")
     assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
+    assert over.json()["error"]["args"] == {"reason": "guestBuilds"}  # not "wait a minute" (decision 243)
 
 
 def test_суточный_лимит_проверок_гостя(test_root: Path) -> None:
@@ -103,6 +104,7 @@ def test_суточный_лимит_проверок_гостя(test_root: Path
     assert as_guest(env, "check").status_code == 200  # the check ran a job: it is counted
     over = as_guest(env, "check")
     assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
+    assert over.json()["error"]["args"] == {"reason": "guestChecks"}
     assert as_guest(env, "check", "203.0.113.9").status_code == 200  # another guest has its own count
     assert env.client.post("/v1/check", json=load_project(PROJECT), headers=env.auth).status_code == 200
 

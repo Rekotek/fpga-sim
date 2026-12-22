@@ -325,6 +325,10 @@ starts with a pointer to a later decision.
 - 241. The log of a failed sign-in keeps only the login of an account
 - 242. A separate process with the Docker socket starts the jobs
 
+**2026-12-23. Author's tasks: the hackathon**
+
+- 243. A guest entry in the interface: a button in the sign-in form when the server takes guests
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -5115,3 +5119,29 @@ the separate service.
   `FPGASIM_LAUNCHER` the service starts the containers itself; only the server tests do so.
 - What stays: a service taken over still reads the accounts, the keys and the projects, and can run jobs in the isolated
   container. It no longer gets the host.
+
+## 2026-12-23. Author's tasks: the hackathon
+
+### 243. A guest entry in the interface: a button in the sign-in form when the server takes guests
+
+2026-12-23. The author's choice between a button, a link only and no entry. Until now the page showed a visitor
+without an account the sign-in form only, though the server can build for guests (decision 220).
+
+- **By choice, never by itself.** The form has the button "Continue without signing in" when `/v1/health` answers
+  `"guest": true`. An ended session or a refused key still leads to the form (the reason of decision 220). The
+  dialog of an ended session has no such button: the open project belongs to the account.
+- **The choice is stored** (`fpgasim.guest` in `localStorage`), or a reload would close the open project. It is the
+  last in the order of decision 230; a key, a session and "Sign in" of the guest's menu erase it. At startup
+  `/v1/health` is asked first: a server that takes no guests gives the form and erases the choice, a server that
+  does not answer gives "Retry" and keeps it.
+- **A guest works as with a key**: projects are "nobody's", there is no sync, a sign-in by login takes the projects.
+  No request carries `Authorization`, and `/v1/info` is not asked.
+- **The testbench is closed in the interface too**, with the reason in its tab. The refusal is in `runTestbench`, not
+  only on the button: the lab's `run_testbench` calls it, and the server's 401 would have thrown the guest out to the
+  sign-in form. The assistant tab does not show.
+- **The refusal of a used-up day names the day** (`args.reason` `guestBuilds`, `guestChecks`): the string of
+  `RATE_LIMITED` says to wait a minute.
+- **A premise of decision 234 no longer holds**: it says that no client sends a guest check. The editor now sends one
+  on each save and after 2 s of idle, so 100 a day can run out in one working session. The checks then stop without
+  a message, as with any refusal of a check; builds go on and give the messages. The number is a setting
+  (`checks_per_day`) and was not changed: it is the author's to choose before guests are turned on.

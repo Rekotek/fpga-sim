@@ -1,8 +1,19 @@
 // Interface actions: key, projects, files, build and run (spec sections 9.2 and 9.5).
 // Objects outside React live here: the store, the editor, the server client and the current simulation.
 import { resetConversation } from "../assistant/conversation";
-import { BuildClient, ServerError, login, serverHealthy } from "../build/client";
-import { forgetKey, forgetSession, loadKey, loadSession, saveKey, saveSession, takeKeyFromUrl } from "../build/key";
+import { BuildClient, ServerError, login, serverHealth } from "../build/client";
+import {
+  forgetGuest,
+  forgetKey,
+  forgetSession,
+  loadGuest,
+  loadKey,
+  loadSession,
+  saveGuest,
+  saveKey,
+  saveSession,
+  takeKeyFromUrl,
+} from "../build/key";
 import { BoardScene } from "../board/scene";
 import type { BuildResponse, Diagnostic, ProjectFile, Resolved } from "../build/types";
 import { EditorHost, type EditorMark } from "../editor/host";
@@ -771,7 +782,9 @@ export async function claimViewProject(id: string): Promise<void> {
 
 // Sign-in data of the last check: for "Retry", when the server did not answer.
 type Credential = { kind: "key"; token: string; linked: boolean } | { kind: "session"; token: string };
-let lastCredential: Credential | null = null;
+// A guest (decision 243) has nothing to check through /v1/info: /v1/health says whether the server takes guests.
+type LastCredential = Credential | { kind: "guest" };
+let lastCredential: LastCredential | null = null;
 // The value from a #key=… link until the server accepted or refused it (decision 230).
 let pendingLink: string | null = null;
 
@@ -842,7 +855,7 @@ async function checkCredential(credential: Credential): Promise<Checked> {
 }
 
 // Order (section 5.1, decision 230): the saved session label; without a valid one, the key from the link;
-// otherwise the saved key; otherwise the sign-in form. A value from a link is saved only after the server
+// otherwise the saved key; otherwise the saved choice to work as a guest; otherwise the sign-in form. A value from a link is saved only after the server
 // accepted it as a key, and it does not replace a session: a link must not sign its opener out or in.
 // The order runs at startup and again on every retry after the server did not answer: the saved data is read anew.
 async function authenticate(): Promise<void> {
@@ -867,9 +880,67 @@ async function authenticate(): Promise<void> {
   }
   if (key) await checkCredential({ kind: "key", token: key, linked: false });
   else if (!session && !linked) {
+    if (loadGuest()) return checkGuest();
     set({ authStatus: "missing" });
     await refreshProjects();
   }
+}
+
+// ---- A guest: work without an account (decision 243) ----
+
+// Reads /v1/health: the server state and whether it builds without an account.
+async function refreshHealth(): Promise<{ ok: boolean; guest: boolean }> {
+  const health = await serverHealth();
+  set({ serverOk: health.ok, ...(health.ok ? { guestOffered: health.guest } : {}) });
+  return health;
+}
+
+// The guest's client sends no credential. Projects are "nobody's", as with a key, and there is no sync.
+function becomeGuest(): void {
+  stopSync();
+  client = new BuildClient(null);
+  lastCredential = { kind: "guest" };
+  saveGuest();
+  set({
+    authStatus: "ok",
+    authProblem: null,
+    authText: null,
+    access: { kind: "guest" },
+    owner: null,
+    pendingLogin: null,
+    assistant: null,
+  });
+}
+
+// The saved choice at startup and on a retry. A server that takes no guests any more gives the sign-in form.
+async function checkGuest(): Promise<void> {
+  const credential: LastCredential = { kind: "guest" };
+  lastCredential = credential;
+  set({ authStatus: "checking", authProblem: null, authText: null });
+  const health = await refreshHealth();
+  if (lastCredential !== credential) return; // the user signed in while the server was answering
+  if (!loadGuest()) {
+    // Another tab signed in or out meanwhile: this tab follows what is saved now.
+    lastCredential = null;
+    return authenticate();
+  }
+  if (!health.ok) set({ authStatus: "unreachable", authProblem: "unreachable" });
+  else if (health.guest) becomeGuest();
+  else {
+    lastCredential = null;
+    forgetGuest();
+    set({ authStatus: "missing", access: { kind: "none" } });
+  }
+  await refreshProjects();
+}
+
+// "Continue without signing in" in the sign-in form.
+export async function enterAsGuest(): Promise<void> {
+  if (!get().guestOffered) return;
+  // Another tab may have signed in since the form was shown: its sign-in is not replaced by a guest.
+  if (loadSession() || loadKey()) return authenticate();
+  becomeGuest();
+  await refreshProjects();
 }
 
 export async function retryAuth(): Promise<void> {
@@ -927,6 +998,7 @@ export async function signOut(): Promise<void> {
   lastCredential = null;
   forgetSession();
   forgetKey();
+  forgetGuest();
   if (get().project) await closeProject();
   set({
     authStatus: "missing",
@@ -956,7 +1028,11 @@ function credentialRejected(): void {
   client = null;
   lastCredential = null;
   if (access.kind === "session") forgetSession();
-  else forgetKey();
+  else if (access.kind === "guest") {
+    // The server takes no guests any more: the form does not offer it.
+    forgetGuest();
+    set({ guestOffered: false });
+  } else forgetKey();
   const expired = get().project !== null && access.kind === "session";
   set({
     authStatus: "missing",
@@ -974,14 +1050,14 @@ export function dropAdopted(): void {
   set({ adopted: 0 });
 }
 
-// The login of the account whose browser projects are visible; null — "nobody's" projects are visible (access-key sign-in).
+// The login of the account whose browser projects are visible; null — "nobody's" projects are visible (access-key sign-in, a guest).
 // undefined — no sign-in, browser projects are not visible.
 function visibleAccount(): string | null | undefined {
   const { access, pendingLogin, authStatus } = get();
   if (access.kind === "session") return access.user.login;
-  if (access.kind === "key") return null;
+  if (access.kind === "key" || access.kind === "guest") return null;
   // The server did not answer: projects of the saved sign-in data are visible.
-  if (authStatus === "unreachable" && lastCredential) return lastCredential.kind === "key" ? null : pendingLogin;
+  if (authStatus === "unreachable" && lastCredential) return lastCredential.kind === "session" ? pendingLogin : null;
   return undefined;
 }
 
@@ -1003,7 +1079,7 @@ function ownerLogin(): string | undefined {
 }
 
 export function currentAccount(): {
-  kind: "none" | "key" | "session";
+  kind: "none" | "guest" | "key" | "session";
   login: string | null;
   name: string | null;
   role: string | null;
@@ -1015,7 +1091,8 @@ export function currentAccount(): {
     return { kind: sessionExpired ? "none" : "session", login: name, name: shown, role, expired: sessionExpired };
   }
   if (access.kind === "key") return { kind: "key", login: null, name: access.owner, role: null, expired: false };
-  return { kind: "none", login: null, name: null, role: null, expired: sessionExpired };
+  const kind = access.kind === "guest" ? "guest" : "none";
+  return { kind, login: null, name: null, role: null, expired: sessionExpired };
 }
 
 // ---- Password change and users (sections 5.3 and 5.6) ----
@@ -1092,9 +1169,7 @@ const projectFromUrl = (): string | null => /^#p=(.+)$/.exec(location.hash)?.[1]
 // The sign-in order is in `authenticate`.
 export async function init(): Promise<void> {
   pendingLink = takeKeyFromUrl();
-  void serverHealthy().then((ok) => {
-    set({ serverOk: ok });
-  });
+  void refreshHealth();
   const open = projectFromUrl();
   // The server did not answer at startup: the sign-in repeats by itself when the network returns and every 30 s, otherwise
   // the exchange would not start without the "Retry" button.
@@ -1103,7 +1178,10 @@ export async function init(): Promise<void> {
     else void sync?.syncAll();
   });
   setInterval(() => {
-    if (get().authStatus === "unreachable" && document.visibilityState === "visible") void retryAuth();
+    if (document.visibilityState !== "visible") return;
+    if (get().authStatus === "unreachable") void retryAuth();
+    // The sign-in form without saved data: the server is asked again, whether it answers and takes guests.
+    else if (get().authStatus === "missing" && get().serverOk === false) void refreshHealth();
   }, SYNC_POLL_MS);
   await authenticate();
   // The project from the address opens if it is visible under this sign-in.
@@ -2699,6 +2777,12 @@ export async function runTestbench(): Promise<void> {
   const file = currentTestbench();
   if (!server || !get().project || file === null || get().testbench.status === "running") return;
   const seq = ++testbenchSeq;
+  if (get().access.kind === "guest") {
+    // The server answers a guest's testbench with 401 (decision 220), which would end the guest's work here. The
+    // lab's run_testbench comes this way too.
+    set({ testbench: { ...NO_TESTBENCH, file, ran: file, status: "error", errorText: t("testbench.guest") } });
+    return;
+  }
   set({ testbench: { ...NO_TESTBENCH, file, ran: file, status: "running" } });
   try {
     // A run takes the saved content, like a build (decision 46).

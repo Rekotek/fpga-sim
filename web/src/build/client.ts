@@ -28,7 +28,7 @@ export class ServerError extends Error {
 }
 
 // A request to the server; a rejection becomes ServerError. token is an access key or a session token; null sends no
-// Authorization header (login sign-in).
+// Authorization header (login sign-in, a guest).
 async function send(base: string, token: string | null, path: string, init: RequestInit = {}): Promise<Response> {
   let response: Response;
   const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
@@ -91,6 +91,7 @@ export interface AdminProjectFiles {
 }
 
 // Server client: token is an access key or a session token; the server tells them apart itself (accounts spec section 2.3).
+// null is a guest (decision 243): no Authorization header at all, an empty one is refused.
 // A sync request holds the exchange queue of all projects and tabs: a hung request does not occupy it.
 const SYNC_TIMEOUT_MS = 30_000;
 // The model call with tools can take minutes; the server itself waits up to 120 s per attempt.
@@ -98,7 +99,7 @@ const ASSISTANT_TIMEOUT_MS = 300_000;
 
 export class BuildClient {
   constructor(
-    readonly token: string,
+    readonly token: string | null,
     private readonly base: string = BUILD_URL,
   ) {}
 
@@ -221,12 +222,15 @@ export class BuildClient {
   }
 }
 
-// Server state for the projects screen: /v1/health answers without a key.
-export async function serverHealthy(base: string = BUILD_URL): Promise<boolean> {
+// Server state for the projects screen: /v1/health answers without a key. guest: the server builds without an
+// account (decision 220); an older server has no such field.
+export async function serverHealth(base: string = BUILD_URL): Promise<{ ok: boolean; guest: boolean }> {
   try {
     const response = await fetch(`${base}/v1/health`);
-    return response.ok;
+    if (!response.ok) return { ok: false, guest: false };
+    const body = (await response.json()) as { guest?: unknown };
+    return { ok: true, guest: body.guest === true };
   } catch {
-    return false;
+    return { ok: false, guest: false };
   }
 }

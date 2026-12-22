@@ -170,7 +170,7 @@ export interface DebugApi {
   project(): { name: string; kind: string; view?: string } | null;
   // Board identifier of the open project (the board field of fpgasim.json).
   board(): string | null;
-  // Sign-in (accounts spec section 5.7 (docs/tz-accounts.md)): kind ("none", "key", "session"), login, name, role.
+  // Sign-in (accounts spec section 5.7 (docs/tz-accounts.md)): kind ("none", "guest", "key", "session"), login, name, role.
   // For a key, name is the key owner's name. expired means the session ended while a project was open (section 5.2).
   account(): { kind: string; login: string | null; name: string | null; role: string | null; expired: boolean };
   // Sync of the open project (accounts spec section 5.7): the state of section 4.5, the server

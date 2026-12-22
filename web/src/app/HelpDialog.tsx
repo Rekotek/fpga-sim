@@ -19,7 +19,7 @@ export type HelpShot = keyof typeof shotSizesRu;
 // A section, its text line count, and the screenshots under the text. A screenshot caption is help.shot.<name> in the dictionary.
 export const HELP_SECTIONS: [name: string, items: number, shots: HelpShot[]][] = [
   ["start", 4, ["projects"]],
-  ["account", 6, []],
+  ["account", 7, []],
   ["build", 4, ["workspace"]],
   ["run", 4, []],
   ["board", 6, ["board", "binding", "terminal"]],

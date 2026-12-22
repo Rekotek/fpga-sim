@@ -26,7 +26,7 @@ plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision: th
 the lab network and site actions, the "Agent lab" tab, builds without an account, the lab's bridge). The server part
 went to production with the deployment `20261207-1845-cea2431`, switched off: `/v1/health` answers `"guest": false`
 and `/v1/info` answers `"llm": {"enabled": false}`. The interface part went out with the static files of
-2026-12-16. Open: the author's answer on a guest entry in the interface, the staging deployment and the
+2026-12-16. The guest entry in the interface is done (decision 243). Open: the staging deployment and the
 live checks (section "Open: deferred → Hackathon").
 
 Hosting: the build server runs on a dedicated host since 2026-12-01; the earlier hosts were cleaned on 2026-12-06, so
@@ -239,6 +239,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   link; a share by address inside a lab key; the log keeps only logins of accounts; a separate process with the Docker
   socket starts the jobs. Needs `make deploy-server` and `make deploy-web`. Order: the host's nginx by `deploy/nginx-build.conf.example` first, then the server.
   Push after the deployment: the decisions name what the older release lacks, and the repository is public.
+- **2026-12-23. The guest entry in the interface** (decision 243, hackathon): the button "Continue without signing in"
+  in the sign-in form when the server takes guests. Production shows no button until `[guest]` is turned on there.
+  Needs `make deploy-server` (the reasons of the day limits) and `make deploy-web`.
 
 ## Deployments
 
@@ -423,8 +426,8 @@ Server and core:
 
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
 
-- A guest entry in the interface: the page still shows the sign-in screen without a credential; a question to the
-  author.
+- Guest checks: 100 a day (`checks_per_day`) can run out in one working session now that the editor sends them
+  (decision 243); the author chooses the number before guests are turned on.
 - Staging (decision 208): the first deployment, nginx with the visitor's address behind Cloudflare
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the

@@ -23,6 +23,7 @@ function statusText(run: TestbenchState): string {
 export function TestbenchPanel() {
   const files = useApp((s) => s.testbenches);
   const run = useApp((s) => s.testbench);
+  const guest = useApp((s) => s.access.kind === "guest");
   const selected = useApp(() => currentTestbench());
   // The server decides the testbench list. It is requested when the project opens; if there was no answer
   // (the server did not respond), the tab requests it again.
@@ -38,7 +39,7 @@ export function TestbenchPanel() {
         <Button
           type="button"
           size="sm"
-          disabled={selected === null || running}
+          disabled={selected === null || running || guest}
           onClick={() => {
             void runTestbench();
           }}
@@ -92,6 +93,11 @@ export function TestbenchPanel() {
         )}
       </Toolbar>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+        {guest && (
+          <p className="px-2 py-1.5 text-muted-foreground" data-testid="testbench-guest">
+            {t("testbench.guest")}
+          </p>
+        )}
         {files !== null && files.length === 0 && <EmptyState>{t("testbench.empty")}</EmptyState>}
         {files === null && (
           <EmptyState
