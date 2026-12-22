@@ -22,7 +22,7 @@ VPS_WORK   ?= /var/lib/fpgasim/bench
 export IMAGE VPS VPS_DIR VPS_WORK VERILATOR_VERSION EMSCRIPTEN_VERSION UBUNTU_VERSION
 
 .PHONY: image image-api dev test-examples deploy-server image-name bench bench-mac bench-chrome bench-vps bench-merge bench-serve
-.PHONY: deploy-web e2e-prod backup-accounts
+.PHONY: deploy-web deploy-caller e2e-prod backup-accounts warm
 .PHONY: check check-spec check-bench agentic check-agentic lint lint-cpp lint-py lint-web lint-scripts test-core test-server test-tools test-web e2e
 
 # Versions of the style-check tools. They are not installed on the Mac: uvx takes them from its cache.
@@ -144,6 +144,11 @@ test-examples: image image-api
 deploy-server:
 	deploy/deploy.sh
 
+# Builds every example and lesson once on the production server, so that the first guest takes no job (decision 244).
+# The access key is in FPGASIM_KEY, as for e2e-prod.
+warm:
+	bash -c '. deploy/site.sh && node tools/headless/run.mjs --warm --server "$$FPGASIM_BUILD_URL"'
+
 # The latest daily copy of the accounts database from the VPS into .fpgasim/backup/ (accounts spec
 # section 2.5, docs/tz-accounts.md). It only reads on the VPS.
 backup-accounts:
@@ -153,6 +158,10 @@ backup-accounts:
 # server, then wrangler pages deploy. It needs wrangler login.
 deploy-web: web/node_modules/.package-lock.json
 	deploy/deploy-web.sh
+
+# The demo site that calls the lab from another origin (decision 245), to its own Pages project.
+deploy-caller:
+	deploy/deploy-caller.sh
 
 # End-to-end tests against the production URLs (spec section 11.3). The access key is in FPGASIM_KEY.
 # The acceptance-test account (docs/tz-accounts.md, section 6) is in FPGASIM_USER_LOGIN and FPGASIM_USER_PASSWORD;

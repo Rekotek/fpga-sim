@@ -132,6 +132,24 @@ def test_задание_гостя_после_полуночи_считаетс�
     assert service.guest_day != "2000-01-01" and service.guest_jobs == {"check:guest:x": 1}
 
 
+def test_сводка_гостей_за_день(test_root: Path) -> None:
+    """The summary (decision 244) comes when the day changes; a day without guests gives no line."""
+    env = guest_env(test_root, builds_per_day=1)
+    service = env.app.state.service
+    assert as_guest(env, "build").status_code == 200
+    assert as_guest(env, "build", "203.0.113.9").json()["cached"] is True
+    assert as_guest(env, "build").status_code == 429
+    assert env.client.post("/v1/build", json=load_project(PROJECT), headers=env.auth).status_code == 200
+    service.guest_day = "2000-01-01"
+    service.guest_today()
+    service.guest_day = "2000-01-02"
+    service.guest_today()
+    lines = [r for r in env.log if r["op"] == "guest-day"]
+    assert [{k: v for k, v in r.items() if k != "time"} for r in lines] == [
+        {"op": "guest-day", "day": "2000-01-01", "guests": 2, "builds": 1, "checks": 0, "cached": 1, "refused": 1}
+    ]
+
+
 def test_проект_гостя_меньше(test_root: Path) -> None:
     env = guest_env(test_root, max_project_bytes=64 * 1024)
     big = {"path": "big.v", "content": "// " + "x" * (100 * 1024) + "\n"}

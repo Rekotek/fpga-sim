@@ -241,7 +241,12 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   Push after the deployment: the decisions name what the older release lacks, and the repository is public.
 - **2026-12-23. The guest entry in the interface** (decision 243, hackathon): the button "Continue without signing in"
   in the sign-in form when the server takes guests. Production shows no button until `[guest]` is turned on there.
+  Sign-out reloads the page when the lab's chat was started, so the chat does not keep the key.
   Needs `make deploy-server` (the reasons of the day limits) and `make deploy-web`.
+- **2026-12-23. The warm-up and the guests' day in the log** (decision 244): `make warm`, the log line `guest-day`.
+  Needs `make deploy-server`.
+- **2026-12-23. The demo site "Verilog tutor"** (decision 245): another site whose agent has the lab build and measure the
+  visitor's code. Needs `make deploy-caller` with `FPGASIM_CALLER_PROJECT`, `FPGASIM_LAB_CALLERS` and guests on.
 
 ## Deployments
 
@@ -432,8 +437,8 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the
   lab files and `/bridge/*`.
-- Not done: pre-building the examples and lessons after a deployment; a daily summary of guest builds in the deploy
-  log; plan step 7 (the demo caller) and later steps.
+- The demo caller (decision 245): a real model has not run it, and it is not deployed.
+- Not done: plan step 8 (the submission texts and the video).
 
 ## Working notes
 

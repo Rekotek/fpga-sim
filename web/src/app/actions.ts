@@ -20,6 +20,7 @@ import { EditorHost, type EditorMark } from "../editor/host";
 import { ProjectSync } from "../project/sync";
 import { onBeforeLanguageChange, t, tOr } from "../i18n";
 import { failureText, refusalArgs, refusalText } from "../i18n/refusal";
+import { labChat } from "../lab/chat";
 import { DEFAULT_BOARD, boardById, listExamples, partDescription, type Board } from "../project/assets";
 import {
   CONFIG_FILE,
@@ -1017,6 +1018,9 @@ export async function signOut(): Promise<void> {
   await refreshProjects();
   // The session is closed on the server too; a network failure does not hold up sign-out.
   if (server && access.kind === "session") await server.logout().catch(() => undefined);
+  // The lab's chat holds the key or session it was started with and cannot be stopped (decision 219): the next
+  // visitor of this page, a guest too, would talk on it. A new page starts without it (decision 243).
+  if (labChat.state !== "idle") location.reload();
 }
 
 // The server answered 401 to a request: the key or the session no longer works. With an open project

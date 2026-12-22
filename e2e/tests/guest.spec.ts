@@ -1,6 +1,8 @@
 // Work without an account in the interface (decision 243). The bench has [guest] on (tools/dev/server.sh).
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { KEY, SERVER, USER, build, createFromExample, sim, signIn } from "./stand";
+import { freshUser } from "./devices";
+import { KEY, SERVER, build, createFromExample, openWithKey, sim, signIn } from "./stand";
 
 const account = (page: Page) => sim(page, (api) => api.account());
 const names = (page: Page) => sim(page, (api) => api.projects().map((p) => p.name));
@@ -67,7 +69,8 @@ test("тестбенч гостю закрыт с пояснением, запу
   expect((await account(page)).kind).toBe("guest");
 });
 
-test("«Войти» в меню гостя ведёт к форме; вход забирает проекты гостя в учётную запись", async ({ page }) => {
+test("«Войти» в меню гостя ведёт к форме; вход забирает проекты гостя в учётную запись", async ({ page, request }) => {
+  const user = await freshUser(request, "guest");
   await enter(page);
   await createFromExample(page, "blink3");
   await page.getByTestId("back").click();
@@ -77,9 +80,28 @@ test("«Войти» в меню гостя ведёт к форме; вход �
   await page.getByTestId("account-logout").click();
   await expect(page.getByTestId("login-form")).toBeVisible();
   expect(await stored(page, "fpgasim.guest")).toBeNull();
-  await signIn(page, USER.login, USER.password);
+  await signIn(page, user.login, user.password);
   await expect(page.getByTestId("adopted-notice")).toHaveAttribute("data-count", "1");
   expect(await names(page)).toContain("blink3");
+});
+
+test("после выхода чат лаборатории не держит прежний ключ: гость запускает его без ключа", async ({ page }) => {
+  await openWithKey(page);
+  await createFromExample(page, "blink3");
+  await page.getByTestId("tab-lab").click();
+  const chat = () => sim(page, (api) => api.labChat());
+  await expect.poll(async () => (await chat()).state, { timeout: 30_000 }).toBe("ready");
+  expect((await chat()).served).toBe(true);
+  await page.getByTestId("back").click();
+  const reloaded = page.waitForEvent("load");
+  await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-logout").click();
+  await reloaded;
+  await page.getByTestId("login-guest").click();
+  await createFromExample(page, "blink3");
+  await page.getByTestId("tab-lab").click();
+  await expect.poll(async () => (await chat()).state, { timeout: 30_000 }).toBe("ready");
+  expect((await chat()).served).toBe(false);
 });
 
 test("ссылка с ключом заменяет гостя", async ({ page }) => {
@@ -110,4 +132,15 @@ test("сервер не ответил гостю: «Повторить» воз
   await page.getByTestId("login-retry").click();
   await expect(page.getByTestId("example-menu")).toBeVisible();
   expect((await account(page)).kind).toBe("guest");
+});
+
+// Decision 244: the warm-up after a deployment sends the request of the interface, so the cache key is the same.
+test("прогретый пример гость получает из кеша", async ({ page }) => {
+  execFileSync("node", ["../tools/headless/run.mjs", "--warm", "--server", SERVER, "../examples/shift_chain"], {
+    env: { ...process.env, FPGASIM_KEY: KEY },
+  });
+  await enter(page);
+  await createFromExample(page, "shift_chain");
+  expect(await build(page)).toBe("ok");
+  expect(await sim(page, (api) => api.state().build.cached)).toBe(true);
 });

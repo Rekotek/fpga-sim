@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verilog tutor</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="tutor.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Verilog tutor</h1>
+      <p>Each exercise has a mistake. Find it yourself, or ask the tutor. This site has no simulator: its assistant
+        asks the agents of another website, <a href="__LAB_ORIGIN__/">FPGA SIM</a>, to run your code on a simulated
+        Tang Nano 20K board.</p>
+    </header>
+    <main>
+      <section class="exercise" aria-labelledby="title">
+        <div id="exercises" aria-label="Exercises"></div>
+        <h2 id="title"></h2>
+        <p id="task"></p>
+        <label for="code">top.v</label>
+        <textarea id="code" spellcheck="false" autocomplete="off"></textarea>
+        <button type="button" id="undo" disabled>Undo the last replacement</button>
+      </section>
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask the tutor</h2>
+        <p>Ask what is wrong with the code. The tutor lets the FPGA SIM lab, another website, build and simulate it, and explains the result.</p>
+        <p class="assistant-note">Your messages and this page's code go to the AI provider you choose in the settings below, on your own key. When the tutor asks the lab, your code goes to the lab's website too: a card asks you first.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
