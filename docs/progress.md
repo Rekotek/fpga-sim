@@ -282,7 +282,12 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-24. Staging with the assistant and the lab's model on.** `[assistant]` with `refused` for one test account
   and `[llm]` for the test key and the other account. The refused account gets 403 on `/v1/assistant` and
   `enabled: false` in `/v1/info`; in the interface (local, pointed at staging) it has no "Assistant" tab after a
-  reload, and the other account has it.
+  reload, and the other account has it. A real model through `/v1/llm`: five messages of the lab's chat on `blink3`
+  (what the design does and the frequency of `led0`, a proposed change, a question, the testbench) took 7–19 s and
+  3–7 model calls each as the page counts them, with no refusal; the usage record shows 66 calls and $0.07 for the five,
+  $0.024 for a first message of a chat and about $0.011 for each of the next ones. At $1 a day for one address inside
+  a key that is about 40 first messages or 90 messages of longer chats before `LLM_LIMIT`; the limit itself was not
+  reached in the run. Not checked: the bridge with a real model, the demo caller.
 - **2026-12-24. A ready build answers a guest past the day's builds** (decision 250, the author's choice): `/v1/build`
   looks at the guest's day count after the cache, as `/v1/check` does. Server only; it reaches a server after
   `make deploy-server`. Postponed: nothing.
