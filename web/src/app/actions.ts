@@ -264,7 +264,7 @@ async function startSync(account: string): Promise<void> {
         void refreshProjects();
       },
       unauthorized: () => {
-        if (sync === engine) credentialRejected(client);
+        if (sync === engine) credentialRejected(server);
       },
       // Editor edits that wait for a write reach the store before the reply is parsed.
       before: async (id) => {
@@ -689,9 +689,10 @@ async function sendUnsent(ms: number): Promise<void> {
 // "Sign out" (section 5.3). Unsent work goes to the server first (usually an edit of the last
 // seconds); what could not be sent is named by the "Not everything is saved on the server" dialog.
 export async function requestSignOut(): Promise<void> {
+  const server = client; // the sign-in that is being left: the waits below may outlive it (see signOut)
   await flushDrafts();
   if ((await unsentProjects()).length > 0) await sendUnsent(SIGN_OUT_TRY_MS);
-  if ((await unsentProjects()).length === 0) await signOut();
+  if ((await unsentProjects()).length === 0) await signOut(server);
   else set({ exitAsk: { busy: false, problem: null } });
 }
 
@@ -699,12 +700,13 @@ export async function requestSignOut(): Promise<void> {
 export async function sendAndSignOut(): Promise<void> {
   set({ exitAsk: { busy: true, problem: null } });
   const engine = sync;
+  const server = client;
   await sendUnsent(SIGN_OUT_SEND_MS);
   const left = await unsentProjects();
   if (get().exitAsk === null) return; // the user closed the dialog while sending ran
   if (left.length === 0) {
     set({ exitAsk: null });
-    await signOut();
+    await signOut(server);
     return;
   }
   const states = get().sync;
@@ -805,11 +807,25 @@ async function checkCredential(credential: Credential): Promise<Checked> {
   const fromLink = credential.kind === "key" && credential.linked;
   // A session saved meanwhile (a sign-in in another tab) is not replaced by a link (decision 230).
   const stale = () => lastCredential !== credential || (fromLink && loadSession() !== null);
+  // The answer, a late one too, is for the sign-in data that was saved when the check began. Another tab may have
+  // signed out and signed someone else in meanwhile: a 200 for the old token would put the old sign-in back over
+  // theirs and erase their provider key (decision 247). The check then starts anew from what is saved now.
+  const savedBefore = savedSignIn();
+  const moved = () =>
+    fromLink
+      ? savedSignIn() !== savedBefore
+      : (credential.kind === "key" ? loadKey() : (loadSession()?.token ?? null)) !== credential.token;
+  const again = async (): Promise<Checked> => {
+    lastCredential = null;
+    await authenticate();
+    return "stale";
+  };
   let result: Checked;
   try {
     if (fromLink && !SENDABLE.test(credential.token)) throw new ServerError(401, "UNAUTHORIZED", "");
     const info = await candidate.info();
     if (stale()) return "stale";
+    if (moved()) return await again();
     // A link carries an access key. A session token in a link would sign its opener into the account of whoever
     // made the link, with sync on (decision 230): it is refused like a key the server does not know.
     if (fromLink && info.auth !== "key") throw new ServerError(401, "UNAUTHORIZED", "");
@@ -837,6 +853,7 @@ async function checkCredential(credential: Credential): Promise<Checked> {
     result = "ok";
   } catch (e) {
     if (stale()) return "stale";
+    if (moved()) return again();
     client = null;
     if (e instanceof ServerError && e.status === 401) {
       lastCredential = null;
@@ -1033,19 +1050,27 @@ export async function signIn(name: string, password: string): Promise<boolean> {
 
 // "Sign out": erases what is saved — the session label or the key. Local project copies stay
 // with the account and are hidden until its next sign-in (section 4.2).
-export async function signOut(): Promise<void> {
+// own is the client of the sign-in that asked to sign out, taken before the waits of requestSignOut and
+// sendAndSignOut: when the page is under another sign-in by now, the request is void.
+export async function signOut(own: BuildClient | null = client): Promise<void> {
+  if (own !== client) return;
   const server = client;
   const access = get().access;
+  // Another tab may have signed out and signed someone else in while this one slept: the saved sign-in data and
+  // the provider key are theirs then, and only this page's sign-in ends (decision 247).
+  const mine = savedIsMine(server);
   stopSync();
   client = null;
   lastCredential = null;
-  forgetSession();
-  forgetKey();
-  forgetGuest();
-  // The visitor's own provider key of the lab's chat leaves the browser too (decision 247). Before anything that
-  // waits: a project that closes or a server that does not answer does not hold it up. After the sign-in data:
-  // another tab reads it when it hears the mark of the erasing.
-  forgetProviderKey();
+  if (mine) {
+    forgetSession();
+    forgetKey();
+    forgetGuest();
+    // The visitor's own provider key of the lab's chat leaves the browser too (decision 247). Before anything that
+    // waits: a project that closes or a server that does not answer does not hold it up. After the sign-in data:
+    // another tab reads it when it hears the mark of the erasing.
+    forgetProviderKey();
+  }
   if (get().project) await closeProject();
   // The lab's chat holds the key or session it was started with and cannot be stopped (decision 219): the next
   // visitor of this page, a guest too, would talk on it. A new page starts without it (decision 243). It comes before
@@ -1100,6 +1125,19 @@ function savedSignIn(): string | null {
   return loadGuest() ? "guest" : null;
 }
 
+// The saved sign-in data is this page's own: nothing is saved, or the saved token is the one this page holds (in
+// its client, or in the check that has not been answered yet).
+function savedIsMine(server: BuildClient | null): boolean {
+  const pending = lastCredential !== null && lastCredential.kind !== "guest" ? lastCredential.token : null;
+  const token = server?.token ?? pending;
+  const session = loadSession();
+  if (session) return token !== null && session.token === token;
+  const key = loadKey();
+  if (key !== null) return token !== null && key === token;
+  if (!loadGuest()) return true;
+  return get().access.kind === "guest" || lastCredential?.kind === "guest";
+}
+
 // Another tab signed someone else in: this page's sign-in is not the saved one any more. The page starts anew and
 // follows the saved data, as at any start (the order of `authenticate` and the visibility of projects are in one
 // place; taking the saved data over in place would repeat what signIn does for an open project and sync). True when
@@ -1140,6 +1178,10 @@ function restartForAnother(identity: string): boolean {
 // next visitor's saved setup, and its late 401 would end the next visitor's sign-in. So it follows what is saved:
 // another sign-in reloads the page; no sign-in ends this tab's one as a 401 does, with nothing erased.
 function providerKeyErasedElsewhere(): void {
+  // A check of this page's sign-in data that has no answer yet (the start, a retry, a server that did not answer)
+  // is cancelled at once when that data is not the saved one any more: its late answer is dropped (stale).
+  const pending = client === null && lastCredential !== null && savedSignIn() !== signedInAs();
+  if (pending) lastCredential = null;
   if (labChat.state !== "idle") {
     void flushDrafts().finally(() => {
       location.reload();
@@ -1147,7 +1189,7 @@ function providerKeyErasedElsewhere(): void {
     return;
   }
   if (followSavedSignIn()) return;
-  const live = client !== null || get().access.kind === "guest";
+  const live = pending || client !== null || get().access.kind === "guest";
   if (live && savedSignIn() === null) endSignInHere();
 }
 
