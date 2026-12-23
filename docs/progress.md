@@ -266,6 +266,16 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   of the assistant and of the lab's relay refuse a request whose own estimate does not fit into what is left of the
   day (decision 249). Server only; `make deploy-server`, and the line `refused = ["key:judges"]` in `[assistant]` of
   the server's `config.toml`, are the author's steps. Postponed: nothing.
+- **2026-12-23. The load run of guests** (`tools/load/guests.mjs`): many guests at once send checks and builds, a
+  refusal (429, 503) is waited out, `/v1/health` and a keyed build are measured meanwhile. Through the public address
+  the run is one guest; many guests go to the service's port through an SSH tunnel, each with an address of its own
+  in `X-Real-IP`. On staging (deployment `20261223-2103-d84ab02`, 2 processors): `make warm` built 43 examples and
+  lessons; 10 guests with one edited build each all finished, the longest in 93 s; 30 checks got 503 `BUSY` and
+  passed on a repeat; a build with a key took 10.4 s at most, the same as without guests; `/v1/health` answered in
+  0.11 s at most. The access matrix (no key, a wrong value, a key, an account, an administrator) matched decisions
+  220 and 248. Postponed: guests counted apart through Cloudflare and the forged address headers wait for the
+  `real_ip` block in staging's nginx (the author's step); the assistant tab under `refused` and `/v1/llm` with a real
+  model wait for the provider keys on staging.
 
 ## Deployments
 
