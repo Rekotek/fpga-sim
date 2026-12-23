@@ -15,7 +15,7 @@ from fpgasim_server.api import guest_owner
 from fpgasim_server.assistant import Reply
 from fpgasim_server.config import LlmSettings, load_settings
 from fpgasim_server.llm import FakeLabModel, to_anthropic, to_openai_stream
-from fpgasim_server.usage import Usage, UsageStore
+from fpgasim_server.usage import Usage, UsageStore, spend
 
 NOON = 1_795_867_200_000  # 2026-11-28 12:00 UTC
 
@@ -210,9 +210,20 @@ def lab_env(test_root: Path, **llm: Any) -> Env:  # noqa: ANN401
     return env
 
 
+def payload(messages: list[dict[str, Any]], **body: Any) -> bytes:  # noqa: ANN401
+    """The request body as the bytes that are sent: the server estimates a call by their number."""
+    request = {"model": "claude-sonnet-5-5", "stream": True, "messages": messages, "tools": TOOLS, **body}
+    return json.dumps(request).encode()
+
+
 def chat(env: Env, messages: list[dict[str, Any]], headers: dict[str, str] | None = None, **body: Any) -> Any:  # noqa: ANN401
-    payload = {"model": "claude-sonnet-5-5", "stream": True, "messages": messages, "tools": TOOLS, **body}
-    return env.client.post("/v1/llm/chat/completions", json=payload, headers=headers or env.auth)
+    headers = {**(headers or env.auth), "Content-Type": "application/json"}
+    return env.client.post("/v1/llm/chat/completions", content=payload(messages, **body), headers=headers)
+
+
+def reserve_of(messages: list[dict[str, Any]], max_tokens: int = 8000) -> float:
+    """What the server reserves for a Sonnet call before it: the body at 3 bytes a token and the longest answer."""
+    return spend([("claude-sonnet-5-5", Usage(len(payload(messages)) // 3, max_tokens, 0, 0))])
 
 
 def test_ход_лаборатории_через_инструмент(test_root: Path) -> None:
@@ -266,7 +277,7 @@ def test_список_моделей_и_сведения(test_root: Path) -> Non
 
 
 def test_отказы_лаборатории(test_root: Path) -> None:
-    env = lab_env(test_root, dollars_per_day=0.0008)
+    env = lab_env(test_root, dollars_per_day=reserve_of(QUESTION) + 0.0007)
     other = chat(env, QUESTION, model="gpt-4o")
     assert other.status_code == 400 and "claude-sonnet-5-5, claude-haiku-5-5" in other.text
     broken = env.client.post(
@@ -275,8 +286,9 @@ def test_отказы_лаборатории(test_root: Path) -> None:
     assert broken.status_code == 400
     failed = chat(env, [{"role": "user", "content": "#fail"}])
     assert failed.status_code == 502 and "did not answer" in failed.text
-    # The fake model's call costs $0.0005 at Sonnet prices (100 input, 20 output, 1000 cache read): after the
-    # first call $0.0005 < $0.0008 lets the second pass, after it $0.0010 stops the third.
+    # The fake model's call costs $0.0005 at Sonnet prices (100 input, 20 output, 1000 cache read). The limit is
+    # the estimate of a call and $0.0007 (decision 249): after the first call $0.0005 and the estimate fit, after
+    # the second $0.0010 and the estimate do not.
     assert chat(env, QUESTION).status_code == 200
     assert chat(env, QUESTION).status_code == 200
     spent = chat(env, QUESTION)
@@ -314,7 +326,9 @@ def test_расход_вызова_лаборатории_по_исходам(te
 
 def test_доля_адреса_внутри_ключа(test_root: Path) -> None:
     """Decision 240: one address does not spend a shared key for the others; an account has no such share."""
-    env = lab_env(test_root, dollars_per_day_per_address=0.0008, principals=("key:tester", "session:author"))
+    # The share is the estimate of a call and $0.0007: two calls of $0.0005 fit, the third does not (decision 249).
+    share = reserve_of(QUESTION) + 0.0007
+    env = lab_env(test_root, dollars_per_day_per_address=share, principals=("key:tester", "session:author"))
     first = {**env.auth, "X-Real-IP": "203.0.113.7"}
     second = {**env.auth, "X-Real-IP": "203.0.113.8"}
     assert chat(env, QUESTION, first).status_code == 200  # $0.0005 a call
@@ -336,6 +350,61 @@ def test_доля_адреса_внутри_ключа(test_root: Path) -> None:
     assert env.service.lab_visitors.calls == {}
 
 
+LIMIT_TEXT = {
+    "dollars_per_day": "The daily limit of the lab's model is spent",
+    "dollars_per_day_total": "out of its daily budget",
+    "dollars_per_day_per_address": "Your share",
+}
+
+
+@pytest.mark.parametrize("limit", list(LIMIT_TEXT))
+def test_дневной_лимит_лаборатории_считает_оценку_запроса(test_root: Path, limit: str) -> None:
+    """Decision 249: a request is refused when the spend and its own estimate are over a day limit."""
+    estimate = reserve_of(QUESTION)
+    address = {"X-Real-IP": "203.0.113.7"}
+
+    def seed(env: Env, dollars: float) -> None:
+        tokens = Usage(round(dollars * 1e6 / 2), 0, 0, 0)  # Sonnet input: $2 a million
+        if limit == "dollars_per_day":
+            env.service.lab_usage.add("key:tester", "claude-sonnet-5-5", tokens)
+        elif limit == "dollars_per_day_total":
+            env.service.lab_usage.add("session:other", "claude-sonnet-5-5", tokens)
+        else:
+            env.service.lab_visitors.add(guest_owner("203.0.113.7"), dollars)
+
+    def refused(env: Env) -> None:
+        before = env.service.lab_usage.dollars_today()
+        response = chat(env, QUESTION, {**env.auth, **address})
+        assert response.status_code == 429 and LIMIT_TEXT[limit] in response.text, response.text
+        assert env.service.lab_usage.dollars_today() == before  # nothing reserved, nothing counted
+
+    # The first request of the day whose estimate alone is over the limit.
+    refused(lab_env(test_root, **{limit: estimate - 0.0001}))
+    # One cent is left of the limit; the estimate (8 cents and the body) does not fit into it.
+    env = lab_env(test_root, **{limit: 0.50})
+    seed(env, 0.49)
+    refused(env)
+    # The estimate is exactly the limit: served.
+    exact = lab_env(test_root, **{limit: estimate})
+    assert chat(exact, QUESTION, {**exact.auth, **address}).status_code == 200
+    # Spent, and the estimate fits into what is left: served.
+    fits = lab_env(test_root, **{limit: 0.50})
+    seed(fits, 0.50 - estimate - 0.0001)
+    assert chat(fits, QUESTION, {**fits.auth, **address}).status_code == 200
+
+
+def test_лимиты_лаборатории_по_умолчанию_и_оценка(test_root: Path) -> None:
+    """The defaults serve an ordinary request; a body near the 2 MB cap is over one address's day by itself."""
+    llm = LlmSettings()
+    assert 0.08 < reserve_of(QUESTION) < 0.081
+    ordinary = spend([("claude-sonnet-5-5", Usage(100_000 // 3, llm.max_tokens, 0, 0))])  # a 100 kB conversation
+    assert ordinary < 0.15 < llm.dollars_per_day_per_address
+    largest = spend([("claude-sonnet-5-5", Usage(2 * 1024 * 1024 // 3, llm.max_tokens, 0, 0))])
+    assert llm.dollars_per_day_per_address < largest < llm.dollars_per_day
+    env = lab_env(test_root)
+    assert chat(env, QUESTION, {**env.auth, "X-Real-IP": "203.0.113.7"}).status_code == 200
+
+
 def test_вызовы_одного_адреса_в_полёте(test_root: Path) -> None:
     env = lab_env(test_root)
     name = guest_owner("203.0.113.7")
@@ -355,3 +424,16 @@ def test_вызовы_в_полёте(test_root: Path) -> None:
     env.service.lab_calls.clear()
     assert chat(env, QUESTION).status_code == 200
     assert env.service.lab_calls == {}
+
+
+def test_незаписанный_расход_лаборатории_дописывается_до_проверки_лимита(test_root: Path) -> None:
+    """A call whose counts could not be written cost more than its estimate: the next request is checked against the
+    cost, not against the estimate that stayed in the record (decision 249)."""
+    env = lab_env(test_root, dollars_per_day=2 * reserve_of(QUESTION) + 0.01)
+    usage = env.service.lab_usage
+    late = usage.reserve("key:tester", "claude-sonnet-5-5", Usage(10, 10, 0, 0))
+    spent = (("claude-sonnet-5-5", Usage(0, 20_000, 0, 0)),)  # $0.20
+    env.service.unsettled.append((usage, late, "key:tester", spent))
+    refused = chat(env, QUESTION)
+    assert refused.status_code == 429 and "daily limit" in refused.text
+    assert env.service.unsettled == [] and usage.dollars_today("key:tester") == pytest.approx(0.20)

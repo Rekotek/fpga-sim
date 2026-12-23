@@ -330,6 +330,10 @@ starts with a pointer to a later decision.
 - 243. A guest entry in the interface: a button in the sign-in form when the server takes guests
 - 244. The examples are built after a deployment; the log gets a daily summary of guests
 - 245. The demo site "Verilog tutor" calls the lab from another origin
+- 246. A guest gets 500 checks a day on a server that takes guests
+- 247. Sign-out erases the visitor's own provider key of the lab's chat from the browser
+- 248. A key or account can be refused the assistant
+- 249. A day limit of a model counts the request's own estimate
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5186,3 +5190,186 @@ without an account the sign-in form only, though the server can build for guests
   2 Hz, the corrected one 1 Hz, nothing reaches the lab before the card is answered or after "Decline", and the skill's
   `check_partner.mjs` accepts the lab for this origin. Not checked: a real model, and the two sites on Pages.
 - **Needs** guests on (decision 220) and the site's address in `FPGASIM_LAB_CALLERS`.
+
+### 246. A guest gets 500 checks a day on a server that takes guests
+
+2026-12-23. The author's choice; the question is in decision 243.
+
+- **The number.** `[guest] checks_per_day = 500` in `/etc/fpgasim/config.toml` of a server where guests are on. The
+  editor sends a check after each pause in typing, so the default of 100 can end inside one lesson, and the checks then
+  stop without a visible reason.
+- **The code default stays 100** (decision 234): a server whose operator did not choose a number keeps the smaller one.
+  The other guest limits do not change: 30 checks a minute, 40 builds a day, one guest job at a time.
+- **The cost** is processor time only: a guest reaches no model (`/v1/assistant` and `/v1/llm` refuse a guest).
+- **Not done:** the line is not on any server. Staging gets it with its first deployment, production after the load
+  run there.
+
+### 247. Sign-out erases the visitor's own provider key of the lab's chat from the browser
+
+2026-12-23. The author's choice. Decision 243 left the key in the browser "as those settings say", and the next
+visitor of the same browser, a guest too, could spend it ("Open: deferred"). This decision replaces the last sentence
+of the bullet "Sign-out reloads the page when the lab's chat was started" of decision 243 and closes that open item.
+
+- **The cost is accepted**: the key's owner enters it again after each sign-out.
+- **What is erased** (`web/src/lab/providerKey.ts`): the saved setups in `localStorage`
+  (`nsweb-byok-profiles-v1`), the setup applied in the tab and an unfinished sign-in at OpenRouter or Otari in
+  `sessionStorage` (`nsweb-byok-tab-key`, `nsweb-byok-key`, `nsweb-byok-router`, `nsweb-byok-model`,
+  `nsweb-openrouter-pending`, `nsweb-otari-pending`), and the cookie `nsweb_byok_profiles_v1`, which the runtime
+  writes on localhost only. A key from "Connect with OpenRouter" or "Connect with Otari" is saved as a setup; the
+  runtime stores no other token. The interface choices (`nsweb-dev`, `nsweb-railw`) and the address of a linked
+  network (`nsdeploy-link-v1::…`) stay: they hold no key.
+- **By name, from our code.** The runtime is a copy that is not changed (decision 219), it exports no "erase all",
+  and it is not loaded before the lab tab opens: its functions would need a download at sign-out, which fails
+  offline. `providerKey.test.ts` reads the runtime's files and fails when a name with the runtime's prefixes is in
+  neither list (erased, kept), when another file starts to use the browser's storage, or when a storage call takes a
+  name that is not one of the known constants.
+- **Where** — wherever saved sign-in data is dropped, since the next person may be another one:
+  `signOut` (right after the sign-in data is dropped and before anything that waits: the project that closes, the
+  server's answer; it serves "Sign out", "Send and sign
+  out" and "Sign in" of a guest's menu, which is the guest's exit), `credentialRejected` (a 401 during the work: a
+  key, a session, a guest the server no longer takes), a saved key or session the server refuses at startup, a saved
+  guest choice when the server takes no guests, and a page that starts with no sign-in data at all (a key saved
+  before this decision, a sign-in that ended elsewhere).
+- **A sign-in that replaces another one erases too.** A check of sign-in data that the server accepts
+  (`checkCredential`) compares it with the sign-in data saved before: when it differs — a `#key=…` link after a guest
+  or another key, or a link on a page with nothing saved — the records are erased and the mark is written, also when
+  no chat runs in the page. A sign-in by login (`signIn`) does the same after the session is saved. The same sign-in
+  confirmed again (every start of the page, the same link once more, the same account under its "Session ended"
+  strip) erases nothing. A session is compared by its login: a new token of the same account is the same person.
+- **Where not**: a refused `#key=…` link while other sign-in data is saved (nothing saved is dropped, decision 230)
+  and "Continue without signing in" from the form (the paths that lead to the form have erased already). Not hooked
+  to `forgetKey`/`forgetSession`: `saveSession` and `saveKey` call them on every successful check, so the key would
+  vanish right after "Save and start", which reloads the page.
+- **Other tabs.** `sessionStorage` belongs to a tab, and another tab cannot erase it. Each erasing writes a new mark
+  (`fpgasim.lab.erased` in `localStorage`), after the sign-in data is dropped: another tab reads that data when it
+  hears the mark. A tab keeps the mark it has seen in its `sessionStorage`. A tab that hears the change (the
+  `storage` event) erases its own records. When its chat was started it saves the drafts and reloads. When it was
+  not, the tab still holds the previous sign-in in memory, so it follows what is saved now: another sign-in saved —
+  the page reloads into it; nothing saved — the tab's sign-in ends as after a 401 (sync stops, the "Session ended"
+  strip over an open project of an account), with nothing erased. A tab that did not hear the mark (closed and
+  restored) sees at its start that its copy differs and erases its records. So a sign-out in one tab ends the sign-in
+  of the other tabs at once, and a sign-in of someone else moves the other tabs to that sign-in.
+- **Before the chat starts**, the page's sign-in is compared with the saved one: when another tab has signed someone
+  else in, the page reloads and follows the saved data instead of starting a chat on that person's saved setup.
+  Reloading was chosen over taking the saved data over in place: the order of `authenticate`, the closing of the
+  previous account's project and the start of sync stay in the one place that every start of the page uses.
+- **A 401 erases only its own sign-in.** `credentialRejected` takes the client whose request was refused and does
+  nothing when it is not the page's current one; it forgets the saved sign-in data and erases the provider records
+  only when the refused token is the saved one. Before, a late 401 of an earlier sign-in signed the newer visitor
+  out; with this decision it would also have erased their provider key and reloaded their tab. Sign-in data refused
+  at startup is forgotten, and the records erased, only when it is still the saved one.
+- **A late answer does not act over another sign-in** (the same rule as for a 401). `checkCredential` accepts or
+  refuses only sign-in data that is still the saved one: a 200 for an old token, answered after another tab signed
+  someone else in, is dropped, and the order of `authenticate` runs anew from what is saved now. A mark from another
+  tab cancels a check that has no answer yet. "Sign out" waits for unsent work (up to 5 s and 20 s) and takes the
+  page's client before the wait: when the saved sign-in data is someone else's by then, only the page's own sign-in
+  ends, and the saved data and the provider records stay. Whose the saved data is goes by the person (the account's
+  login, the access key, a guest), not by the token: the same account that signed out and in again in another tab
+  is still signed out by "Sign out" in a tab that did not hear it; the session of the new token is then not closed
+  on the server and ends by its time limit. The sync engine reports a 401 with the client it was started with.
+- **A running chat holds the key in memory** until the page reloads; the runtime has no way to stop it (decision
+  219). `signOut` reloads whenever the chat was started (decision 243), and a chat that was never started has loaded
+  no runtime. After a 401 the page is not reloaded (accounts spec section 5.2: the work goes on). So the chat
+  remembers who started it (`session:<login>`, the access key, a guest, nobody), and every path that signs someone
+  in — the sign-in form, a check of saved data (a retry; a session another tab saved, which the guest button and a
+  retry follow), a guest's return — compares: for anyone else the drafts are saved, the page reloads after the
+  sign-in data is saved, and all the records are erased once more, without a mark: the chat that ran could save its
+  key again ("Save setup" writes without a reload). A newcomer who saved a setup in another tab meanwhile enters it
+  again. The same account goes on without a reload and enters the key again after the next reload. A chat started
+  while the server did not answer at startup belongs to the saved sign-in data, so the retry that succeeds does not
+  reload. While a retry of the sign-in waits for the server's answer, the page is under the saved sign-in data: the
+  lab's first opening in that moment does not reload the page. A sign-in by login closes the open project before such a reload, and the notice about adopted
+  "nobody's" projects is not shown after it; the projects are adopted.
+- **Limits.** Under the "Session ended" strip, or at the form after a refused key, the started chat still answers on
+  the key in memory, and its settings still show the key, until someone signs in or the page reloads. A reload
+  would end the work that section 5.2 keeps. The key is in `engine.byokKey` and in each network's `LlmClient.apiKey`
+  of the runtime; blanking those from our code was not tried. Another tab of the
+  same account whose chat was started reloads when this tab gets a 401, and loses that strip. A tab the browser
+  keeps frozen erases when it wakes or starts. "Save and start" and the provider sign-in of a running chat write their
+  records after an awaited check: when a sign-out or another tab's erasing falls into that wait, the old chat writes
+  its key after the erasing (read in the runtime's code, not reproduced; "Open: deferred"). The provider itself is not told: a key that leaked is revoked at the
+  provider.
+- **`window.__fpgasim.labProvider()`** gives the names of the records present, never the values.
+- **Checked**: `web/src/lab/providerKey.test.ts` (the erasing, the mark, the three checks of the runtime's files);
+  `e2e/tests/lab-chat.spec.ts`: a key applied in the chat's settings is in the browser, after "Sign out" no storage
+  and no cookie holds it and the next guest's lab asks for a key; after a 401 the records are gone, and a sign-in of
+  another account reloads the page and its lab asks for a key; a sign-out in a second tab erases and reloads the
+  first; a changed mark, a start with no sign-in data and a refused saved key erase at the start; a session saved by
+  another tab, followed from the guest button while a chat runs, reloads the page; a setup the outlived chat saved
+  again is erased at that reload; a retry after a silent server at startup does not reload the chat's own page.
+  Also: a key link after a guest with a key of their own, and one that replaces another saved access key, erase the
+  setup, and the same sign-in at a reload and at the same link keeps it; a sign-in by login in a tab at the form
+  erases a guest's setup saved in another tab, and that tab follows the account; a sign-out in one tab ends the
+  sign-in of a second tab without a chat, and its lab tab reloads into the next account; a late 401 in a tab that
+  heard nothing, and a 401 to a request sent before a sign-out and answered after the next sign-in, leave the next
+  account signed in with its setup; the lab opened while a retry waits does not reload the page.
+  Also: a held 200 of `/v1/info` for the first account, released after the second signed in in another tab, leaves
+  the second account's session and setup; a sign-out in another tab cancels a held check; "Sign out" in a tab that
+  heard nothing leaves the next account's session and setup, and for the same account with a new token it leaves no
+  session and no provider record.
+  **Not checked**: a sign-out that waits for unsent work while the sign-in changes; a late answer to a link's check; a real provider key and a real OpenRouter or Otari sign-in; the race of "Save and start" with a sign-out; the guard of a refusal at startup (no test);
+  the production site (no cookie
+  there); a tab restored by the browser (the mark is changed by hand in the test); a server that takes no guests any
+  more with a key saved; a browser that blocks storage, beyond the unit test.
+
+### 248. A key or account can be refused the assistant
+
+2026-12-23. The author's decision. `/v1/assistant` served every valid key and
+account. The judges' key (`key:judges`) is one link given to many people, and the lab's dollar limits (decisions 216,
+240) do not cover the assistant: it has its own key file and its own token limits. The link opened a second paid
+channel.
+
+- **The setting** is `refused` of `[assistant]`: a list of `Principal.limit_id` values (`"key:judges"`,
+  `"session:<login>"`), empty by default. The server does not start with a value that is not a list of names of these
+  two kinds: a bare string would become a list of letters and refuse nobody without a word.
+- **The refusal** is 403 `FORBIDDEN` on `/v1/assistant`, before the rate count, before the body is read, before
+  anything is reserved or sent to the question check. It also comes before `ASSISTANT_OFF`.
+- **The interface needs no change.** `/v1/info` answers a refused principal `assistant: { enabled: false, model: null }`,
+  as with the assistant off, so the tab does not show (decision 175). No new interface string.
+- **The others keep the assistant**: the other keys and every account. The lab's relay (`/v1/llm`) is not touched.
+- **The order on a server**: the deployment first, the line after it. The release before this decision does not
+  start with a setting of `[assistant]` it does not know, so a rollback to it needs the line removed.
+- **Nothing is refused until the line is in the server's file**: `refused = ["key:judges"]` inside `[assistant]` of
+  `/etc/fpgasim/config.toml`, then a restart (`docs/deploy-server.md`, section "Assistant").
+- **Checked** by `server/tests/test_assistant.py`: the setting and its three wrong forms; a refused key gets 403 also
+  with a body that is not JSON, the model and the check are not called and nothing is counted; `/v1/info` says off for
+  it and on for an account, and the account is served. Not checked: the production file and the judges' key itself.
+
+### 249. A day limit of a model counts the request's own estimate
+
+2026-12-23. The author's decision. The five day limits of the two paid channels compared only what was already
+counted: `spent >= limit`. A request passed with one cent left of the day, and its estimate (decision 232) was written
+only afterwards, so a day could end over its limit by one whole call for each limit.
+
+- **The rule**: a request is refused when the spend of the day and the estimate of this request together are over the
+  limit (`spent + estimate > limit`). A request that fits exactly is served. It holds for the assistant's tokens of one
+  key or account and of the server (429 `ASSISTANT_LIMIT`), and for the lab's dollars of one principal, of the server
+  and of one visitor address inside a key (429 `LLM_LIMIT`). The codes and the texts did not change.
+- **The estimate is the one that is reserved** (decision 232): the request size in bytes divided by 3 as input tokens
+  and the longest answer as output tokens (16,000 for the assistant, `max_tokens` of `[llm]` for the lab), for the lab
+  at the model's prices. The limits are read and the estimate is written with no `await` in between, as before.
+- **The first request of a day whose estimate alone is over a limit is refused.** A limit below one estimate turns the
+  channel off for that principal. With the defaults this needs a lab body over about 1.38 MB for one address (its
+  estimate passes $1; the cap is 2 MB) and is not expected for the assistant (a body of text at its 1 MB cap is estimated at
+  about 365,500 tokens against 400,000; the estimate is taken on the messages written again as JSON, so a body of
+  many short fields can come out some percent larger).
+- **The defaults serve an ordinary request.** The lab reserves about $0.08 for a Sonnet call (8,000 output tokens at
+  $10 a million) plus $0.67 for each megabyte of the body: a 100 kB conversation (an assumed size, not measured on the lab) is $0.147 against $1 for an address,
+  $3 for a principal and $10 for the server. The assistant reserves 16,000 tokens plus a third of the body in bytes
+  against 400,000 and 4,000,000.
+- **What changes for a visitor**: the last part of a day's limit, smaller than one estimate, is no longer usable. An
+  address whose three specialists are called at once (decision 240) loses the third parallel call once its day
+  passes about $1 less three estimates. How far the real cost of a call is below its estimate was not measured on a
+  real model.
+- **The counts of an earlier call come first.** When the counts of a call could not be written, the write is tried
+  again before the next call (decision 232). It now runs before the limits are read, not after: a call that cost
+  more than its estimate is then counted at its cost. A finding of the review by a second agent (Codex).
+- **Tests that changed their expectation.** `test_отказы_лаборатории` and `test_доля_адреса_внутри_ключа`
+  (`test_llm.py`) held a $0.0008 limit with two $0.0005 calls served; `test_дневной_лимит_пользователя`,
+  `test_общий_дневной_лимит` and `test_вызов_в_полёте_виден_лимитам_других` (`test_assistant.py`) held limits of 100
+  and 1,000 tokens. Under the rule such a limit refuses the first call. Their limits are now one estimate plus the
+  old margin; what they check (served, then refused; the other address, the other account, the call in flight) is
+  the same.
+- **Checked** by new tests for each of the five limits: the first request over the limit by its estimate alone, a
+  request with spend below the limit and no room for the estimate (nothing is reserved after either refusal), a
+  request that fits exactly, and the defaults. Not checked: a real model and the production limits.

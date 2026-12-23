@@ -20,7 +20,8 @@ import { EditorHost, type EditorMark } from "../editor/host";
 import { ProjectSync } from "../project/sync";
 import { onBeforeLanguageChange, t, tOr } from "../i18n";
 import { failureText, refusalArgs, refusalText } from "../i18n/refusal";
-import { labChat } from "../lab/chat";
+import { labChat, labStartedBy } from "../lab/chat";
+import { followErasedProviderKey, forgetProviderKey, watchErasedProviderKey } from "../lab/providerKey";
 import { DEFAULT_BOARD, boardById, listExamples, partDescription, type Board } from "../project/assets";
 import {
   CONFIG_FILE,
@@ -263,7 +264,7 @@ async function startSync(account: string): Promise<void> {
         void refreshProjects();
       },
       unauthorized: () => {
-        if (sync === engine) credentialRejected();
+        if (sync === engine) credentialRejected(server);
       },
       // Editor edits that wait for a write reach the store before the reply is parsed.
       before: async (id) => {
@@ -688,9 +689,10 @@ async function sendUnsent(ms: number): Promise<void> {
 // "Sign out" (section 5.3). Unsent work goes to the server first (usually an edit of the last
 // seconds); what could not be sent is named by the "Not everything is saved on the server" dialog.
 export async function requestSignOut(): Promise<void> {
+  const server = client; // the sign-in that is being left: the waits below may outlive it (see signOut)
   await flushDrafts();
   if ((await unsentProjects()).length > 0) await sendUnsent(SIGN_OUT_TRY_MS);
-  if ((await unsentProjects()).length === 0) await signOut();
+  if ((await unsentProjects()).length === 0) await signOut(server);
   else set({ exitAsk: { busy: false, problem: null } });
 }
 
@@ -698,12 +700,13 @@ export async function requestSignOut(): Promise<void> {
 export async function sendAndSignOut(): Promise<void> {
   set({ exitAsk: { busy: true, problem: null } });
   const engine = sync;
+  const server = client;
   await sendUnsent(SIGN_OUT_SEND_MS);
   const left = await unsentProjects();
   if (get().exitAsk === null) return; // the user closed the dialog while sending ran
   if (left.length === 0) {
     set({ exitAsk: null });
-    await signOut();
+    await signOut(server);
     return;
   }
   const states = get().sync;
@@ -726,7 +729,7 @@ export async function showUserProjects(name: string): Promise<void> {
     const projects = await server.userProjects(name);
     if (get().userProjects?.login === name) set({ userProjects: { login: name, projects, error: null } });
   } catch (e) {
-    const error = failure(e);
+    const error = failure(e, server);
     if (get().userProjects?.login === name) set({ userProjects: { login: name, projects: null, error } });
   }
 }
@@ -750,7 +753,7 @@ export async function viewUserProject(id: string): Promise<string | null> {
     await openProject(copy.id);
     return null;
   } catch (e) {
-    return failure(e);
+    return failure(e, server);
   }
 }
 
@@ -762,7 +765,7 @@ export async function restoreUserProject(id: string): Promise<string | null> {
   try {
     await server.restoreProject(id);
   } catch (e) {
-    return failure(e);
+    return failure(e, server);
   }
   await showUserProjects(name);
   return null;
@@ -804,21 +807,45 @@ async function checkCredential(credential: Credential): Promise<Checked> {
   const fromLink = credential.kind === "key" && credential.linked;
   // A session saved meanwhile (a sign-in in another tab) is not replaced by a link (decision 230).
   const stale = () => lastCredential !== credential || (fromLink && loadSession() !== null);
+  // The answer, a late one too, is for the sign-in data that was saved when the check began. Another tab may have
+  // signed out and signed someone else in meanwhile: a 200 for the old token would put the old sign-in back over
+  // theirs and erase their provider key (decision 247). The check then starts anew from what is saved now.
+  const savedBefore = savedSignIn();
+  const moved = () =>
+    fromLink
+      ? savedSignIn() !== savedBefore
+      : (credential.kind === "key" ? loadKey() : (loadSession()?.token ?? null)) !== credential.token;
+  const again = async (): Promise<Checked> => {
+    lastCredential = null;
+    await authenticate();
+    return "stale";
+  };
   let result: Checked;
   try {
     if (fromLink && !SENDABLE.test(credential.token)) throw new ServerError(401, "UNAUTHORIZED", "");
     const info = await candidate.info();
     if (stale()) return "stale";
+    if (moved()) return await again();
     // A link carries an access key. A session token in a link would sign its opener into the account of whoever
     // made the link, with sync on (decision 230): it is refused like a key the server does not know.
     if (fromLink && info.auth !== "key") throw new ServerError(401, "UNAUTHORIZED", "");
     client = candidate;
+    const session = info.auth === "session" && info.user ? info.user.login : null;
+    const accepted = session !== null ? `session:${session}` : `key:${credential.token}`;
+    // The accepted sign-in replaces another saved one (a link with a key after a guest or another key), or there
+    // was none: the provider key in this browser is the previous visitor's, also when no chat runs here (decision
+    // 247). The same sign-in confirmed again, at every start of the page, keeps it.
+    const replaced = savedSignIn() !== accepted;
+    if (session !== null) saveSession(credential.token, session);
+    else saveKey(credential.token);
+    // After the sign-in data: another tab reads it when it hears the mark of the erasing.
+    if (replaced) forgetProviderKey();
+    // A retry, or a sign-in that another tab saved, may bring another person to a page whose chat runs.
+    if (restartForAnother(accepted)) return "ok";
     if (info.auth === "session" && info.user) {
-      saveSession(credential.token, info.user.login);
       set({ access: { kind: "session", user: info.user }, pendingLogin: null });
       await startSync(info.user.login);
     } else {
-      saveKey(credential.token);
       set({ access: { kind: "key", owner: info.owner }, pendingLogin: null });
       stopSync();
     }
@@ -826,13 +853,18 @@ async function checkCredential(credential: Credential): Promise<Checked> {
     result = "ok";
   } catch (e) {
     if (stale()) return "stale";
+    if (moved()) return again();
     client = null;
     if (e instanceof ServerError && e.status === 401) {
       lastCredential = null;
       // A value from a link was never saved: what the browser has saved stays (decision 230).
-      if (!fromLink) {
+      // Nor is what another tab saved while the server was answering: it is another sign-in's.
+      const saved = credential.kind === "key" ? loadKey() : (loadSession()?.token ?? null);
+      if (!fromLink && saved === credential.token) {
         if (credential.kind === "key") forgetKey();
         else forgetSession();
+        // The sign-in ended, here or while the browser was closed: the next person may be another one (decision 247).
+        forgetProviderKey();
       }
       // A key from the link that the server did not accept is named in the sign-in form (section 5.1).
       const problem = fromLink ? "keyRejected" : null;
@@ -926,10 +958,13 @@ async function checkGuest(): Promise<void> {
     return authenticate();
   }
   if (!health.ok) set({ authStatus: "unreachable", authProblem: "unreachable" });
-  else if (health.guest) becomeGuest();
-  else {
+  else if (health.guest) {
+    if (restartForAnother("guest")) return;
+    becomeGuest();
+  } else {
     lastCredential = null;
     forgetGuest();
+    forgetProviderKey(); // the guest's work ended, as with a refused key (decision 247)
     set({ authStatus: "missing", access: { kind: "none" } });
   }
   await refreshProjects();
@@ -942,6 +977,7 @@ export async function enterAsGuest(): Promise<void> {
   if (loadSession() || loadKey()) return authenticate();
   // A key or session that the server refused leaves the lab's chat running on it (see signOut).
   if (labChat.state !== "idle") {
+    forgetProviderKey(true); // the chat that runs may have saved its key again ("Save setup"), decision 247
     saveGuest();
     location.reload();
     return;
@@ -962,10 +998,27 @@ export async function signIn(name: string, password: string): Promise<boolean> {
     const response = await login(name, password);
     const before = get().access;
     const previous = before.kind === "session" ? before.user.login : get().pendingLogin;
+    // The account replaces another saved sign-in (a guest or a key of another tab), or signs in at the form, where
+    // nothing is saved: the provider key in this browser is not this account's (decision 247). An account that signs
+    // in again under its "Session ended" strip keeps what it saved meanwhile.
+    const identity = `session:${response.user.login}`;
+    const saved = savedSignIn();
+    const replaced = saved !== identity && !(saved === null && signedInAs() === identity);
     saveSession(response.token, response.user.login);
+    // After the sign-in data: another tab reads it when it hears the mark of the erasing, and follows the account.
+    if (replaced) forgetProviderKey();
     client = new BuildClient(response.token);
     lastCredential = { kind: "session", token: response.token };
     const adopted = await (await db()).adoptProjects(response.user.login);
+    // After a refused key or session the page is not reloaded (credentialRejected), and a chat that runs holds that
+    // visitor's own provider key in memory, though the browser's copy is erased (decision 247). Another account gets
+    // a new page, as a guest does (enterAsGuest); the saved session signs it in there. The same account goes on
+    // (section 5.2).
+    if (labKeepsAnother(`session:${response.user.login}`)) {
+      if (get().project) await closeProject(); // it stays with the previous account, as below
+      restartForAnother(`session:${response.user.login}`);
+      return true;
+    }
     set({
       authStatus: "ok",
       access: { kind: "session", user: response.user },
@@ -997,15 +1050,30 @@ export async function signIn(name: string, password: string): Promise<boolean> {
 
 // "Sign out": erases what is saved — the session label or the key. Local project copies stay
 // with the account and are hidden until its next sign-in (section 4.2).
-export async function signOut(): Promise<void> {
+// own is the client of the sign-in that asked to sign out, taken before the waits of requestSignOut and
+// sendAndSignOut: when the page is under another sign-in by now, the request is void.
+export async function signOut(own: BuildClient | null = client): Promise<void> {
+  if (own !== client) return;
   const server = client;
   const access = get().access;
+  // Another tab may have signed out and signed someone else in while this one slept: the saved sign-in data and
+  // the provider key are theirs then, and only this page's sign-in ends (decision 247). Whose it is goes by the
+  // person, not by the token: the same account with a new token (it signed out and in again in another tab) is
+  // still the one who signs out here, and nothing of the sign-in stays.
+  const saved = savedSignIn();
+  const mine = saved === null || saved === signedInAs();
   stopSync();
   client = null;
   lastCredential = null;
-  forgetSession();
-  forgetKey();
-  forgetGuest();
+  if (mine) {
+    forgetSession();
+    forgetKey();
+    forgetGuest();
+    // The visitor's own provider key of the lab's chat leaves the browser too (decision 247). Before anything that
+    // waits: a project that closes or a server that does not answer does not hold it up. After the sign-in data:
+    // another tab reads it when it hears the mark of the erasing.
+    forgetProviderKey();
+  }
   if (get().project) await closeProject();
   // The lab's chat holds the key or session it was started with and cannot be stopped (decision 219): the next
   // visitor of this page, a guest too, would talk on it. A new page starts without it (decision 243). It comes before
@@ -1035,20 +1103,124 @@ export async function signOut(): Promise<void> {
   if (server && access.kind === "session") await server.logout().catch(() => undefined);
 }
 
+// Who is signed in, to compare with who started the lab's chat (decision 247); null without a sign-in. An account
+// whose session ended while its project is open stays (section 5.2).
+export function signedInAs(): string | null {
+  const { access, authStatus, pendingLogin } = get();
+  if (access.kind === "session") return `session:${access.user.login}`;
+  if (access.kind === "key") return `key:${client?.token ?? ""}`;
+  if (access.kind === "guest") return "guest";
+  // The server did not answer at startup: the work goes on under the saved sign-in data (visibleAccount), and the
+  // retry that succeeds later signs the same person in.
+  // The same while that retry waits for the answer.
+  if ((authStatus !== "unreachable" && authStatus !== "checking") || !lastCredential) return null;
+  if (lastCredential.kind === "session") return `session:${pendingLogin ?? ""}`;
+  return lastCredential.kind === "key" ? `key:${lastCredential.token}` : "guest";
+}
+
+// The sign-in data saved in this browser, in the form of signedInAs; null when there is none. A session is its
+// account's: a new token of the same login is the same person.
+function savedSignIn(): string | null {
+  const session = loadSession();
+  if (session) return `session:${session.login ?? ""}`;
+  const key = loadKey();
+  if (key !== null) return `key:${key}`;
+  return loadGuest() ? "guest" : null;
+}
+
+// Another tab signed someone else in: this page's sign-in is not the saved one any more. The page starts anew and
+// follows the saved data, as at any start (the order of `authenticate` and the visibility of projects are in one
+// place; taking the saved data over in place would repeat what signIn does for an open project and sync). True when
+// the page reloads. A page whose sign-in merely ended, with nothing saved, goes on (section 5.2).
+export function followSavedSignIn(): boolean {
+  const saved = savedSignIn();
+  if (saved === null || saved === signedInAs()) return false;
+  set({ screen: "projects", authStatus: "checking" }); // nothing to press until the new page
+  void flushDrafts().finally(() => {
+    location.reload();
+  });
+  return true;
+}
+
+// The lab's chat cannot be stopped (decision 219) and holds what it was started with: the build server's key or
+// session and the visitor's own provider key. True when it was started by someone other than who signs in now.
+function labKeepsAnother(identity: string): boolean {
+  return labChat.state !== "idle" && labStartedBy() !== identity;
+}
+
+// Whoever signs in gets a new page when the chat of another sign-in runs in this one; the sign-in data is saved by
+// then and signs them in there. True when the page reloads: the caller stops.
+function restartForAnother(identity: string): boolean {
+  if (!labKeepsAnother(identity)) return false;
+  // The chat that runs can still save its key ("Save setup" writes without a reload): everything is erased again.
+  // Nobody else is told; a newcomer who saved a setup in another tab meanwhile enters it once more.
+  forgetProviderKey(true);
+  set({ screen: "projects", authStatus: "checking" }); // nothing to press until the new page
+  void flushDrafts().finally(() => {
+    location.reload();
+  });
+  return true;
+}
+
+// Another tab ended a sign-in and erased the visitor's own provider key (decision 247). This tab's records are
+// erased by now. A chat that runs here holds the key in memory, so the page starts anew, with the sign-in data
+// that is saved now. Without a chat the tab still holds the previous sign-in in memory: it would start a chat on the
+// next visitor's saved setup, and its late 401 would end the next visitor's sign-in. So it follows what is saved:
+// another sign-in reloads the page; no sign-in ends this tab's one as a 401 does, with nothing erased.
+function providerKeyErasedElsewhere(): void {
+  // A check of this page's sign-in data that has no answer yet (the start, a retry, a server that did not answer)
+  // is cancelled at once when that data is not the saved one any more: its late answer is dropped (stale).
+  const pending = client === null && lastCredential !== null && savedSignIn() !== signedInAs();
+  if (pending) lastCredential = null;
+  if (labChat.state !== "idle") {
+    void flushDrafts().finally(() => {
+      location.reload();
+    });
+    return;
+  }
+  if (followSavedSignIn()) return;
+  const live = pending || client !== null || get().access.kind === "guest";
+  if (live && savedSignIn() === null) endSignInHere();
+}
+
 // The server answered 401 to a request: the key or the session no longer works. With an open project
 // work in the browser continues, and a "Session ended" strip appears above the workspace (section 5.2).
-function credentialRejected(): void {
+// server is the client whose request was refused: an answer to a request of an earlier sign-in, which comes after
+// a sign-out and the next sign-in in this page, says nothing about the sign-in of now.
+function credentialRejected(server: BuildClient | null): void {
+  if (server === null || server !== client) return;
+  const access = get().access;
+  const token = server.token;
+  // The refused sign-in is the saved one. It is not when another tab signed out and someone else signed in there
+  // while this tab slept: their saved sign-in and their provider key are not this tab's to erase.
+  const session = loadSession();
+  const own =
+    access.kind === "session"
+      ? token !== null && session?.token === token
+      : access.kind === "guest"
+        ? loadGuest() && !session && loadKey() === null
+        : token !== null && loadKey() === token;
+  if (own) {
+    // The sign-in ended: the next person in this browser may be another one, so the visitor's own provider key is
+    // erased as on a sign-out (decision 247). A chat that is running keeps the key in memory and the work goes on;
+    // a sign-in of another account or a guest's entry then reloads the page (restartForAnother).
+    if (access.kind === "session") forgetSession();
+    else if (access.kind === "guest") forgetGuest();
+    else forgetKey();
+    forgetProviderKey(); // after the sign-in data, as in signOut
+  }
+  // The server takes no guests any more: the form does not offer it.
+  if (access.kind === "guest") set({ guestOffered: false });
+  endSignInHere();
+}
+
+// This page's sign-in ends; what is saved in the browser is not touched.
+function endSignInHere(): void {
   const access = get().access;
   // Sync stops until the next sign-in: edits stay in the browser.
   stopSync();
   client = null;
   lastCredential = null;
-  if (access.kind === "session") forgetSession();
-  else if (access.kind === "guest") {
-    // The server takes no guests any more: the form does not offer it.
-    forgetGuest();
-    set({ guestOffered: false });
-  } else forgetKey();
   const expired = get().project !== null && access.kind === "session";
   set({
     authStatus: "missing",
@@ -1114,8 +1286,8 @@ export function currentAccount(): {
 // ---- Password change and users (sections 5.3 and 5.6) ----
 
 // A server refusal for display in a dialog: the server text, or a general text on a network failure.
-function failure(e: unknown): string {
-  if (e instanceof ServerError && e.status === 401) credentialRejected();
+function failure(e: unknown, server: BuildClient | null): string {
+  if (e instanceof ServerError && e.status === 401) credentialRejected(server);
   if (e instanceof ServerError && e.status > 0 && e.status < 500) return failureText(e);
   return t("account.unreachable");
 }
@@ -1130,7 +1302,7 @@ export async function changeOwnPassword(current: string, next: string): Promise<
   } catch (e) {
     // A wrong current password gives 401 with the code BAD_CREDENTIALS: the session stays valid.
     if (e instanceof ServerError && e.code === "BAD_CREDENTIALS") return t("password.wrongCurrent");
-    return failure(e);
+    return failure(e, server);
   }
 }
 
@@ -1151,7 +1323,7 @@ export async function loadUsers(): Promise<string | null> {
     set({ users: await server.users(), usersError: null });
     return null;
   } catch (e) {
-    const text = failure(e);
+    const text = failure(e, server);
     set({ usersError: text });
     return text;
   }
@@ -1167,7 +1339,7 @@ async function adminAction<T>(work: (server: BuildClient) => Promise<T>): Promis
     await loadUsers();
     return { ok };
   } catch (e) {
-    return { error: failure(e) };
+    return { error: failure(e, server) };
   }
 }
 
@@ -1185,6 +1357,10 @@ const projectFromUrl = (): string | null => /^#p=(.+)$/.exec(location.hash)?.[1]
 // The sign-in order is in `authenticate`.
 export async function init(): Promise<void> {
   pendingLink = takeKeyFromUrl();
+  // The visitor's own provider key (decision 247): an erasing that this tab did not hear (it was closed and restored)
+  // is caught up with before the lab can start, and one that happens later is heard.
+  followErasedProviderKey();
+  watchErasedProviderKey(providerKeyErasedElsewhere);
   void refreshHealth();
   const open = projectFromUrl();
   // The server did not answer at startup: the sign-in repeats by itself when the network returns and every 30 s, otherwise
@@ -1200,6 +1376,9 @@ export async function init(): Promise<void> {
     else if (get().authStatus === "missing" && get().serverOk === false) void refreshHealth();
   }, SYNC_POLL_MS);
   await authenticate();
+  // No sign-in data is saved: no provider key outlives it, also one saved before decision 247. A server that did not
+  // answer refused nothing, and the saved data may still be read.
+  if (get().authStatus === "missing" && !loadSession() && !loadKey() && !loadGuest()) forgetProviderKey(true);
   // The project from the address opens if it is visible under this sign-in.
   if (open && get().projects.some((p) => p.id === open)) await openProject(open);
   else if (open) history.replaceState(null, "", location.pathname + location.search);
@@ -1816,7 +1995,7 @@ export async function build(saveDrafts = true, thenRun = false): Promise<void> {
     set({ build: { ...summary, status: "ok" } });
   } catch (e) {
     if (seq !== buildSeq) return;
-    if (e instanceof ServerError && e.status === 401) credentialRejected();
+    if (e instanceof ServerError && e.status === 401) credentialRejected(server);
     const code = e instanceof ServerError || e instanceof CoreError ? e.code : "UNKNOWN";
     set({ build: { ...NO_BUILD, status: "error", errorCode: code, errorText: failureText(e) } });
   }
@@ -2827,7 +3006,7 @@ export async function runTestbench(): Promise<void> {
     });
   } catch (e) {
     if (seq !== testbenchSeq) return;
-    if (e instanceof ServerError && e.status === 401) credentialRejected();
+    if (e instanceof ServerError && e.status === 401) credentialRejected(server);
     set({ testbench: { ...NO_TESTBENCH, file, ran: file, status: "error", errorText: failureText(e) } });
   }
 }
@@ -2846,7 +3025,7 @@ export async function showTestbenchWave(): Promise<void> {
     }
   } catch (e) {
     if (seq !== testbenchSeq) return;
-    if (e instanceof ServerError && e.status === 401) credentialRejected();
+    if (e instanceof ServerError && e.status === 401) credentialRejected(server);
     // The file is kept on the server for an hour (spec section 8.3): after that a new run is needed.
     const gone = e instanceof ServerError && e.status === 404;
     const text = failureText(e);

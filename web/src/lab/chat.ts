@@ -1,7 +1,7 @@
 // The agent lab's chat (decision 219): the agentic web runtime with the network of agentic/site/, booted once in
 // a node that lives outside React. A tab switch, or a failed build that opens the "Messages" tab, moves the node
 // to a hidden holder instead of destroying it, so a turn in progress goes on.
-import { serverClient } from "../app/actions";
+import { followSavedSignIn, serverClient, signedInAs } from "../app/actions";
 import { BUILD_URL } from "../build/client";
 
 export interface LabChatState {
@@ -14,6 +14,11 @@ export interface LabChatState {
 }
 
 export const labChat: LabChatState = { state: "idle", served: false, error: null };
+
+// Who the chat was started by (signedInAs of app/actions): the chat cannot be stopped, so whoever signs in next in
+// this page is compared with it (decision 247).
+let startedBy: string | null = null;
+export const labStartedBy = (): string | null => startedBy;
 
 let root: HTMLDivElement | null = null;
 let hidden: HTMLDivElement | null = null;
@@ -51,6 +56,7 @@ async function boot(chat: HTMLDivElement): Promise<void> {
   const app = chat.querySelector("#agent-app");
   if (!status || !app) return;
   labChat.state = "booting";
+  startedBy = signedInAs();
   try {
     // The chat asks /v1/info itself with the current credential: the state's copy may not have arrived yet, and a
     // sign-in by password does not renew it.
@@ -80,7 +86,9 @@ async function boot(chat: HTMLDivElement): Promise<void> {
 export function showLabChat(parent: HTMLElement): () => void {
   const chat = node();
   parent.append(chat);
-  if (labChat.state === "idle") void boot(chat);
+  // A chat is not started under a sign-in that another tab has replaced: it would take the saved provider setup of
+  // whoever signed in there (decision 247). The page reloads and follows the saved sign-in.
+  if (labChat.state === "idle" && !followSavedSignIn()) void boot(chat);
   return () => {
     holder().append(chat);
   };

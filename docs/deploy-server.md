@@ -248,7 +248,16 @@ ssh fpga-build 'cd /opt/fpgasim && deploy/remote.sh restart'
 
 The model and the effort are the keys `model` and `effort` of the same section (defaults
 `claude-sonnet-5-5` and `medium`); the file is read at start, so restart as above. `/v1/info` shows
-`assistant.enabled`. The spend for the last seven days:
+`assistant.enabled`.
+
+`refused` of the same section lists the keys and accounts that do not get the assistant (decision 248), by
+`Principal.limit_id`: `refused = ["key:judges"]`. A key given to many people would otherwise open a second paid
+channel that the lab's dollar limits do not cover. A listed principal gets 403 on `/v1/assistant`, and `/v1/info`
+tells it `enabled: false`, so the tab does not show. Write the line inside `[assistant]` with an editor: appended to the
+end of the file it lands in the last section. The server does not start with a value that is not a list of
+`key:<name>` and `session:<login>`.
+
+The spend for the last seven days:
 
 ```
 ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant usage'
@@ -310,6 +319,7 @@ or session. It is off by default; `enabled = false` (or no section) turns it off
 keys and their defaults: `builds_per_minute = 3`, `checks_per_minute = 30`, `builds_per_day = 40` and
 `checks_per_day = 100` (requests that took a job), `jobs_at_once = 1`, `jobs_waiting = 4`, `jobs_per_guest = 2`
 (decision 234), `max_project_bytes = 1048576`. `/v1/health` shows `guest`.
+Where guests are on, set `checks_per_day = 500` (decision 246): the editor's checks use up 100 inside one lesson.
 
 A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
 Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
