@@ -250,6 +250,16 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-23. The guest's day of checks is 500 on a server that takes guests** (decision 246, the author's choice):
   a setting of `[guest]`, the code default stays 100. Not set anywhere yet: guests are off on production, and staging
   has no deployment.
+- **2026-12-23. Sign-out erases the visitor's own provider key of the lab's chat** (decision 247). Before, the next
+  visitor of the same browser, a guest too, could spend it. `web/src/lab/providerKey.ts` removes the runtime's
+  records (saved setups, the tab's setup, an unfinished provider sign-in, the localhost cookie) on "Sign out", on a
+  401 during the work, when saved sign-in data is refused at startup and when a page starts with none. A mark in
+  `localStorage` carries the erasing to the other tabs: they erase their own records and reload when their chat was
+  started. The chat remembers who started it; any sign-in of someone else reloads the page, because the chat holds
+  the key in memory. A unit test reads the copied runtime and fails on a storage name that is not listed.
+  `window.__fpgasim.labProvider()` names the records present. Six end-to-end tests in `lab-chat.spec.ts`. Needs
+  `make deploy-web`. Postponed: the chat under the "Session ended" strip keeps the key in memory until a sign-in or a
+  reload — the runtime has no way to stop a started chat (decision 219).
 - **2026-12-23. Two limits on the paid model channels.** A key or account named in
   `[assistant] refused` gets 403 on `/v1/assistant` and sees the assistant as off (decision 248); the five day limits
   of the assistant and of the lab's relay refuse a request whose own estimate does not fit into what is left of the
@@ -446,8 +456,9 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the
   lab files and `/bridge/*`.
-- The lab chat keeps the visitor's own provider key in the browser after a sign-out, and a guest in the same browser can
-  use it. Erasing it at sign-out would also erase it for its owner.
+- After a 401 the started lab chat keeps the visitor's own provider key in memory, and shows it in its settings,
+  until a sign-in of someone else, a guest's entry or a reload (decision 247). To close: stop or remove the chat on a
+  401 (needs a text for the lab tab and the author's choice against section 5.2), or reload.
 - "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
   `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
 - The demo caller (decision 245): a real model has not run it, and it is not deployed.

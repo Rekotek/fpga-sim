@@ -331,6 +331,7 @@ starts with a pointer to a later decision.
 - 244. The examples are built after a deployment; the log gets a daily summary of guests
 - 245. The demo site "Verilog tutor" calls the lab from another origin
 - 246. A guest gets 500 checks a day on a server that takes guests
+- 247. Sign-out erases the visitor's own provider key of the lab's chat from the browser
 - 248. A key or account can be refused the assistant
 - 249. A day limit of a model counts the request's own estimate
 
@@ -5202,6 +5203,72 @@ without an account the sign-in form only, though the server can build for guests
 - **The cost** is processor time only: a guest reaches no model (`/v1/assistant` and `/v1/llm` refuse a guest).
 - **Not done:** the line is not on any server. Staging gets it with its first deployment, production after the load
   run there.
+
+### 247. Sign-out erases the visitor's own provider key of the lab's chat from the browser
+
+2026-12-23. The author's choice. Decision 243 left the key in the browser "as those settings say", and the next
+visitor of the same browser, a guest too, could spend it ("Open: deferred"). This decision replaces the last sentence
+of the bullet "Sign-out reloads the page when the lab's chat was started" of decision 243 and closes that open item.
+
+- **The cost is accepted**: the key's owner enters it again after each sign-out.
+- **What is erased** (`web/src/lab/providerKey.ts`): the saved setups in `localStorage`
+  (`nsweb-byok-profiles-v1`), the setup applied in the tab and an unfinished sign-in at OpenRouter or Otari in
+  `sessionStorage` (`nsweb-byok-tab-key`, `nsweb-byok-key`, `nsweb-byok-router`, `nsweb-byok-model`,
+  `nsweb-openrouter-pending`, `nsweb-otari-pending`), and the cookie `nsweb_byok_profiles_v1`, which the runtime
+  writes on localhost only. A key from "Connect with OpenRouter" or "Connect with Otari" is saved as a setup; the
+  runtime stores no other token. The interface choices (`nsweb-dev`, `nsweb-railw`) and the address of a linked
+  network (`nsdeploy-link-v1::…`) stay: they hold no key.
+- **By name, from our code.** The runtime is a copy that is not changed (decision 219), it exports no "erase all",
+  and it is not loaded before the lab tab opens: its functions would need a download at sign-out, which fails
+  offline. `providerKey.test.ts` reads the runtime's files and fails when a name with the runtime's prefixes is in
+  neither list (erased, kept), when another file starts to use the browser's storage, or when a storage call takes a
+  name that is not one of the known constants.
+- **Where** — wherever saved sign-in data is dropped, since the next person may be another one:
+  `signOut` (first of all, before the project closes and the server answers; it serves "Sign out", "Send and sign
+  out" and "Sign in" of a guest's menu, which is the guest's exit), `credentialRejected` (a 401 during the work: a
+  key, a session, a guest the server no longer takes), a saved key or session the server refuses at startup, a saved
+  guest choice when the server takes no guests, and a page that starts with no sign-in data at all (a key saved
+  before this decision, a sign-in that ended elsewhere).
+- **Where not**: a refused `#key=…` link while other sign-in data is saved (nothing saved is dropped, decision 230)
+  and "Continue without signing in" from the form (the paths that lead to the form have erased already). Not hooked
+  to `forgetKey`/`forgetSession`: `saveSession` and `saveKey` call them on every successful check, so the key would
+  vanish right after "Save and start", which reloads the page.
+- **Other tabs.** `sessionStorage` belongs to a tab, and another tab cannot erase it. Each erasing writes a new mark
+  (`fpgasim.lab.erased` in `localStorage`); a tab keeps the mark it has seen in its `sessionStorage`. A tab that
+  hears the change (the `storage` event) erases its own records, and when its chat was started it saves the drafts
+  and reloads. A tab that did not hear it (closed and restored) sees at its start that its copy differs and erases
+  its records before the lab can start. The erasing at a start with no sign-in data writes no mark: whatever ended
+  the sign-in has written one.
+- **A running chat holds the key in memory** until the page reloads; the runtime has no way to stop it (decision
+  219). `signOut` reloads whenever the chat was started (decision 243), and a chat that was never started has loaded
+  no runtime. After a 401 the page is not reloaded (accounts spec section 5.2: the work goes on). So the chat
+  remembers who started it (`session:<login>`, the access key, a guest, nobody), and every path that signs someone
+  in — the sign-in form, a check of saved data (a retry; a session another tab saved, which the guest button and a
+  retry follow), a guest's return — compares: for anyone else the drafts are saved, the page reloads after the
+  sign-in data is saved, and all the records are erased once more, without a mark: the chat that ran could save its
+  key again ("Save setup" writes without a reload). A newcomer who saved a setup in another tab meanwhile enters it
+  again. The same account goes on without a reload and enters the key again after the next reload. A chat started
+  while the server did not answer at startup belongs to the saved sign-in data, so the retry that succeeds does not
+  reload. A sign-in by login closes the open project before such a reload, and the notice about adopted
+  "nobody's" projects is not shown after it; the projects are adopted.
+- **Limits.** Under the "Session ended" strip, or at the form after a refused key, the started chat still answers on
+  the key in memory, and its settings still show the key, until someone signs in or the page reloads. A reload
+  would end the work that section 5.2 keeps. The key is in `engine.byokKey` and in each network's `LlmClient.apiKey`
+  of the runtime; blanking those from our code was not tried. Another tab of the
+  same account whose chat was started reloads when this tab gets a 401, and loses that strip. A tab the browser
+  keeps frozen erases when it wakes or starts. The provider itself is not told: a key that leaked is revoked at the
+  provider.
+- **`window.__fpgasim.labProvider()`** gives the names of the records present, never the values.
+- **Checked**: `web/src/lab/providerKey.test.ts` (the erasing, the mark, the three checks of the runtime's files);
+  `e2e/tests/lab-chat.spec.ts`: a key applied in the chat's settings is in the browser, after "Sign out" no storage
+  and no cookie holds it and the next guest's lab asks for a key; after a 401 the records are gone, and a sign-in of
+  another account reloads the page and its lab asks for a key; a sign-out in a second tab erases and reloads the
+  first; a changed mark, a start with no sign-in data and a refused saved key erase at the start; a session saved by
+  another tab, followed from the guest button while a chat runs, reloads the page; a setup the outlived chat saved
+  again is erased at that reload; a retry after a silent server at startup does not reload the chat's own page.
+  **Not checked**: a real provider key and a real OpenRouter or Otari sign-in; the production site (no cookie
+  there); a tab restored by the browser (the mark is changed by hand in the test); a server that takes no guests any
+  more with a key saved; a browser that blocks storage, beyond the unit test.
 
 ### 248. A key or account can be refused the assistant
 
