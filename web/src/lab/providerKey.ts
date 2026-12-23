@@ -63,7 +63,7 @@ const local = (): Storage => localStorage;
 const tab = (): Storage => sessionStorage;
 
 // Erases this tab's records only (the setup someone applied in it), and notes that the tab has seen the current mark.
-export function forgetProviderTab(): void {
+function forgetProviderTab(): void {
   remove(tab, PROVIDER_TAB_ITEMS);
   const mark = read(local, ERASED_MARK);
   if (mark === null) remove(tab, [ERASED_MARK]);

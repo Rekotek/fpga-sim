@@ -285,7 +285,14 @@ test("отказ сервера в сеансе стирает свой ключ
   await expect(page.getByTestId("session-banner")).toBeVisible();
   await expectNoOwnKey(page);
   await page.unroute("**/v1/build");
-  // The chat still runs with the key in memory: another account gets a new page.
+  // The chat still runs with the key in memory and can save it again: "Save setup" writes without a reload.
+  await page.getByTestId("tab-lab").click();
+  for (const details of await page.locator(".ns-settings, .ns-settings-advanced").all()) {
+    await details.evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  }
+  await page.locator("#ns-save-profile").click();
+  await expect.poll(() => sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
+  // Another account gets a new page, and that setup is erased too.
   const reloaded = page.waitForEvent("load");
   await page.getByTestId("session-login").click();
   await page.getByTestId("login-name").fill(second.login);
@@ -404,4 +411,29 @@ test("чат лаборатории запущен при одном входе,
   await expect(page.getByTestId("example-menu")).toBeVisible();
   expect((await sim(page, (api) => api.account())).login).toBe(next.login);
   expect((await sim(page, (api) => api.labChat())).state).toBe("idle");
+});
+
+test("сервер молчал при запуске: чат начат под сохранённым входом, повтор входа страницу не перезагружает", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  await createFromExample(page, "blink3");
+  // The page starts while the server does not answer: the saved session's project opens from the address.
+  await page.route("**/v1/**", (route) => route.abort());
+  await page.reload();
+  await expect(page.getByTestId("project-name")).toHaveText("blink3");
+  expect((await sim(page, (api) => api.account())).kind).toBe("none");
+  await openLab(page);
+  let loads = 0;
+  page.on("load", () => (loads += 1));
+  await page.unroute("**/v1/**");
+  await page.evaluate(() => window.dispatchEvent(new Event("online"))); // the retry of the sign-in
+  await expect.poll(async () => (await sim(page, (api) => api.account())).login).toBe(user.login);
+  await page.waitForTimeout(500);
+  expect(loads).toBe(0);
+  expect((await sim(page, (api) => api.labChat())).state).toBe("ready");
 });

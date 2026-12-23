@@ -21,12 +21,7 @@ import { ProjectSync } from "../project/sync";
 import { onBeforeLanguageChange, t, tOr } from "../i18n";
 import { failureText, refusalArgs, refusalText } from "../i18n/refusal";
 import { labChat, labStartedBy } from "../lab/chat";
-import {
-  followErasedProviderKey,
-  forgetProviderKey,
-  forgetProviderTab,
-  watchErasedProviderKey,
-} from "../lab/providerKey";
+import { followErasedProviderKey, forgetProviderKey, watchErasedProviderKey } from "../lab/providerKey";
 import { DEFAULT_BOARD, boardById, listExamples, partDescription, type Board } from "../project/assets";
 import {
   CONFIG_FILE,
@@ -956,6 +951,7 @@ export async function enterAsGuest(): Promise<void> {
   if (loadSession() || loadKey()) return authenticate();
   // A key or session that the server refused leaves the lab's chat running on it (see signOut).
   if (labChat.state !== "idle") {
+    forgetProviderKey(true); // the chat that runs may have saved its key again ("Save setup"), decision 247
     saveGuest();
     location.reload();
     return;
@@ -1064,10 +1060,15 @@ export async function signOut(): Promise<void> {
 // Who is signed in, to compare with who started the lab's chat (decision 247); null without a sign-in. An account
 // whose session ended while its project is open stays (section 5.2).
 export function signedInAs(): string | null {
-  const access = get().access;
+  const { access, authStatus, pendingLogin } = get();
   if (access.kind === "session") return `session:${access.user.login}`;
   if (access.kind === "key") return `key:${client?.token ?? ""}`;
-  return access.kind === "guest" ? "guest" : null;
+  if (access.kind === "guest") return "guest";
+  // The server did not answer at startup: the work goes on under the saved sign-in data (visibleAccount), and the
+  // retry that succeeds later signs the same person in.
+  if (authStatus !== "unreachable" || !lastCredential) return null;
+  if (lastCredential.kind === "session") return `session:${pendingLogin ?? ""}`;
+  return lastCredential.kind === "key" ? `key:${lastCredential.token}` : "guest";
 }
 
 // The lab's chat cannot be stopped (decision 219) and holds what it was started with: the build server's key or
@@ -1080,9 +1081,13 @@ function labKeepsAnother(identity: string): boolean {
 // then and signs them in there. True when the page reloads: the caller stops.
 function restartForAnother(identity: string): boolean {
   if (!labKeepsAnother(identity)) return false;
-  forgetProviderTab(); // what the previous visitor applied in this tab; the saved setups may be the newcomer's
+  // The chat that runs can still save its key ("Save setup" writes without a reload): everything is erased again.
+  // Nobody else is told; a newcomer who saved a setup in another tab meanwhile enters it once more.
+  forgetProviderKey(true);
   set({ screen: "projects", authStatus: "checking" }); // nothing to press until the new page
-  location.reload();
+  void flushDrafts().finally(() => {
+    location.reload();
+  });
   return true;
 }
 
