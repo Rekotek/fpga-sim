@@ -273,9 +273,12 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   lessons; 10 guests with one edited build each all finished, the longest in 93 s; 31 checks got 503 `BUSY` and
   passed on a repeat; a build with a key took 10.3 s at most against 7.4 s without guests; `/v1/health` answered in
   0.05 s at most. The run does not check the limits at their bounds or the order of the queue. The access matrix (no key, a wrong value, a key, an account, an administrator) matched decisions
-  220 and 248. Postponed: guests counted apart through Cloudflare and the forged address headers wait for the
-  `real_ip` block in staging's nginx (the author's step); the assistant tab under `refused` and `/v1/llm` with a real
-  model wait for the provider keys on staging.
+  220 and 248. After the author installed the `real_ip` block in staging's nginx: a check from the Mac and a check
+  from the staging host itself, both through Cloudflare, got two guest names in the service log; `X-Real-IP` and
+  `X-Forwarded-For` forged through Cloudflare, and `CF-Connecting-IP` and `X-Real-IP` forged on the host's own
+  address past Cloudflare, left the Mac's name; Cloudflare itself answers 403 to a forged `CF-Connecting-IP`. The host
+  takes connections past Cloudflare. Postponed: the assistant tab under `refused` and `/v1/llm` with a real model
+  wait for the provider keys on staging.
 
 ## Deployments
 
