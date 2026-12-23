@@ -331,6 +331,8 @@ starts with a pointer to a later decision.
 - 244. The examples are built after a deployment; the log gets a daily summary of guests
 - 245. The demo site "Verilog tutor" calls the lab from another origin
 - 246. A guest gets 500 checks a day on a server that takes guests
+- 248. A key or account can be refused the assistant
+- 249. A day limit of a model counts the request's own estimate
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5201,3 +5203,59 @@ without an account the sign-in form only, though the server can build for guests
 - **Not done:** the line is not on any server. Staging gets it with its first deployment, production after the load
   run there.
 
+### 248. A key or account can be refused the assistant
+
+2026-12-23. The author's decision. `/v1/assistant` served every valid key and
+account. The judges' key (`key:judges`) is one link given to many people, and the lab's dollar limits (decisions 216,
+240) do not cover the assistant: it has its own key file and its own token limits. The link opened a second paid
+channel.
+
+- **The setting** is `refused` of `[assistant]`: a list of `Principal.limit_id` values (`"key:judges"`,
+  `"session:<login>"`), empty by default. The server does not start with a value that is not a list of names of these
+  two kinds: a bare string would become a list of letters and refuse nobody without a word.
+- **The refusal** is 403 `FORBIDDEN` on `/v1/assistant`, before the rate count, before the body is read, before
+  anything is reserved or sent to the question check. It also comes before `ASSISTANT_OFF`.
+- **The interface needs no change.** `/v1/info` answers a refused principal `assistant: { enabled: false, model: null }`,
+  as with the assistant off, so the tab does not show (decision 175). No new interface string.
+- **The others keep the assistant**: the other keys and every account. The lab's relay (`/v1/llm`) is not touched.
+- **Nothing is refused until the line is in the server's file**: `refused = ["key:judges"]` inside `[assistant]` of
+  `/etc/fpgasim/config.toml`, then a restart (`docs/deploy-server.md`, section "Assistant").
+- **Checked** by `server/tests/test_assistant.py`: the setting and its three wrong forms; a refused key gets 403 also
+  with a body that is not JSON, the model and the check are not called and nothing is counted; `/v1/info` says off for
+  it and on for an account, and the account is served. Not checked: the production file and the judges' key itself.
+
+### 249. A day limit of a model counts the request's own estimate
+
+2026-12-23. The author's decision. The five day limits of the two paid channels compared only what was already
+counted: `spent >= limit`. A request passed with one cent left of the day, and its estimate (decision 232) was written
+only afterwards, so a day could end over its limit by one whole call for each limit.
+
+- **The rule**: a request is refused when the spend of the day and the estimate of this request together are over the
+  limit (`spent + estimate > limit`). A request that fits exactly is served. It holds for the assistant's tokens of one
+  key or account and of the server (429 `ASSISTANT_LIMIT`), and for the lab's dollars of one principal, of the server
+  and of one visitor address inside a key (429 `LLM_LIMIT`). The codes and the texts did not change.
+- **The estimate is the one that is reserved** (decision 232): the request size in bytes divided by 3 as input tokens
+  and the longest answer as output tokens (16,000 for the assistant, `max_tokens` of `[llm]` for the lab), for the lab
+  at the model's prices. The limits are read and the estimate is written with no `await` in between, as before.
+- **The first request of a day whose estimate alone is over a limit is refused.** A limit below one estimate turns the
+  channel off for that principal. With the defaults this needs a lab body over about 1.38 MB for one address (its
+  estimate passes $1; the cap is 2 MB) and is not expected for the assistant (a body of text at its 1 MB cap is estimated at
+  about 365,500 tokens against 400,000; the estimate is taken on the messages written again as JSON, so a body of
+  many short fields can come out some percent larger).
+- **The defaults serve an ordinary request.** The lab reserves about $0.08 for a Sonnet call (8,000 output tokens at
+  $10 a million) plus $0.67 for each megabyte of the body: a 100 kB conversation (an assumed size, not measured on the lab) is $0.147 against $1 for an address,
+  $3 for a principal and $10 for the server. The assistant reserves 16,000 tokens plus a third of the body in bytes
+  against 400,000 and 4,000,000.
+- **What changes for a visitor**: the last part of a day's limit, smaller than one estimate, is no longer usable. An
+  address whose three specialists are called at once (decision 240) loses the third parallel call once its day
+  passes about $1 less three estimates. How far the real cost of a call is below its estimate was not measured on a
+  real model.
+- **Tests that changed their expectation.** `test_отказы_лаборатории` and `test_доля_адреса_внутри_ключа`
+  (`test_llm.py`) held a $0.0008 limit with two $0.0005 calls served; `test_дневной_лимит_пользователя`,
+  `test_общий_дневной_лимит` and `test_вызов_в_полёте_виден_лимитам_других` (`test_assistant.py`) held limits of 100
+  and 1,000 tokens. Under the rule such a limit refuses the first call. Their limits are now one estimate plus the
+  old margin; what they check (served, then refused; the other address, the other account, the call in flight) is
+  the same.
+- **Checked** by new tests for each of the five limits: the first request over the limit by its estimate alone, a
+  request with spend below the limit and no room for the estimate (nothing is reserved after either refusal), a
+  request that fits exactly, and the defaults. Not checked: a real model and the production limits.

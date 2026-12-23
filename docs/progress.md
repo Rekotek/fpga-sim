@@ -250,6 +250,11 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-23. The guest's day of checks is 500 on a server that takes guests** (decision 246, the author's choice):
   a setting of `[guest]`, the code default stays 100. Not set anywhere yet: guests are off on production, and staging
   has no deployment.
+- **2026-12-23. Two limits on the paid model channels.** A key or account named in
+  `[assistant] refused` gets 403 on `/v1/assistant` and sees the assistant as off (decision 248); the five day limits
+  of the assistant and of the lab's relay refuse a request whose own estimate does not fit into what is left of the
+  day (decision 249). Server only; `make deploy-server`, and the line `refused = ["key:judges"]` in `[assistant]` of
+  the server's `config.toml`, are the author's steps. Postponed: nothing.
 
 ## Deployments
 
