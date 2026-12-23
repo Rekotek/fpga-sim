@@ -258,7 +258,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   started. The chat remembers who started it; any sign-in of someone else reloads the page, because the chat holds
   the key in memory. A unit test reads the copied runtime and fails on a storage name that is not listed.
   `window.__fpgasim.labProvider()` names the records present. A sign-in that replaces another saved one erases too; a 401 ends only the sign-in whose request was refused
-  (findings of the reviews). Thirteen end-to-end tests in `lab-chat.spec.ts`. Needs
+  (findings of the reviews). Seventeen end-to-end tests in `lab-chat.spec.ts`. Needs
   `make deploy-web`. Postponed: the chat under the "Session ended" strip keeps the key in memory until a sign-in or a
   reload — the runtime has no way to stop a started chat (decision 219).
 - **2026-12-23. Two limits on the paid model channels.** A key or account named in

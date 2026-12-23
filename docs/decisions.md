@@ -5258,6 +5258,15 @@ of the bullet "Sign-out reloads the page when the lab's chat was started" of dec
   only when the refused token is the saved one. Before, a late 401 of an earlier sign-in signed the newer visitor
   out; with this decision it would also have erased their provider key and reloaded their tab. Sign-in data refused
   at startup is forgotten, and the records erased, only when it is still the saved one.
+- **A late answer does not act over another sign-in** (the same rule as for a 401). `checkCredential` accepts or
+  refuses only sign-in data that is still the saved one: a 200 for an old token, answered after another tab signed
+  someone else in, is dropped, and the order of `authenticate` runs anew from what is saved now. A mark from another
+  tab cancels a check that has no answer yet. "Sign out" waits for unsent work (up to 5 s and 20 s) and takes the
+  page's client before the wait: when the saved sign-in data is someone else's by then, only the page's own sign-in
+  ends, and the saved data and the provider records stay. Whose the saved data is goes by the person (the account's
+  login, the access key, a guest), not by the token: the same account that signed out and in again in another tab
+  is still signed out by "Sign out" in a tab that did not hear it; the session of the new token is then not closed
+  on the server and ends by its time limit. The sync engine reports a 401 with the client it was started with.
 - **A running chat holds the key in memory** until the page reloads; the runtime has no way to stop it (decision
   219). `signOut` reloads whenever the chat was started (decision 243), and a chat that was never started has loaded
   no runtime. After a 401 the page is not reloaded (accounts spec section 5.2: the work goes on). So the chat
@@ -5294,7 +5303,11 @@ of the bullet "Sign-out reloads the page when the lab's chat was started" of dec
   sign-in of a second tab without a chat, and its lab tab reloads into the next account; a late 401 in a tab that
   heard nothing, and a 401 to a request sent before a sign-out and answered after the next sign-in, leave the next
   account signed in with its setup; the lab opened while a retry waits does not reload the page.
-  **Not checked**: a real provider key and a real OpenRouter or Otari sign-in; the race of "Save and start" with a sign-out; the guard of a refusal at startup (no test);
+  Also: a held 200 of `/v1/info` for the first account, released after the second signed in in another tab, leaves
+  the second account's session and setup; a sign-out in another tab cancels a held check; "Sign out" in a tab that
+  heard nothing leaves the next account's session and setup, and for the same account with a new token it leaves no
+  session and no provider record.
+  **Not checked**: a sign-out that waits for unsent work while the sign-in changes; a late answer to a link's check; a real provider key and a real OpenRouter or Otari sign-in; the race of "Save and start" with a sign-out; the guard of a refusal at startup (no test);
   the production site (no cookie
   there); a tab restored by the browser (the mark is changed by hand in the test); a server that takes no guests any
   more with a key saved; a browser that blocks storage, beyond the unit test.
