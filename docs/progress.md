@@ -485,6 +485,11 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
   earlier value: after a sign-in at the form the "Assistant" tab is missing until the page is reloaded, and an
   account of `[assistant] refused` that signs in on a page where a key had the assistant keeps the tab until a reload
   (the server answers 403). Seen on staging on 2026-12-24 with two accounts; `signIn` in `web/src/app/actions.ts`.
+- The guest's day count of builds is looked at before the job and added after it, with nothing reserved between
+  (decisions 220, 234): two builds of one guest sent at once with one build left both pass, and several requests
+  that join one running build each count; an unexpected failure after the job started skips the count. The two jobs
+  per guest bound the first. Read in the code by the review of decision 250 on 2026-12-24, not reproduced; it was so
+  before that decision.
 - Staging (decision 208): the first deployment, nginx with the visitor's address behind Cloudflare
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the

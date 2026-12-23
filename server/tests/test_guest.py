@@ -102,13 +102,29 @@ def test_суточный_лимит_гостя_не_считает_сборки
 
 def test_сборка_гостя_из_готовой_отвечает_после_суточного_лимита(test_root: Path) -> None:
     env = guest_env(test_root, builds_per_day=1, builds_per_minute=10)
-    assert as_guest(env, "build").json()["cached"] is False  # the day's one build
+    first = as_guest(env, "build").json()
+    assert first["cached"] is False  # the day's one build
     other = [*load_project(PROJECT)["files"], {"path": "note.v", "content": "// другой проект\n"}]
     assert as_guest(env, "build", files=other).status_code == 429
+    service = env.app.state.service
+    counted, started = dict(service.guest_jobs), service.runner.stats.started
     for _ in range(2):  # a ready build takes no job: it answers a guest whose day is used up (decision 250)
         ready = as_guest(env, "build")
         assert ready.status_code == 200 and ready.json()["cached"] is True
-    assert as_guest(env, "build", files=other).status_code == 429  # the answers from the cache did not reset the day
+        assert ready.json()["status"] == "ok" and ready.json()["buildId"] == first["buildId"]
+        assert env.client.get(ready.json()["artifacts"]["wasm"]).status_code == 200
+    # Neither a job nor a count: the day stays used up.
+    assert service.guest_jobs == counted and service.runner.stats.started == started
+    over = as_guest(env, "build", files=other)
+    assert over.status_code == 429 and over.json()["error"]["args"] == {"reason": "guestBuilds"}
+
+
+def test_минутный_лимит_гостя_считает_и_готовую_сборку_после_суточного(test_root: Path) -> None:
+    env = guest_env(test_root, builds_per_day=1, builds_per_minute=2)
+    assert as_guest(env, "build").json()["cached"] is False  # the day's one build
+    assert as_guest(env, "build").json()["cached"] is True
+    over = as_guest(env, "build")  # ready, but the third request of the minute
+    assert over.status_code == 429 and "args" not in over.json()["error"]
 
 
 def test_суточный_лимит_проверок_гостя(test_root: Path) -> None:
