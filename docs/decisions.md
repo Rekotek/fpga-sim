@@ -5317,6 +5317,9 @@ only afterwards, so a day could end over its limit by one whole call for each li
   address whose three specialists are called at once (decision 240) loses the third parallel call once its day
   passes about $1 less three estimates. How far the real cost of a call is below its estimate was not measured on a
   real model.
+- **The counts of an earlier call come first.** When the counts of a call could not be written, the write is tried
+  again before the next call (decision 232). It now runs before the limits are read, not after: a call that cost
+  more than its estimate is checked against at its cost. A finding of the review by a second agent (Codex).
 - **Tests that changed their expectation.** `test_отказы_лаборатории` and `test_доля_адреса_внутри_ключа`
   (`test_llm.py`) held a $0.0008 limit with two $0.0005 calls served; `test_дневной_лимит_пользователя`,
   `test_общий_дневной_лимит` and `test_вызов_в_полёте_виден_лимитам_других` (`test_assistant.py`) held limits of 100

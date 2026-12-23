@@ -424,3 +424,16 @@ def test_вызовы_в_полёте(test_root: Path) -> None:
     env.service.lab_calls.clear()
     assert chat(env, QUESTION).status_code == 200
     assert env.service.lab_calls == {}
+
+
+def test_незаписанный_расход_лаборатории_дописывается_до_проверки_лимита(test_root: Path) -> None:
+    """A call whose counts could not be written cost more than its estimate: the next request is checked against the
+    cost, not against the estimate that stayed in the record (decision 249)."""
+    env = lab_env(test_root, dollars_per_day=2 * reserve_of(QUESTION) + 0.01)
+    usage = env.service.lab_usage
+    late = usage.reserve("key:tester", "claude-sonnet-5-5", Usage(10, 10, 0, 0))
+    spent = (("claude-sonnet-5-5", Usage(0, 20_000, 0, 0)),)  # $0.20
+    env.service.unsettled.append((usage, late, "key:tester", spent))
+    refused = chat(env, QUESTION)
+    assert refused.status_code == 429 and "daily limit" in refused.text
+    assert env.service.unsettled == [] and usage.dollars_today("key:tester") == pytest.approx(0.20)

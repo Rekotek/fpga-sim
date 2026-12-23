@@ -1040,3 +1040,17 @@ def test_отказ_в_помощнике_для_названного_ключа
     # A refused key with the assistant off still gets the refusal, not 503.
     env.service.model = None
     assert ask(env, QUESTION).status_code == 403
+
+
+def test_незаписанный_расход_дописывается_до_проверки_лимита(make_env: Any) -> None:  # noqa: ANN401
+    """A call whose counts could not be written cost more than its estimate: the next request is checked against the
+    cost, not against the estimate that stayed in the record (decision 249)."""
+    estimate = estimate_of(QUESTION)
+    env = assistant_env(make_env, assistant_tokens_per_day=2 * estimate + 1000)
+    usage = env.service.usage
+    late = usage.reserve("key:tester", env.service.model.name, Usage(10, 10, 0, 0))
+    spent = ((env.service.model.name, Usage(estimate + 2000, 0, 0, 0)),)
+    env.service.unsettled.append((usage, late, "key:tester", spent))
+    refused = ask(env, QUESTION)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "ASSISTANT_LIMIT")
+    assert env.service.unsettled == [] and usage.tokens_today("key:tester") == estimate + 2000

@@ -594,11 +594,19 @@ class Service:
     def reserve(self, store: UsageStore, owner: str, model: str, estimate: Usage, code: str, text: str) -> int:
         """Writes the estimate of a model call before the call (decision 232). No record means no call: a counter
         that cannot be written would let the daily limits never trip."""
+        self.settle_late(store, code, text)
+        try:
+            return store.reserve(owner, model, estimate)
+        except sqlite3.Error:
+            raise ApiError(502, code, text) from None
+
+    def settle_late(self, store: UsageStore, code: str, text: str) -> None:
+        """Writes the counts of the calls whose write failed (`settle`). It runs before the day limits are read: a
+        call that cost more than its estimate is then counted at its cost, not at the estimate (decision 249)."""
         try:
             for late in [u for u in self.unsettled if u[0] is store]:
                 store.settle(*late[1:])
                 self.unsettled.remove(late)
-            return store.reserve(owner, model, estimate)
         except sqlite3.Error:
             raise ApiError(502, code, text) from None
 
@@ -1514,10 +1522,10 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
 
             # The limits are read again and the estimate is written with no await in between: the calls of other
             # owners that started while this request was read are counted (decision 232).
+            failed = ("ASSISTANT_FAILED", "Помощник не ответил: учёт не записан")
+            service.settle_late(service.usage, *failed)
             service.assistant_allowed(owner, estimate.total)
-            reservation = service.reserve(
-                service.usage, owner, model.name, estimate, "ASSISTANT_FAILED", "Помощник не ответил: учёт не записан"
-            )
+            reservation = service.reserve(service.usage, owner, model.name, estimate, *failed)
             # What the call cost: nothing until the model is known to have been reached; None is "the estimate".
             cost: Iterable[tuple[str, Usage]] | None = None
             try:
@@ -1618,6 +1626,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             # (decision 232).
             estimate = Usage(len(body) // BYTES_PER_TOKEN, llm.max_tokens, 0, 0)
             reserved = spend([(lab_request.model, estimate)])
+            failed = ("LLM_FAILED", "The lab's model did not answer: the spend record could not be written.")
+            service.settle_late(service.lab_usage, *failed)
             if service.lab_usage.dollars_today(owner) + reserved > llm.dollars_per_day:
                 raise ApiError(429, "LLM_LIMIT", "The daily limit of the lab's model is spent; it renews at 00:00 UTC.")
             if service.lab_usage.dollars_today() + reserved > llm.dollars_per_day_total:
@@ -1638,14 +1648,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                     raise ApiError(429, "RATE_LIMITED", "Too many model calls in flight; wait for the running ones.")
             if sum(service.lab_calls.values()) >= limits.llm_calls_at_once:
                 raise ApiError(503, "BUSY", "The lab's model is busy; try again in a minute.")
-            reservation = service.reserve(
-                service.lab_usage,
-                owner,
-                lab_request.model,
-                estimate,
-                "LLM_FAILED",
-                "The lab's model did not answer: the spend record could not be written.",
-            )
+            reservation = service.reserve(service.lab_usage, owner, lab_request.model, estimate, *failed)
             cost: Iterable[tuple[str, Usage]] | None = None  # None is "the estimate": any way out not named below
             service.lab_calls[owner] = service.lab_calls.get(owner, 0) + 1
             if visitor is not None:
