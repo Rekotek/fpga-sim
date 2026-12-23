@@ -229,6 +229,9 @@ export interface DebugApi {
   // The agent lab's chat (decision 219): state "idle", "booting", "ready" or "failed"; served means /v1/llm
   // serves this visitor; error is the boot failure.
   labChat(): { state: string; served: boolean; error: string | null };
+  // The records of the visitor's own provider setup that the lab chat's runtime left in this browser (decision
+  // 247): their names in localStorage, sessionStorage and the cookies, never the values. Empty after a sign-out.
+  labProvider(): string[];
   // The open file, the cursor position (from one) and message markers in that file.
   editor(): {
     path: string | null;
