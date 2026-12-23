@@ -34,6 +34,7 @@ import type { DebugApi } from "./api";
 import { useConversation } from "../assistant/conversation";
 import { lab } from "../lab/live";
 import { labChat } from "../lab/chat";
+import { providerRecords } from "../lab/providerKey";
 
 declare global {
   interface Window {
@@ -301,6 +302,7 @@ export const api: DebugApi = {
     })),
   lab: () => lab.calls.map((c) => ({ ...c })),
   labChat: () => ({ ...labChat }),
+  labProvider: () => providerRecords(),
   editor() {
     const dirty = useApp
       .getState()

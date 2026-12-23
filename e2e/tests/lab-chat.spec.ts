@@ -192,3 +192,108 @@ test("лаборатория без допуска: свой ключ посет
   await expect(page.locator("#ns-msgs")).toContainText("Your key was not sent", { timeout: 30_000 });
   expect(relayed).toEqual([]);
 });
+
+// The visitor enters their own provider key in the chat's settings and applies it; the runtime reloads the page.
+// The Provider URL is this site's route, which the page refuses (decision 237): no request leaves the bench.
+const OWN_KEY = "own-provider-key-247";
+async function applyOwnKey(page: Page): Promise<void> {
+  const siteRoute = await page.evaluate(async () => {
+    const manifest = (await (await fetch("/agent-manifest.json")).json()) as { llm_router: { base_url: string } };
+    return manifest.llm_router.base_url;
+  });
+  for (const details of await page.locator(".ns-settings, .ns-settings-advanced").all()) {
+    await details.evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  }
+  await page.locator("#ns-router").fill(siteRoute);
+  await page.locator("#ns-key").fill(OWN_KEY);
+  const reloaded = page.waitForEvent("load");
+  await page.locator("#ns-apply").click();
+  await reloaded;
+  await openLab(page);
+  // The key is in the browser and in the chat: without this the checks below would pass with nothing to erase.
+  expect(await page.locator("#ns-key").inputValue()).toBe(OWN_KEY);
+  const records = await sim(page, (api) => api.labProvider());
+  expect(records).toEqual(
+    expect.arrayContaining(["nsweb-byok-profiles-v1", "nsweb-byok-tab-key", "nsweb-byok-router"]),
+  );
+  expect(records).toContain("nsweb_byok_profiles_v1"); // the bench is on localhost, where the runtime writes the cookie
+  await expect(page.getByTestId("lab-status")).toHaveText("Assistant connected to this page.");
+}
+
+// Nothing of the key is left: not in the records, not anywhere in the two storages and the cookies.
+async function expectNoOwnKey(page: Page): Promise<void> {
+  expect(await sim(page, (api) => api.labProvider())).toEqual([]);
+  const left = await page.evaluate((key) => {
+    const values = (storage: Storage) => Object.keys(storage).map((name) => storage.getItem(name) ?? "");
+    return [...values(localStorage), ...values(sessionStorage), document.cookie].some((text) => text.includes(key));
+  }, OWN_KEY);
+  expect(left).toBe(false);
+}
+
+async function expectLabWithoutKey(page: Page): Promise<void> {
+  await createFromExample(page, "blink3");
+  await openLab(page);
+  expect(await sim(page, (api) => api.labChat())).toEqual({ state: "ready", served: false, error: null });
+  await expect(page.getByTestId("lab-status")).toContainText("needs your AI provider key");
+  expect(await page.locator("#ns-key").inputValue()).toBe("");
+  await expectNoOwnKey(page);
+}
+
+test("выход стирает свой ключ провайдера: следующий гость открывает лабораторию без ключа", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  await createFromExample(page, "blink3");
+  await openLab(page);
+  await applyOwnKey(page);
+  await page.getByTestId("back").click();
+  const reloaded = page.waitForEvent("load");
+  await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-logout").click();
+  await reloaded;
+  await expect(page.getByTestId("login-guest")).toBeVisible();
+  await expectNoOwnKey(page);
+  await page.getByTestId("login-guest").click();
+  await expectLabWithoutKey(page);
+});
+
+test("отказ сервера в сеансе стирает свой ключ провайдера; вход другой записи начинает страницу заново", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const first = await freshUser(request, "labkey");
+  const second = await freshUser(request, "labkey");
+  await openAs(page, first);
+  await createFromExample(page, "blink3");
+  await openLab(page);
+  await applyOwnKey(page);
+  // The session ends during the work: the server answers 401 to a build.
+  await page.route("**/v1/build", (route) =>
+    route.fulfill({
+      status: 401,
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { error: { code: "UNAUTHORIZED", message: "" } },
+    }),
+  );
+  await page.getByTestId("build").click();
+  await expect(page.getByTestId("session-banner")).toBeVisible();
+  await expectNoOwnKey(page);
+  await page.unroute("**/v1/build");
+  // The chat still runs with the key in memory: another account gets a new page.
+  const reloaded = page.waitForEvent("load");
+  await page.getByTestId("session-login").click();
+  await page.getByTestId("login-name").fill(second.login);
+  await page.getByTestId("login-password").fill(second.password);
+  await page.getByTestId("login-submit").click();
+  await reloaded;
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  expect((await sim(page, (api) => api.account())).login).toBe(second.login);
+  expect((await sim(page, (api) => api.labChat())).state).toBe("idle");
+  await expectLabWithoutKey(page);
+});

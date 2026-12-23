@@ -21,6 +21,7 @@ import { ProjectSync } from "../project/sync";
 import { onBeforeLanguageChange, t, tOr } from "../i18n";
 import { failureText, refusalArgs, refusalText } from "../i18n/refusal";
 import { labChat } from "../lab/chat";
+import { forgetProviderKey } from "../lab/providerKey";
 import { DEFAULT_BOARD, boardById, listExamples, partDescription, type Board } from "../project/assets";
 import {
   CONFIG_FILE,
@@ -833,6 +834,8 @@ async function checkCredential(credential: Credential): Promise<Checked> {
       if (!fromLink) {
         if (credential.kind === "key") forgetKey();
         else forgetSession();
+        // The sign-in ended, here or while the browser was closed: the next person may be another one (decision 247).
+        forgetProviderKey();
       }
       // A key from the link that the server did not accept is named in the sign-in form (section 5.1).
       const problem = fromLink ? "keyRejected" : null;
@@ -930,6 +933,7 @@ async function checkGuest(): Promise<void> {
   else {
     lastCredential = null;
     forgetGuest();
+    forgetProviderKey(); // the guest's work ended, as with a refused key (decision 247)
     set({ authStatus: "missing", access: { kind: "none" } });
   }
   await refreshProjects();
@@ -966,6 +970,17 @@ export async function signIn(name: string, password: string): Promise<boolean> {
     client = new BuildClient(response.token);
     lastCredential = { kind: "session", token: response.token };
     const adopted = await (await db()).adoptProjects(response.user.login);
+    // The lab's chat outlived a refused key or session (credentialRejected does not reload the page) and holds that
+    // visitor's own provider key in memory, though the browser's copy is erased (decision 247). Another account
+    // gets a new page, as a guest does (enterAsGuest); the saved session signs it in there. The same account goes on
+    // (section 5.2).
+    if (labOutlived && previous !== response.user.login) {
+      if (get().project) await closeProject(); // it stays with the previous account, as below
+      set({ screen: "projects", authStatus: "checking" });
+      location.reload();
+      return true;
+    }
+    labOutlived = false;
     set({
       authStatus: "ok",
       access: { kind: "session", user: response.user },
@@ -1000,6 +1015,9 @@ export async function signIn(name: string, password: string): Promise<boolean> {
 export async function signOut(): Promise<void> {
   const server = client;
   const access = get().access;
+  // The visitor's own provider key of the lab's chat leaves the browser too (decision 247). First of all: nothing
+  // below, a project that closes or a server that does not answer, holds it up.
+  forgetProviderKey();
   stopSync();
   client = null;
   lastCredential = null;
@@ -1035,10 +1053,19 @@ export async function signOut(): Promise<void> {
   if (server && access.kind === "session") await server.logout().catch(() => undefined);
 }
 
+// The lab's chat was running when the server refused the sign-in data: it holds the previous visitor's own provider
+// key until the page reloads (decision 247).
+let labOutlived = false;
+
 // The server answered 401 to a request: the key or the session no longer works. With an open project
 // work in the browser continues, and a "Session ended" strip appears above the workspace (section 5.2).
 function credentialRejected(): void {
   const access = get().access;
+  // The sign-in ended: the next person in this browser may be another one, so the visitor's own provider key is
+  // erased as on a sign-out (decision 247). A chat that is running keeps the key in memory and the work goes on;
+  // a sign-in of another account or a guest's entry then reloads the page.
+  forgetProviderKey();
+  if (labChat.state !== "idle") labOutlived = true;
   // Sync stops until the next sign-in: edits stay in the browser.
   stopSync();
   client = null;
