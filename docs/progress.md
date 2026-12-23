@@ -462,6 +462,10 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
   401 (needs a text for the lab tab and the author's choice against section 5.2), or reload.
 - A running lab chat can write the visitor's own provider key after a sign-out erased it, when "Save and start" or a
   provider sign-in was waiting for its check at that moment (decision 247): read in the code, not reproduced.
+- The end-to-end test `lab.spec.ts:22` (the lab API: example, build, run, outputs) is unstable when it is repeated:
+  on the code of `8faf4c0` 4 runs of 15 failed (`--repeat-each=15`), on the branch of decisions 247–249 2 of 15, at
+  three places: the frequency of `led0` after `run_for` 1000 ms is `null`, `uart.sent` is not 2, the testbench
+  status. One full `make check` of 2026-12-23 failed on it; the cause is not found.
 - "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
   `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
 - The demo caller (decision 245): a real model has not run it, and it is not deployed.
