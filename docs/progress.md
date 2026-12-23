@@ -266,6 +266,19 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   of the assistant and of the lab's relay refuse a request whose own estimate does not fit into what is left of the
   day (decision 249). Server only; `make deploy-server`, and the line `refused = ["key:judges"]` in `[assistant]` of
   the server's `config.toml`, are the author's steps. Postponed: nothing.
+- **2026-12-23. The load run of guests** (`tools/load/guests.mjs`): many guests at once send checks and builds, a
+  refusal (429, 503) is waited out, `/v1/health` and a keyed build are measured meanwhile. Through the public address
+  the run is one guest; many guests go to the service's port through an SSH tunnel, each with an address of its own
+  in `X-Real-IP`. Each guest also fetches both build files. On staging (deployment `20261223-2103-d84ab02`, 2 processors): `make warm` built 43 examples and
+  lessons; 10 guests with one edited build each all finished, the longest in 93 s; 31 checks got 503 `BUSY` and
+  passed on a repeat; a build with a key took 10.3 s at most against 7.4 s without guests; `/v1/health` answered in
+  0.05 s at most. The run does not check the limits at their bounds or the order of the queue. The access matrix (no key, a wrong value, a key, an account, an administrator) matched decisions
+  220 and 248. After the author installed the `real_ip` block in staging's nginx: a check from the Mac and a check
+  from the staging host itself, both through Cloudflare, got two guest names in the service log; `X-Real-IP` and
+  `X-Forwarded-For` forged through Cloudflare, and `CF-Connecting-IP` and `X-Real-IP` forged on the host's own
+  address past Cloudflare, left the Mac's name; Cloudflare itself answers 403 to a forged `CF-Connecting-IP`. The host
+  takes connections past Cloudflare. Postponed: the assistant tab under `refused` and `/v1/llm` with a real model
+  wait for the provider keys on staging.
 
 ## Deployments
 
@@ -453,6 +466,10 @@ Server and core:
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
 
 - Guest checks: write `checks_per_day = 500` into `[guest]` where guests are turned on (decision 246).
+- A guest whose 40 builds of the day are used up gets 429 on `/v1/build` also for a ready build: the day count is
+  looked at before the cache (`api.py`, the `build` handler), while a check from a ready build is answered (decision
+  234). Decision 220 says a cache hit is not counted, not that it is answered; read in the code on 2026-12-23, not
+  tried. The author chooses whether an example must still open after the limit.
 - Staging (decision 208): the first deployment, nginx with the visitor's address behind Cloudflare
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the
