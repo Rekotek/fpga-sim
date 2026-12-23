@@ -991,7 +991,7 @@ def test_дневной_лимит_считает_оценку_запроса(ma
 def test_лимиты_по_умолчанию_пропускают_обычный_и_самый_большой_запрос(make_env: Any) -> None:  # noqa: ANN401
     env = assistant_env(make_env)
     assert ask(env, QUESTION).status_code == 200
-    # The largest body the server reads (1 MB) is estimated below the day of one key or account.
+    # A body of text at the 1 MB cap is estimated below the day of one key or account.
     limits = env.settings.limits
     assert 1024 * 1024 // 3 + 16_000 <= limits.assistant_tokens_per_day <= limits.assistant_tokens_per_day_total
 
