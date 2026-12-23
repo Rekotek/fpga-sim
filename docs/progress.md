@@ -183,7 +183,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   request). Checked: `make check`; over HTTP an account at the quota does not delay the `sync` of another
   account (median 4–22 ms; the first version, which summed the records per request, gave 500 to the other
   account when the per-minute limit was lifted).
-  Needs `make deploy-server` and `make deploy-web` (the dictionaries). Postponed: "Open: deferred", Projects on
+  Deployed. Postponed: "Open: deferred", Projects on
   the server.
 
 - **2026-12-10. The job queue** (decision 228, a finding of the security check): owners that keep a backlog
@@ -192,7 +192,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   section 8.5. Reviewed by a second agent (Codex): the waited count and the wording of the rules fixed.
   Checked: `make check`; a model of the queue with two, three and five loading owners and with one owner of
   93 s testbenches serves another owner 8 times of 8 (the earlier queue: 0 of 8 and refusals). Not checked in
-  a browser: no visible element changed. Needs `make deploy-server`.
+  a browser: no visible element changed. Deployed.
 - **2026-12-10.** The texts of the two refusals of decisions 227 and 228 checked in a browser
   (`e2e/tests/limits.spec.ts`: the server answer is replaced, the test reads the sync error and the build
   status line); decisions 227 and 228 name the conditions of the measurement and what a shared key shares.
@@ -201,7 +201,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   taken only as the answer to the tool calls of the assistant turn before them, as strings of at most 64,000
   characters. Reviewed by a second agent (Codex): two defects of the new check fixed (the type of a text block
   was not compared; a tool name that is not a string gave 500). Checked: `make check`; the end-to-end test of
-  the assistant runs a conversation with tools in a browser against the new check. Needs `make deploy-server`.
+  the assistant runs a conversation with tools in a browser against the new check. Deployed.
   Postponed: "Open: deferred", The assistant.
 
 - **2026-12-10. The link with a key** (decision 230, a finding of the security check): a value from a `#key=…`
@@ -216,7 +216,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-11. The spend of the models** (decision 232, a finding of the security check): a call of the
   assistant or of the lab's model is written into `usage.db` at its estimate before the call and counted toward
   the daily limits while it runs; without the record there is no call; a call that may have been paid without an
-  answer (the 100 s wait) stays counted at the estimate. Needs `make deploy-server`. Not checked: the real model
+  answer (the 100 s wait) stays counted at the estimate. Deployed. Not checked: the real model
   (the tests use the scripted ones); whether the model service bills an error answer or a cut request.
 
 - **2026-12-11. Smaller items of the security check** (decision 233): the build files are
@@ -225,36 +225,41 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   `make deploy-server` and `make deploy-web`.
 - **2026-12-16. The guest class** (decision 234, a finding of the security check): one guest has at most two jobs
   running and waiting; guest checks that took a job have a day limit of 100. Guests stay off on production. Not
-  done: a shorter time budget for a guest check (the budget is set by the operation; the number needs a measure). Needs `make deploy-server`.
+  done: a shorter time budget for a guest check (the budget is set by the operation; the number needs a measure). Deployed.
 - **2026-12-16. The guest's name** (decision 235, a finding of the security check): a keyed hash of the address with
-  a key made at start, so the log does not give the address back. Needs `make deploy-server`.
+  a key made at start, so the log does not give the address back. Deployed.
 - **2026-12-16. The bridge folder** (decision 236, a finding of the security check): `/bridge/*` gets the site's
   content policy without `frame-ancestors` and its own `404.html`; a detach and its new value stand in one block
-  of `_headers` (the sandbox worker's too). Needs `make deploy-web`, then the two `curl` checks of the decision.
+  of `_headers` (the sandbox worker's too). Deployed; the two `curl` checks of the decision are not recorded as run.
 - **2026-12-16. The visitor's key route** (decision 237, a finding of the security check): the lab's
   page refuses every request to this site's `/v1/llm` for a visitor the build server does not serve, so their own
-  key never goes there by any path of the runtime. Needs `make deploy-web`.
+  key never goes there by any path of the runtime. Deployed.
 - **2026-12-21. The rest of the security check** (decisions 238–242), by the author's choice of 2026-12-21: C code in a
   design is refused by the Verilator tree; the lab limits actions per message, shows the whole edit and the address of a
   link; a share by address inside a lab key; the log keeps only logins of accounts; a separate process with the Docker
-  socket starts the jobs. Needs `make deploy-server` and `make deploy-web`. Order: the host's nginx by `deploy/nginx-build.conf.example` first, then the server.
+  socket starts the jobs. Deployed 2026-12-22.
   Push after the deployment: the decisions name what the older release lacks, and the repository is public.
 - **2026-12-23. The guest entry in the interface** (decision 243, hackathon): the button "Continue without signing in"
   in the sign-in form when the server takes guests. Production shows no button until `[guest]` is turned on there.
   Sign-out reloads the page when the lab's chat was started, so the chat does not keep the key.
-  Needs `make deploy-server` (the reasons of the day limits) and `make deploy-web`.
+  Deployed 2026-12-23.
 - **2026-12-23. The warm-up and the guests' day in the log** (decision 244): `make warm`, the log line `guest-day`.
-  Needs `make deploy-server`.
+  Deployed 2026-12-23.
 - **2026-12-23. The demo site "Verilog tutor"** (decision 245): another site whose agent has the lab build and measure the
   visitor's code. Needs `make deploy-caller` with `FPGASIM_CALLER_PROJECT`, `FPGASIM_LAB_CALLERS` and guests on.
+- **2026-12-23. The guest's day of checks is 500 on a server that takes guests** (decision 246, the author's choice):
+  a setting of `[guest]`, the code default stays 100. Not set anywhere yet: guests are off on production, and staging
+  has no deployment.
 
 ## Deployments
 
-Now (checked 2026-12-22): build server `20261222-1003-857c998` and static files `20261222-1014-857c998` (decisions
-238–242; the label is UTC time). `make e2e-prod`: 39 of 39. On the VPS: the containers `api` and `launcher` run, `api`
-has no Docker socket, `launcher` has no network; the trial job of the deployment passed. The nginx vhost has the
-`real_ip` block: a request through Cloudflare is logged with the visitor's address. `/v1/health` answers
-`"guest": false`. The rollback target is `20261216-2059-47d1318`, which runs with `deploy/compose.before-launcher.yaml`.
+Now (checked 2026-12-23): build server `20261223-1104-8faf4c0` and static files `20261223-1106-8faf4c0` (decisions
+243–245; the label is UTC time). `make e2e-prod`: 39 of 39. The warm-up of the deployment built 8 examples, found 35
+ready, 0 failures. On the VPS: the containers `api` and `launcher` run on this release. `/v1/health` answers
+`"guest": false`; without a key `/v1/llm/chat/completions`, `/v1/assistant` and `/v1/build` answer 401. The release
+before it in the list is `20261222-1003-857c998` (decisions 238–242, with the launcher; then checked: `api` has no
+Docker socket, `launcher` has no network, the nginx vhost has the `real_ip` block). The older `20261216-2059-47d1318`
+runs with `deploy/compose.before-launcher.yaml`.
 Not checked on production: the lab with a real model, a question to the assistant, a restart of the launcher during a
 job. Not checked since decision 222: a testbench that waited in the queue up to 60 s and then ran 90 s answers after the
 100 s Cloudflare timeout, with a gateway error instead of `TB_TIMEOUT`.
@@ -431,8 +436,7 @@ Server and core:
 
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
 
-- Guest checks: 100 a day (`checks_per_day`) can run out in one working session now that the editor sends them
-  (decision 243); the author chooses the number before guests are turned on.
+- Guest checks: write `checks_per_day = 500` into `[guest]` where guests are turned on (decision 246).
 - Staging (decision 208): the first deployment, nginx with the visitor's address behind Cloudflare
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the

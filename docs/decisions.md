@@ -330,6 +330,7 @@ starts with a pointer to a later decision.
 - 243. A guest entry in the interface: a button in the sign-in form when the server takes guests
 - 244. The examples are built after a deployment; the log gets a daily summary of guests
 - 245. The demo site "Verilog tutor" calls the lab from another origin
+- 246. A guest gets 500 checks a day on a server that takes guests
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5186,3 +5187,17 @@ without an account the sign-in form only, though the server can build for guests
   2 Hz, the corrected one 1 Hz, nothing reaches the lab before the card is answered or after "Decline", and the skill's
   `check_partner.mjs` accepts the lab for this origin. Not checked: a real model, and the two sites on Pages.
 - **Needs** guests on (decision 220) and the site's address in `FPGASIM_LAB_CALLERS`.
+
+### 246. A guest gets 500 checks a day on a server that takes guests
+
+2026-12-23. The author's choice; the question is in decision 243.
+
+- **The number.** `[guest] checks_per_day = 500` in `/etc/fpgasim/config.toml` of a server where guests are on. The
+  editor sends a check after each pause in typing, so the default of 100 can end inside one lesson, and the checks then
+  stop without a visible reason.
+- **The code default stays 100** (decision 234): a server whose operator did not choose a number keeps the smaller one.
+  The other guest limits do not change: 30 checks a minute, 40 builds a day, one guest job at a time.
+- **The cost** is processor time only: a guest reaches no model (`/v1/assistant` and `/v1/llm` refuse a guest).
+- **Not done:** the line is not on any server. Staging gets it with its first deployment, production after the load
+  run there.
+
