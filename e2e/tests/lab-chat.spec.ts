@@ -673,3 +673,126 @@ test("поздний отказ старой вкладке не стирает 
   expect(await sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
   await old.close();
 });
+
+// A tab that hears nothing from the other tabs, as one the browser put to sleep.
+const deaf = (tab: Page) =>
+  tab.addInitScript(() => {
+    window.addEventListener("storage", (event) => {
+      event.stopImmediatePropagation();
+    });
+  });
+
+// Holds the tab's /v1/info at the server; the returned function lets the held requests go on.
+async function holdInfo(tab: Page): Promise<() => Promise<void>> {
+  const held: (() => Promise<void>)[] = [];
+  let open = false;
+  await tab.route("**/v1/info", (route) => {
+    if (open) void route.continue();
+    else held.push(() => route.continue());
+  });
+  return async () => {
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    open = true;
+    for (const go of held) await go();
+  };
+}
+
+test("запоздалое согласие сервера на прежний сохранённый вход не возвращает его поверх входа следующего", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const first = await freshUser(request, "labkey");
+  const second = await freshUser(request, "labkey");
+  await openAs(page, first);
+  // The first account's token stays good at the server: its late check is answered with 200.
+  await page.route("**/v1/auth/logout", (route) => route.abort());
+  // A sleeping tab starts with the first account's saved session; the server's answer to its check is late.
+  const old = await page.context().newPage();
+  await deaf(old);
+  const release = await holdInfo(old);
+  await old.goto("/?debug=1");
+  await signOut(page);
+  await signIn(page, second.login, second.password);
+  await plantSetup(page);
+  const session = await page.evaluate(() => localStorage.getItem("fpgasim.session"));
+  await release();
+  // The old tab follows what is saved now; the second account's session and setup stay.
+  await expect.poll(async () => (await sim(old, (api) => api.account())).login).toBe(second.login);
+  expect(await page.evaluate(() => localStorage.getItem("fpgasim.session"))).toBe(session);
+  expect(await sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
+  await old.close();
+});
+
+test("выход в другой вкладке отменяет проверку входа, которая ещё ждёт ответа", async ({ page, request }) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  await page.route("**/v1/auth/logout", (route) => route.abort());
+  const old = await page.context().newPage();
+  const release = await holdInfo(old);
+  await old.goto("/?debug=1");
+  await signOut(page);
+  await expect(old.getByTestId("login-form")).toBeVisible();
+  await release();
+  await old.waitForTimeout(1000);
+  await expect(old.getByTestId("login-form")).toBeVisible();
+  expect((await sim(old, (api) => api.account())).kind).toBe("none");
+  expect(await page.evaluate(() => localStorage.getItem("fpgasim.session"))).toBeNull();
+  await old.close();
+});
+
+test("запоздалый «Выйти» в старой вкладке не стирает вход и настройку провайдера следующего посетителя", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const first = await freshUser(request, "labkey");
+  const second = await freshUser(request, "labkey");
+  await openAs(page, first);
+  const old = await page.context().newPage();
+  await deaf(old);
+  await old.goto("/?debug=1");
+  await expect(old.getByTestId("example-menu")).toBeVisible();
+  await signOut(page);
+  await signIn(page, second.login, second.password);
+  await plantSetup(page);
+  const session = await page.evaluate(() => localStorage.getItem("fpgasim.session"));
+  // The old tab still shows the first account, and "Sign out" is pressed there.
+  await signOut(old);
+  expect(await page.evaluate(() => localStorage.getItem("fpgasim.session"))).toBe(session);
+  expect(await page.evaluate(() => localStorage.getItem("fpgasim.login"))).toBe(second.login);
+  expect(await sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
+  await page.reload();
+  await expect.poll(async () => (await sim(page, (api) => api.account())).login).toBe(second.login);
+  await old.close();
+});
+
+test("та же запись вышла и вошла в другой вкладке: «Выйти» в старой вкладке кончает её вход", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  const old = await page.context().newPage();
+  await deaf(old);
+  await old.goto("/?debug=1");
+  await expect(old.getByTestId("example-menu")).toBeVisible();
+  // The same account signs out and in again in the first tab: the saved session has a new token.
+  const before = await page.evaluate(() => localStorage.getItem("fpgasim.session"));
+  await signOut(page);
+  await signIn(page, user.login, user.password);
+  expect(await page.evaluate(() => localStorage.getItem("fpgasim.session"))).not.toBe(before);
+  await plantSetup(page);
+  // "Sign out" in the old tab is that person's sign-out: nothing of the sign-in stays in the browser.
+  await signOut(old);
+  expect(await old.evaluate(() => localStorage.getItem("fpgasim.session"))).toBeNull();
+  expect(await old.evaluate(() => localStorage.getItem("fpgasim.login"))).toBeNull();
+  await expectNoOwnKey(old);
+  await old.close();
+});
