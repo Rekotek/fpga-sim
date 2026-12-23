@@ -1057,8 +1057,11 @@ export async function signOut(own: BuildClient | null = client): Promise<void> {
   const server = client;
   const access = get().access;
   // Another tab may have signed out and signed someone else in while this one slept: the saved sign-in data and
-  // the provider key are theirs then, and only this page's sign-in ends (decision 247).
-  const mine = savedIsMine(server);
+  // the provider key are theirs then, and only this page's sign-in ends (decision 247). Whose it is goes by the
+  // person, not by the token: the same account with a new token (it signed out and in again in another tab) is
+  // still the one who signs out here, and nothing of the sign-in stays.
+  const saved = savedSignIn();
+  const mine = saved === null || saved === signedInAs();
   stopSync();
   client = null;
   lastCredential = null;
@@ -1123,19 +1126,6 @@ function savedSignIn(): string | null {
   const key = loadKey();
   if (key !== null) return `key:${key}`;
   return loadGuest() ? "guest" : null;
-}
-
-// The saved sign-in data is this page's own: nothing is saved, or the saved token is the one this page holds (in
-// its client, or in the check that has not been answered yet).
-function savedIsMine(server: BuildClient | null): boolean {
-  const pending = lastCredential !== null && lastCredential.kind !== "guest" ? lastCredential.token : null;
-  const token = server?.token ?? pending;
-  const session = loadSession();
-  if (session) return token !== null && session.token === token;
-  const key = loadKey();
-  if (key !== null) return token !== null && key === token;
-  if (!loadGuest()) return true;
-  return get().access.kind === "guest" || lastCredential?.kind === "guest";
 }
 
 // Another tab signed someone else in: this page's sign-in is not the saved one any more. The page starts anew and

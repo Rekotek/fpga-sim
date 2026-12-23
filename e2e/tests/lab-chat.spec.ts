@@ -770,3 +770,29 @@ test("запоздалый «Выйти» в старой вкладке не с
   await expect.poll(async () => (await sim(page, (api) => api.account())).login).toBe(second.login);
   await old.close();
 });
+
+test("та же запись вышла и вошла в другой вкладке: «Выйти» в старой вкладке кончает её вход", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  const old = await page.context().newPage();
+  await deaf(old);
+  await old.goto("/?debug=1");
+  await expect(old.getByTestId("example-menu")).toBeVisible();
+  // The same account signs out and in again in the first tab: the saved session has a new token.
+  const before = await page.evaluate(() => localStorage.getItem("fpgasim.session"));
+  await signOut(page);
+  await signIn(page, user.login, user.password);
+  expect(await page.evaluate(() => localStorage.getItem("fpgasim.session"))).not.toBe(before);
+  await plantSetup(page);
+  // "Sign out" in the old tab is that person's sign-out: nothing of the sign-in stays in the browser.
+  await signOut(old);
+  expect(await old.evaluate(() => localStorage.getItem("fpgasim.session"))).toBeNull();
+  expect(await old.evaluate(() => localStorage.getItem("fpgasim.login"))).toBeNull();
+  await expectNoOwnKey(old);
+  await old.close();
+});
