@@ -55,7 +55,8 @@ async function boot(chat: HTMLDivElement): Promise<void> {
     // The chat asks /v1/info itself with the current credential: the state's copy may not have arrived yet, and a
     // sign-in by password does not renew it.
     const current = serverClient();
-    const allowed = current ? (await current.info().catch(() => null))?.llm?.allowed === true : false;
+    // A guest has no credential, and /v1/info refuses a request without one.
+    const allowed = current?.token ? (await current.info().catch(() => null))?.llm?.allowed === true : false;
     const client = allowed ? current : null;
     labChat.served = client !== null;
     // site.js is a file of the site, not of the bundle (decision 218): the browser loads it by its address.
@@ -64,7 +65,7 @@ async function boot(chat: HTMLDivElement): Promise<void> {
     const engine = await mount.AssistantMount.start({
       mount: app,
       status,
-      ...(client ? { byokKey: client.token, router: `${BUILD_URL}/v1/llm` } : {}),
+      ...(client?.token ? { byokKey: client.token, router: `${BUILD_URL}/v1/llm` } : {}),
     });
     labChat.state = engine ? "ready" : "failed";
     if (!engine) labChat.error = status.textContent;

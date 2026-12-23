@@ -17,8 +17,10 @@ export type AuthStatus = "missing" | "checking" | "ok" | "unreachable";
 // A sign-in refusal that the sign-in form shows.
 export type AuthProblem = "badCredentials" | "locked" | "keyRejected" | "unreachable" | "failed" | null;
 
-// The sign-in in effect: by access key (owner is the key owner's name) or by account session.
-export type Access = { kind: "none" } | { kind: "key"; owner: string } | { kind: "session"; user: Account };
+// The sign-in in effect: by access key (owner is the key owner's name), by account session or none by choice (a guest,
+// decision 243).
+export type Access =
+  { kind: "none" } | { kind: "guest" } | { kind: "key"; owner: string } | { kind: "session"; user: Account };
 
 // A screen without an open project: "Projects" or "Users" (section 5.6).
 export type Screen = "projects" | "users";
@@ -147,6 +149,7 @@ export interface AppState {
   usersError: string | null; // refusal of the last read of the user list
   owner: string | null;
   serverOk: boolean | null;
+  guestOffered: boolean; // the server builds without an account (/v1/health, decision 243): the sign-in form offers it
   assistant: { enabled: boolean; model: string | null } | null; // from /v1/info (decision 175); null: unknown
   projects: ProjectRecord[];
   project: ProjectRecord | null;
@@ -203,6 +206,7 @@ export const useApp = create<AppState>(() => ({
   authStatus: "checking",
   authProblem: null,
   authText: null,
+  guestOffered: false,
   access: { kind: "none" },
   pendingLogin: null,
   sessionExpired: false,

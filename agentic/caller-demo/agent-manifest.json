@@ -1,0 +1,80 @@
+{
+  "brand": "Verilog tutor",
+  "networks": [
+    {
+      "name": "verilog_tutor",
+      "front_man": "verilog_tutor",
+      "hocon": "./verilog_tutor.network.json",
+      "description": "A Verilog tutor that explains small exercises and has the FPGA SIM lab, another agentic website, build and simulate the visitor's code.",
+      "tags": [
+        "agentified-website",
+        "verilog",
+        "fpga"
+      ],
+      "sample_queries": [
+        "What is wrong with my code?",
+        "Ask the lab whether LED 0 blinks at 1 Hz.",
+        "Fix the mistake, then check it in the lab again.",
+        "Can you program my real board?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [
+    "__LAB_ORIGIN__"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls the partner site in allowed_peers after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "verilog_tutor",
+    "front_man": "verilog_tutor",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1b5e54"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "verilog_tutor",
+        "front_man": "verilog_tutor",
+        "aliases": [
+          "verilog_tutor"
+        ],
+        "url": "verilog_tutor"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "read_exercise",
+      "open_exercise",
+      "write_code"
+    ]
+  }
+}

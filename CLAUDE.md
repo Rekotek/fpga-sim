@@ -29,7 +29,8 @@ Version 1 is complete: the stages of spec section 12 are done. Work now follows 
    `make deploy-web`; a change in `core/` or `server/` after `make deploy-server`. A change in `boards/`
    needs both deployments: the interface and the server (it is in the image) both read the board file.
    A change in `core/` needs a new `core/VERSION`: otherwise the server serves the build cache made with
-   the old core. After a deployment run `make e2e-prod`. Deployment, merge and push happen only on the
+   the old core. The demo site that calls the lab, `agentic/caller-demo/`, has its own `make deploy-caller` (decision 245).
+   After a deployment run `make e2e-prod`. Deployment, merge and push happen only on the
    author's command.
 
 ## Do not

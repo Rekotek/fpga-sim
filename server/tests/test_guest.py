@@ -96,6 +96,7 @@ def test_суточный_лимит_гостя_не_считает_сборки
     assert as_guest(env, "build", "203.0.113.9").status_code == 200  # a cache hit is not counted
     over = as_guest(env, "build")
     assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
+    assert over.json()["error"]["args"] == {"reason": "guestBuilds"}  # not "wait a minute" (decision 243)
 
 
 def test_суточный_лимит_проверок_гостя(test_root: Path) -> None:
@@ -103,6 +104,7 @@ def test_суточный_лимит_проверок_гостя(test_root: Path
     assert as_guest(env, "check").status_code == 200  # the check ran a job: it is counted
     over = as_guest(env, "check")
     assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
+    assert over.json()["error"]["args"] == {"reason": "guestChecks"}
     assert as_guest(env, "check", "203.0.113.9").status_code == 200  # another guest has its own count
     assert env.client.post("/v1/check", json=load_project(PROJECT), headers=env.auth).status_code == 200
 
@@ -128,6 +130,24 @@ def test_задание_гостя_после_полуночи_считаетс�
     service.guest_day, service.guest_jobs = "2000-01-01", {"check:guest:x": 5}
     service.guest_day_add("guest:x", "check")
     assert service.guest_day != "2000-01-01" and service.guest_jobs == {"check:guest:x": 1}
+
+
+def test_сводка_гостей_за_день(test_root: Path) -> None:
+    """The summary (decision 244) comes when the day changes; a day without guests gives no line."""
+    env = guest_env(test_root, builds_per_day=1)
+    service = env.app.state.service
+    assert as_guest(env, "build").status_code == 200
+    assert as_guest(env, "build", "203.0.113.9").json()["cached"] is True
+    assert as_guest(env, "build").status_code == 429
+    assert env.client.post("/v1/build", json=load_project(PROJECT), headers=env.auth).status_code == 200
+    service.guest_day = "2000-01-01"
+    service.guest_today()
+    service.guest_day = "2000-01-02"
+    service.guest_today()
+    lines = [r for r in env.log if r["op"] == "guest-day"]
+    assert [{k: v for k, v in r.items() if k != "time"} for r in lines] == [
+        {"op": "guest-day", "day": "2000-01-01", "guests": 2, "builds": 1, "checks": 0, "cached": 1, "refused": 1}
+    ]
 
 
 def test_проект_гостя_меньше(test_root: Path) -> None:

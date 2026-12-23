@@ -349,6 +349,10 @@ class Service:
         # the day in guest_day.
         self.guest_day = ""
         self.guest_jobs: dict[str, int] = {}
+        # For the day's summary in the log (decision 244): who came, answers from a ready build, refusals.
+        self.guest_seen: set[str] = set()
+        self.guest_cached = 0
+        self.guest_refused = 0
         self._inflight: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._purged_day: dict[str, str] = {}  # the day (UTC) each daily cleanup last ran without a failure
         # The assistant (decision 175): None when it is off or has no key; tests put a fake model here.
@@ -448,23 +452,52 @@ class Service:
             raise ApiError(429, "RATE_LIMITED", "Слишком много запросов за минуту, подождите")
         recent.append(now)
 
-    def _guest_today(self) -> None:
+    def guest_today(self) -> None:
         day = datetime.now(UTC).strftime("%Y-%m-%d")
         if day != self.guest_day:
+            self.guest_summary()
             self.guest_day, self.guest_jobs = day, {}
+
+    def guest_note(self, record: dict[str, Any]) -> None:
+        """Counts a finished guest request for the day's summary."""
+        self.guest_today()
+        self.guest_seen.add(record["owner"])
+        self.guest_cached += record["cached"] is True
+        self.guest_refused += record["result"] in ("RATE_LIMITED", "BUSY")
+
+    def guest_summary(self) -> None:
+        """One log line about the guests of the day (decision 244); a day without guests gives none. The service
+        writes it when the day changes and when it stops, so a day with a restart has two lines to add up.
+        Builds and checks count as for the day's limit: a guest who joins a running build of another counts too."""
+        if self.guest_seen:
+            jobs = self.guest_jobs.items()
+            self.log(
+                {
+                    "time": datetime.now(UTC).isoformat(timespec="milliseconds"),
+                    "op": "guest-day",
+                    "day": self.guest_day,
+                    "guests": len(self.guest_seen),
+                    "builds": sum(n for name, n in jobs if name.startswith("build:")),
+                    "checks": sum(n for name, n in jobs if name.startswith("check:")),
+                    "cached": self.guest_cached,
+                    "refused": self.guest_refused,
+                }
+            )
+        self.guest_seen, self.guest_cached, self.guest_refused = set(), 0, 0
 
     def guest_day_check(self, owner: str, op: str = "build") -> None:
         """429 when a guest has used its builds or checks of the UTC day (decisions 220, 234)."""
-        self._guest_today()
+        self.guest_today()
         guests = self.settings.guest
         limit = guests.checks_per_day if op == "check" else guests.builds_per_day
         if self.guest_jobs.get(f"{op}:{owner}", 0) >= limit:
             what = "Проверки" if op == "check" else "Сборки"
             text = f"{what} без входа на сегодня кончились, войдите или подождите до завтра"
-            raise ApiError(429, "RATE_LIMITED", text)
+            reason = "guestChecks" if op == "check" else "guestBuilds"
+            raise ApiError(429, "RATE_LIMITED", text, reason=reason)
 
     def guest_day_add(self, owner: str, op: str = "build") -> None:
-        self._guest_today()  # a job let in before midnight and ended after it counts in the new day
+        self.guest_today()  # a job let in before midnight and ended after it counts in the new day
         key = f"{op}:{owner}"
         self.guest_jobs[key] = self.guest_jobs.get(key, 0) + 1
 
@@ -1027,6 +1060,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
     async def maintenance_loop() -> None:
         """Background tasks inside the service process, without cron: a check every hour, the work once a day."""
         while True:
+            service.guest_today()  # a day that ended without a new guest request gets its summary too
             try:
                 for record in await asyncio.to_thread(service.maintenance):
                     service.log(record)
@@ -1043,6 +1077,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+            service.guest_summary()
 
     app = FastAPI(title="FPGA SIM build server", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.service = service
@@ -1132,6 +1167,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             record["keysError"] = service.keys.error
         record["durationMs"] = round((time.monotonic() - started) * 1000)
         service.log(record)
+        if record["auth"] == "guest" and op in ("build", "check"):
+            service.guest_note(record)
         return response
 
     @app.get("/v1/health")

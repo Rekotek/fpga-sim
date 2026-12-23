@@ -319,6 +319,16 @@ includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for e
 `deploy/cloudflare-real-ip.sh > cloudflare-real-ip.conf` and run it again when Cloudflare changes the ranges. Turn guests on first
 on the staging server, and on production only after the load run there.
 
+After a deployment build the examples once, so that a guest's first build of them takes no job (decision 244);
+`make deploy-server` does it itself when `FPGASIM_KEY` is set:
+
+```
+FPGASIM_KEY="$(security find-generic-password -s fpgasim-e2e-prod -w)" make warm
+```
+
+The log line `guest-day` has the number of guests, builds, checks, cache answers and refusals of a day. The service
+writes it when the day changes and when it stops: a day with a restart has several lines, a day without guests none.
+
 ## Checking a build on the VPS
 
 The key is passed through an environment variable. It stays out of the shell history if the command

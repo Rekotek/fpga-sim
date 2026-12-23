@@ -10,6 +10,11 @@
 // Each example is built and run in the visibility modes all, ports and selected. Mode selected gets up to two
 // wires or registers from the signal list of mode all (decision 206). Each testbench of the project then runs through
 // the server, and its output must contain the text given in the testbenches field of expect.json (decision 207).
+//
+//   node tools/headless/run.mjs --warm [--server …] [--key …]
+//
+// Fills the build cache after a deployment (decision 244): each example and lesson of the interface is built once
+// with the request the interface sends, so a guest's first build of it takes no job. Nothing is run.
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,10 +28,12 @@ function parseArgs(argv) {
     server: process.env.FPGASIM_SERVER ?? "http://localhost:8080",
     key: process.env.FPGASIM_KEY ?? "",
     dirs: [],
+    warm: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--server") args.server = argv[++i];
     else if (argv[i] === "--key") args.key = argv[++i];
+    else if (argv[i] === "--warm") args.warm = true;
     else args.dirs.push(resolve(argv[i]));
   }
   return args;
@@ -42,9 +49,9 @@ async function walk(dir, base = dir) {
   return out.sort();
 }
 
-async function defaultDirs() {
+async function defaultDirs(bases = ["examples", "examples/lessons", "server/tests/projects"]) {
   const dirs = [];
-  for (const base of ["examples", "examples/lessons", "server/tests/projects"]) {
+  for (const base of bases) {
     for (const entry of await readdir(join(ROOT, base), { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const files = await readdir(join(ROOT, base, entry.name));
@@ -306,9 +313,50 @@ function compare(expect, built, result) {
   return problems;
 }
 
+// The build cache after a deployment (--warm). Several builds at a time would take the places of the visitors.
+async function warm(args) {
+  const dirs = args.dirs.length ? args.dirs : await defaultDirs(["examples", "examples/lessons"]);
+  let built = 0;
+  let ready = 0;
+  let failed = 0;
+  for (const dir of dirs) {
+    const name = relative(ROOT, dir);
+    const project = await loadProject(dir);
+    let problem = "";
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await request(`${args.server}/v1/build`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${args.key}`, "Content-Type": "application/json" },
+        // The options of web/src/build/client.ts: the cache key depends on them.
+        body: JSON.stringify({ ...project, options: { visibility: null } }),
+      });
+      // The key's limit per minute or a busy queue: wait and repeat.
+      if ((response.status === 429 || response.status === 503) && attempt < 20) {
+        await new Promise((done) => setTimeout(done, 5000));
+        continue;
+      }
+      if (!response.ok) problem = `сервер ответил ${response.status}: ${await response.text()}`;
+      else {
+        const body = await response.json();
+        if (body.status !== "ok") problem = `сборка: состояние ${body.status}`;
+        else if (body.cached) ready += 1;
+        else built += 1;
+      }
+      break;
+    }
+    if (problem) {
+      failed += 1;
+      console.log(`СБОЙ  ${name}: ${problem}`);
+    }
+  }
+  console.log(`прогрев: собрано ${built}, уже было ${ready}, сбоев ${failed}`);
+  process.exit(failed || dirs.length === 0 ? 1 : 0);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args.key) throw new Error("нужен ключ: --key или переменная FPGASIM_KEY");
+  if (args.warm) return warm(args);
   const dirs = args.dirs.length ? args.dirs : await defaultDirs();
   const boards = new Map();
   let runs = 0;

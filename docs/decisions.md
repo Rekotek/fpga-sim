@@ -325,6 +325,12 @@ starts with a pointer to a later decision.
 - 241. The log of a failed sign-in keeps only the login of an account
 - 242. A separate process with the Docker socket starts the jobs
 
+**2026-12-23. Author's tasks: the hackathon**
+
+- 243. A guest entry in the interface: a button in the sign-in form when the server takes guests
+- 244. The examples are built after a deployment; the log gets a daily summary of guests
+- 245. The demo site "Verilog tutor" calls the lab from another origin
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -5115,3 +5121,68 @@ the separate service.
   `FPGASIM_LAUNCHER` the service starts the containers itself; only the server tests do so.
 - What stays: a service taken over still reads the accounts, the keys and the projects, and can run jobs in the isolated
   container. It no longer gets the host.
+
+## 2026-12-23. Author's tasks: the hackathon
+
+### 243. A guest entry in the interface: a button in the sign-in form when the server takes guests
+
+2026-12-23. The author's choice between a button, a link only and no entry. Until now the page showed a visitor
+without an account the sign-in form only, though the server can build for guests (decision 220).
+
+- **By choice, never by itself.** The form has the button "Continue without signing in" when `/v1/health` answers
+  `"guest": true`. An ended session or a refused key still leads to the form (the reason of decision 220). The
+  dialog of an ended session has no such button: the open project belongs to the account.
+- **The choice is stored** (`fpgasim.guest` in `localStorage`), or a reload would close the open project. It is the
+  last in the order of decision 230; a key, a session and "Sign in" of the guest's menu erase it. At startup
+  `/v1/health` is asked first: a server that takes no guests gives the form and erases the choice, a server that
+  does not answer gives "Retry" and keeps it.
+- **A guest works as with a key**: projects are "nobody's", there is no sync, a sign-in by login takes the projects.
+  No request carries `Authorization`, and `/v1/info` is not asked.
+- **The testbench is closed in the interface too**, with the reason in its tab. The refusal is in `runTestbench`, not
+  only on the button: the lab's `run_testbench` calls it, and the server's 401 would have thrown the guest out to the
+  sign-in form. The assistant tab does not show.
+- **The refusal of a used-up day names the day** (`args.reason` `guestBuilds`, `guestChecks`): the string of
+  `RATE_LIMITED` says to wait a minute.
+- **Sign-out reloads the page when the lab's chat was started.** The chat keeps the key or session it was started with
+  until the page reloads (decision 219). With a guest entry the next visitor of the same page would talk on it.
+  The reload comes before the form, after at most 3 s for the server's answer to the sign-out. After a refused key or
+  session (401) the guest button reloads the page instead. A visitor's own provider key, saved in the chat's settings,
+  stays in the browser as those settings say: the next visitor of the browser can use it ("Open: deferred").
+- **A premise of decision 234 no longer holds**: it says that no client sends a guest check. The editor now sends one
+  on each save and after 2 s of idle, so 100 a day can run out in one working session. The checks then stop without
+  a message, as with any refusal of a check; builds go on and give the messages. The number is a setting
+  (`checks_per_day`) and was not changed: it is the author's to choose before guests are turned on.
+
+### 244. The examples are built after a deployment; the log gets a daily summary of guests
+
+2026-12-23. The rest of the hackathon plan's step 6.
+
+- **`make warm`** (`tools/headless/run.mjs --warm`) builds the 11 examples and the lessons of `examples/` once, one at
+  a time, with the same request as the interface (`visibility: null`): the cache key depends on it. A guest's build of
+  an unchanged example is then a cache hit and takes no job. The key is in `FPGASIM_KEY`; `make deploy-server` runs it
+  when the variable is set and otherwise says how. The end-to-end test compares with a build from the interface.
+- **The summary** is a log line `guest-day`: the day (UTC), the number of guests, builds and checks that took a job
+  or joined a running one (as the day's limit counts them),
+  answers from a ready build, refusals (429, 503). It holds no guest names. The service writes it when the day changes
+  and when it stops, so a day with a restart has two lines to add up; a killed process loses its part. The plan said
+  "in the deploy log"; the service log is where the numbers are, and nothing else has to run.
+
+### 245. The demo site "Verilog tutor" calls the lab from another origin
+
+2026-12-23. Plan step 7, section 6.2; decision 213 chose its place, a second Pages project.
+
+- **What it is.** A static page (`agentic/caller-demo/`) with two exercises that have a mistake each. It has no
+  simulator. Its one agent reads the page's code and asks the lab's network, after the visitor agrees on a card; the
+  lab's agent builds the code as a guest through the bridge (`check_design`, decision 221) and returns measured values.
+- **The code goes in the request.** A partner sees neither the chat nor the page, so the agent puts `top.v` and
+  `top.cst` after the question. The card shows the first 140 characters: the question comes first, and the page says that
+  the code goes to the lab. The skill's `partner_rules` ask for a request shorter than 140 characters, so the
+  build warns that ours differ; this is on purpose.
+- **No host names in the repository** (decision 173): `tools/agentic/build-caller.sh` writes the lab's address into a
+  copy and builds the network there. The generated files are not committed, unlike the lab's (decision 212): they
+  depend on the address. `make deploy-caller` deploys the copy to `FPGASIM_CALLER_PROJECT`.
+- **The visitor pays on their own key**, OpenRouter by default. Nothing is stored on a server.
+- **Checked** by `e2e/tests/caller.spec.ts` with scripted models and everything else real: the starting code measures
+  2 Hz, the corrected one 1 Hz, nothing reaches the lab before the card is answered or after "Decline", and the skill's
+  `check_partner.mjs` accepts the lab for this origin. Not checked: a real model, and the two sites on Pages.
+- **Needs** guests on (decision 220) and the site's address in `FPGASIM_LAB_CALLERS`.

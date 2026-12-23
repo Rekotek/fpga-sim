@@ -1269,7 +1269,7 @@ Failed builds are cached too (messages without files), except for failures that 
 | Lab model spend per UTC day | $3 for one allowed key or account, $1 for one visitor address inside a key (decision 240), $10 for the server, at the prices of `server/fpgasim_server/usage.py` (cache reads at their price) |
 | Lab model calls in flight | 6 per key or account, 3 per visitor address inside a key (429 `RATE_LIMITED`), 8 on the server (503 `BUSY`), in their own threads; one attempt of at most 100 s |
 
-| Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds and 100 checks a UTC day that took a job (one answered from the cache is not counted; 429 `RATE_LIMITED`, decision 234); a project of at most 1 MB |
+| Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds and 100 checks a UTC day that took a job (one answered from the cache is not counted; 429 `RATE_LIMITED`, decision 234, with the reason `guestBuilds` or `guestChecks`, decision 243); a project of at most 1 MB |
 | Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; at most 2 running and waiting of one guest, the next one gets 429 `RATE_LIMITED` (decision 234); a freed slot goes to a guest only when no key or account that may run waits (decision 228) |
 
 The "from one key" limits also apply to an account: the count is kept separately for each key and each account (decision 121). The limits for login, session, projects on the server and account operations are in section 3.6 of `docs/tz-accounts.md` and decisions 121 and 127.
@@ -1287,7 +1287,7 @@ The values are in `/etc/fpgasim/config.toml` and are returned in `/v1/info`.
 
 ### 8.7. Log
 
-One JSON line per request: time, the key owner or login (`owner`), the sign-in kind (`auth`: `session`, `key`, `guest` (decision 220; `owner` is then a keyed hash of the address with a key made at start, decision 235; the address is not written) or `null`), operation, `buildId`, cache hit, duration, outcome, project size. Sources are not written to the log. An `assistant` line has `model`, `tokensIn`, `tokensOut`, `cacheRead`, `cacheWrite` and `stopReason`, and for a checked question `guard` (`pass`, the refusal reason or `failed: …`) and `guardScores` (the Jev probabilities); questions, answers and tool results are not written. An `llm` line (decision 216) has the same token fields and `model`; the conversation is not written. A failed `login` line has the visitor's `address` when no account has the login typed (decision 241). The log goes to the container's standard output. The operations of accounts and projects on the server and their fields are in section 3.7 of `docs/tz-accounts.md` and decision 129; the lines of the maintenance task (`trash-purge`, `backup`) are in decision 128. Passwords, session tokens and file contents do not go to the log.
+One JSON line per request: time, the key owner or login (`owner`), the sign-in kind (`auth`: `session`, `key`, `guest` (decision 220; `owner` is then a keyed hash of the address with a key made at start, decision 235; the address is not written) or `null`), operation, `buildId`, cache hit, duration, outcome, project size. Sources are not written to the log. An `assistant` line has `model`, `tokensIn`, `tokensOut`, `cacheRead`, `cacheWrite` and `stopReason`, and for a checked question `guard` (`pass`, the refusal reason or `failed: …`) and `guardScores` (the Jev probabilities); questions, answers and tool results are not written. An `llm` line (decision 216) has the same token fields and `model`; the conversation is not written. A `guest-day` line sums up the guests of a UTC day: `day`, `guests`, `builds`, `checks`, `cached`, `refused` (decision 244). A failed `login` line has the visitor's `address` when no account has the login typed (decision 241). The log goes to the container's standard output. The operations of accounts and projects on the server and their fields are in section 3.7 of `docs/tz-accounts.md` and decision 129; the lines of the maintenance task (`trash-purge`, `backup`) are in decision 128. Passwords, session tokens and file contents do not go to the log.
 
 ## 9. Interface
 
@@ -1367,7 +1367,7 @@ A session that ended while a project is open shows a strip above the workspace (
 - *Pin binding.* A table: port bit, direction, pin (a choice from a list with names and statuses), pull. When a `.cst` is in effect, the table is read-only, with an "Edit .cst" button. An "Export as .cst" button.
 - *Add part.* A list of types from `parts/`, then the choice of pins for the roles and the settings by the schema from the part description. The settings form is built automatically from `settings`.
 - *Project settings.* Board, top module, parameters, macros, design files, binding file, visibility mode.
-- *Sign in.* Login and password, checked through `POST /v1/auth/login`. The key entry form is removed; a key from the `#key=…` link works without an account and does not replace a session (section 5.1 of `docs/tz-accounts.md`, decision 230).
+- *Sign in.* Login and password, checked through `POST /v1/auth/login`. The key entry form is removed; a key from the `#key=…` link works without an account and does not replace a session (section 5.1 of `docs/tz-accounts.md`, decision 230). When `/v1/health` answers `"guest": true`, the form has the button "Continue without signing in" (decision 243).
 - *Change password.* From the account menu (section 5.3 there).
 - *Simulator limitations.* A short list: two signal states (no X and Z); registers without an initial value start at zero; no delays, setup time or hold time; no noise or bounce, except what is turned on in the button settings; bidirectional pins do not work; that a design works here does not guarantee that it will meet the timing on the board.
 
@@ -1452,7 +1452,7 @@ In the development build and with the parameter `?debug=1`, the object `window._
 | `layout()` | Sizes and collapsed state of the workspace areas |
 | `editor()` | The editor state: the open file and unsaved files |
 | `command(msg)` | Sends a control message to the core |
-| `account()` | Sign-in: kind (`none`, `key`, `session`), login, name, role, the "session ended" flag |
+| `account()` | Sign-in: kind (`none`, `guest`, `key`, `session`), login, name, role, the "session ended" flag |
 | `sync()` | Synchronization of the open project: state, refusal text, revision, unsent files, files with a discrepancy; `null` without synchronization |
 | `syncNow()` | Starts synchronization of the list and the open project; the promise completes after the response is parsed |
 | `projects()` | The list of the projects screen: identifier, name, kind, synchronization state |

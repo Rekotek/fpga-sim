@@ -70,6 +70,12 @@ echo "== внешний адрес"
 if curl -fsS --max-time 15 "${URL}/v1/health"; then
     echo
     echo "готово: ${URL}"
+    # A new build image or core empties the cache of examples (decision 244). A failure here does not undo the deployment.
+    if [ -n "${FPGASIM_KEY:-}" ]; then
+        node tools/headless/run.mjs --warm --server "${URL}" || echo "прогрев не удался: повторите make warm" >&2
+    else
+        echo "примеры не прогреты: нет FPGASIM_KEY, запустите make warm с ключом"
+    fi
 else
     echo "сервис на VPS работает, но ${URL} не отвечает: проверьте vhost nginx и сертификат (docs/deploy-server.md)" >&2
     exit 1

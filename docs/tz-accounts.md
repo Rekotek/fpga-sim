@@ -630,12 +630,18 @@ key form:
   (decision 230): a signed-in user who opens a link with a key stays in the account, and switches to
   the key by "Sign out" and the link again.
 - Order at startup: the saved session token; if there is none or the server refused it, the key from
-  the link; otherwise the saved key; otherwise the sign-in form. A browser in which a key was saved
+  the link; otherwise the saved key; otherwise the saved choice to work without signing in (decision 243);
+  otherwise the sign-in form. A browser in which a key was saved
   before this work keeps working with the key until "Sign out" is pressed. A retry after the server
   did not answer runs the same order again.
 - A value from the link that the server did not accept as a key (unknown, or a session token): it is
   not saved. A browser with a saved key goes on with that key; otherwise the sign-in form shows the
   text "The key from the link is not valid".
+- Without signing in (decision 243): when `/v1/health` answers `"guest": true`, the form on the projects
+  screen (not the dialog of section 5.2) has the button "Continue without signing in". The browser stores the
+  choice; a key, a session and "Sign in" of the guest's menu erase it. A guest's projects are unowned, as with
+  a key: they stay in the browser, and a sign-in by login takes them (section 4.2). A server that no longer
+  takes guests gives the sign-in form.
 - The end-to-end test "without a key the key input is shown; a wrong key is rejected with an
   explanation" (`e2e/tests/stage4.spec.ts`) checks the removed form. It is replaced by a test with
   the same intent: without a key and a session the sign-in form is visible; a wrong key from the
@@ -655,7 +661,8 @@ open project is closed, and its local copy stays with the previous account.
 At the top right of the projects screen, instead of the key status line, there is a button with the
 user's name and a menu: "Change password", "Users" (administrator only), "Sign out". The server
 status is shown as before. In key mode the button shows the key owner's name, and the menu has only
-"Sign out".
+"Sign out". For a guest (decision 243) the button shows "Not signed in", and the menu has only "Sign in", which
+leads to the sign-in form.
 
 "Change password": a dialog with the fields "Current password", "New password", "Repeat new
 password".
@@ -729,7 +736,7 @@ The mark of a temporary copy: the field `viewOf?: { login: string; id: string }`
 
 | Method | Returns |
 |---|---|
-| `account()` | The kind of sign-in (`none`, `key`, `session`), login, name, role |
+| `account()` | The kind of sign-in (`none`, `guest`, `key`, `session`), login, name, role |
 | `sync()` | The open project: the state of section 4.5, `rev`, paths of unsent files, paths of files with a conflict, the text of the last refusal; `null` without sync |
 | `syncNow()` | Starts the sync of the list and of the open project; the promise completes after the response is parsed |
 | `users()` | The rows of the table on the "Users" page |

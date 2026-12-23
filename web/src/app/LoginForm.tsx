@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { t } from "../i18n";
-import { retryAuth, signIn } from "./actions";
+import { enterAsGuest, retryAuth, signIn } from "./actions";
 import { Problem } from "./kit";
 import { DialogFrame } from "./Modal";
 import { useApp, type AuthProblem } from "./state";
@@ -24,6 +24,7 @@ function LoginFields({ onDone, framed }: { onDone?: () => void; framed: boolean 
   const status = useApp((s) => s.authStatus);
   const problem = useApp((s) => s.authProblem);
   const serverText = useApp((s) => s.authText);
+  const guest = useApp((s) => s.guestOffered);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -105,6 +106,21 @@ function LoginFields({ onDone, framed }: { onDone?: () => void; framed: boolean 
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{t("login.hint")}</p>
+      {framed && guest && (
+        <div className="flex flex-col gap-1.5 border-t pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={busy || status === "checking"}
+            onClick={() => void enterAsGuest()}
+            data-testid="login-guest"
+          >
+            {t("login.guest")}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t("login.guestHint")}</p>
+        </div>
+      )}
     </form>
   );
 }
