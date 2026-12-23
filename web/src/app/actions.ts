@@ -264,7 +264,7 @@ async function startSync(account: string): Promise<void> {
         void refreshProjects();
       },
       unauthorized: () => {
-        if (sync === engine) credentialRejected();
+        if (sync === engine) credentialRejected(client);
       },
       // Editor edits that wait for a write reach the store before the reply is parsed.
       before: async (id) => {
@@ -727,7 +727,7 @@ export async function showUserProjects(name: string): Promise<void> {
     const projects = await server.userProjects(name);
     if (get().userProjects?.login === name) set({ userProjects: { login: name, projects, error: null } });
   } catch (e) {
-    const error = failure(e);
+    const error = failure(e, server);
     if (get().userProjects?.login === name) set({ userProjects: { login: name, projects: null, error } });
   }
 }
@@ -751,7 +751,7 @@ export async function viewUserProject(id: string): Promise<string | null> {
     await openProject(copy.id);
     return null;
   } catch (e) {
-    return failure(e);
+    return failure(e, server);
   }
 }
 
@@ -763,7 +763,7 @@ export async function restoreUserProject(id: string): Promise<string | null> {
   try {
     await server.restoreProject(id);
   } catch (e) {
-    return failure(e);
+    return failure(e, server);
   }
   await showUserProjects(name);
   return null;
@@ -841,7 +841,9 @@ async function checkCredential(credential: Credential): Promise<Checked> {
     if (e instanceof ServerError && e.status === 401) {
       lastCredential = null;
       // A value from a link was never saved: what the browser has saved stays (decision 230).
-      if (!fromLink) {
+      // Nor is what another tab saved while the server was answering: it is another sign-in's.
+      const saved = credential.kind === "key" ? loadKey() : (loadSession()?.token ?? null);
+      if (!fromLink && saved === credential.token) {
         if (credential.kind === "key") forgetKey();
         else forgetSession();
         // The sign-in ended, here or while the browser was closed: the next person may be another one (decision 247).
@@ -979,7 +981,15 @@ export async function signIn(name: string, password: string): Promise<boolean> {
     const response = await login(name, password);
     const before = get().access;
     const previous = before.kind === "session" ? before.user.login : get().pendingLogin;
+    // The account replaces another saved sign-in (a guest or a key of another tab), or signs in at the form, where
+    // nothing is saved: the provider key in this browser is not this account's (decision 247). An account that signs
+    // in again under its "Session ended" strip keeps what it saved meanwhile.
+    const identity = `session:${response.user.login}`;
+    const saved = savedSignIn();
+    const replaced = saved !== identity && !(saved === null && signedInAs() === identity);
     saveSession(response.token, response.user.login);
+    // After the sign-in data: another tab reads it when it hears the mark of the erasing, and follows the account.
+    if (replaced) forgetProviderKey();
     client = new BuildClient(response.token);
     lastCredential = { kind: "session", token: response.token };
     const adopted = await (await db()).adoptProjects(response.user.login);
@@ -1074,7 +1084,8 @@ export function signedInAs(): string | null {
   if (access.kind === "guest") return "guest";
   // The server did not answer at startup: the work goes on under the saved sign-in data (visibleAccount), and the
   // retry that succeeds later signs the same person in.
-  if (authStatus !== "unreachable" || !lastCredential) return null;
+  // The same while that retry waits for the answer.
+  if ((authStatus !== "unreachable" && authStatus !== "checking") || !lastCredential) return null;
   if (lastCredential.kind === "session") return `session:${pendingLogin ?? ""}`;
   return lastCredential.kind === "key" ? `key:${lastCredential.token}` : "guest";
 }
@@ -1142,9 +1153,12 @@ function providerKeyErasedElsewhere(): void {
 
 // The server answered 401 to a request: the key or the session no longer works. With an open project
 // work in the browser continues, and a "Session ended" strip appears above the workspace (section 5.2).
-function credentialRejected(): void {
+// server is the client whose request was refused: an answer to a request of an earlier sign-in, which comes after
+// a sign-out and the next sign-in in this page, says nothing about the sign-in of now.
+function credentialRejected(server: BuildClient | null): void {
+  if (server === null || server !== client) return;
   const access = get().access;
-  const token = client?.token ?? null;
+  const token = server.token;
   // The refused sign-in is the saved one. It is not when another tab signed out and someone else signed in there
   // while this tab slept: their saved sign-in and their provider key are not this tab's to erase.
   const session = loadSession();
@@ -1240,8 +1254,8 @@ export function currentAccount(): {
 // ---- Password change and users (sections 5.3 and 5.6) ----
 
 // A server refusal for display in a dialog: the server text, or a general text on a network failure.
-function failure(e: unknown): string {
-  if (e instanceof ServerError && e.status === 401) credentialRejected();
+function failure(e: unknown, server: BuildClient | null): string {
+  if (e instanceof ServerError && e.status === 401) credentialRejected(server);
   if (e instanceof ServerError && e.status > 0 && e.status < 500) return failureText(e);
   return t("account.unreachable");
 }
@@ -1256,7 +1270,7 @@ export async function changeOwnPassword(current: string, next: string): Promise<
   } catch (e) {
     // A wrong current password gives 401 with the code BAD_CREDENTIALS: the session stays valid.
     if (e instanceof ServerError && e.code === "BAD_CREDENTIALS") return t("password.wrongCurrent");
-    return failure(e);
+    return failure(e, server);
   }
 }
 
@@ -1277,7 +1291,7 @@ export async function loadUsers(): Promise<string | null> {
     set({ users: await server.users(), usersError: null });
     return null;
   } catch (e) {
-    const text = failure(e);
+    const text = failure(e, server);
     set({ usersError: text });
     return text;
   }
@@ -1293,7 +1307,7 @@ async function adminAction<T>(work: (server: BuildClient) => Promise<T>): Promis
     await loadUsers();
     return { ok };
   } catch (e) {
-    return { error: failure(e) };
+    return { error: failure(e, server) };
   }
 }
 
@@ -1949,7 +1963,7 @@ export async function build(saveDrafts = true, thenRun = false): Promise<void> {
     set({ build: { ...summary, status: "ok" } });
   } catch (e) {
     if (seq !== buildSeq) return;
-    if (e instanceof ServerError && e.status === 401) credentialRejected();
+    if (e instanceof ServerError && e.status === 401) credentialRejected(server);
     const code = e instanceof ServerError || e instanceof CoreError ? e.code : "UNKNOWN";
     set({ build: { ...NO_BUILD, status: "error", errorCode: code, errorText: failureText(e) } });
   }
@@ -2960,7 +2974,7 @@ export async function runTestbench(): Promise<void> {
     });
   } catch (e) {
     if (seq !== testbenchSeq) return;
-    if (e instanceof ServerError && e.status === 401) credentialRejected();
+    if (e instanceof ServerError && e.status === 401) credentialRejected(server);
     set({ testbench: { ...NO_TESTBENCH, file, ran: file, status: "error", errorText: failureText(e) } });
   }
 }
@@ -2979,7 +2993,7 @@ export async function showTestbenchWave(): Promise<void> {
     }
   } catch (e) {
     if (seq !== testbenchSeq) return;
-    if (e instanceof ServerError && e.status === 401) credentialRejected();
+    if (e instanceof ServerError && e.status === 401) credentialRejected(server);
     // The file is kept on the server for an hour (spec section 8.3): after that a new run is needed.
     const gone = e instanceof ServerError && e.status === 404;
     const text = failureText(e);

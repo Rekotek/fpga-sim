@@ -484,6 +484,116 @@ test("ссылка с ключом на странице без входа: ос
   await page.goto(keyLink);
   await expect.poll(async () => (await sim(page, (api) => api.account())).kind).toBe("key");
   await expectNoOwnKey(page);
+  // Another access key is saved, with a setup of its holder: the link's key replaces it.
+  await page.evaluate(() => {
+    localStorage.setItem("fpgasim.key", "the-previous-visitor's-key");
+  });
+  await plantSetup(page);
+  await page.goto("about:blank");
+  await page.goto(keyLink);
+  await expect.poll(async () => (await sim(page, (api) => api.account())).kind).toBe("key");
+  await expectNoOwnKey(page);
+});
+
+test("вход по логину сменяет сохранённый вход другой вкладки: настройка провайдера стёрта; та же запись её хранит", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  // A tab that stays at the sign-in form while a guest works in another one and saves a setup.
+  const form = await page.context().newPage();
+  await form.goto("/?debug=1");
+  await expect(form.getByTestId("login-form")).toBeVisible();
+  await page.goto("/?debug=1");
+  await page.getByTestId("login-guest").click();
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  await plantSetup(page);
+  // An account signs in through the form: the guest's setup is not theirs, and the guest's tab follows the account.
+  await signIn(form, user.login, user.password);
+  await expectNoOwnKey(form);
+  await expect.poll(async () => (await sim(page, (api) => api.account())).login).toBe(user.login);
+  await form.close();
+  // The session ends while a project is open; the same account signs in under the strip: what it saved meanwhile
+  // stays.
+  await createFromExample(page, "blink3");
+  await page.route("**/v1/build", (route) =>
+    route.fulfill({
+      status: 401,
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { error: { code: "UNAUTHORIZED", message: "" } },
+    }),
+  );
+  await page.getByTestId("build").click();
+  await expect(page.getByTestId("session-banner")).toBeVisible();
+  await page.unroute("**/v1/build");
+  await plantSetup(page);
+  await page.getByTestId("session-login").click();
+  await page.getByTestId("login-name").fill(user.login);
+  await page.getByTestId("login-password").fill(user.password);
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("session-banner")).toHaveCount(0);
+  expect(await sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
+});
+
+test("повтор входа ещё идёт: первое открытие лаборатории страницу не перезагружает", async ({ page, request }) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  await createFromExample(page, "blink3");
+  await page.route("**/v1/**", (route) => route.abort());
+  await page.reload();
+  await expect(page.getByTestId("project-name")).toHaveText("blink3");
+  let loads = 0;
+  page.on("load", () => (loads += 1));
+  // The server takes the retry and does not answer yet.
+  await page.unroute("**/v1/**");
+  await page.route("**/v1/info", () => undefined);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.getByTestId("tab-lab").click();
+  await expect.poll(() => sim(page, (api) => api.labChat().state), { timeout: 30_000 }).toBe("ready");
+  expect(loads).toBe(0);
+});
+
+test("отказ на запрос прежнего входа, пришедший после нового входа в той же вкладке, новый вход не кончает", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const first = await freshUser(request, "labkey");
+  const second = await freshUser(request, "labkey");
+  await openAs(page, first);
+  // The first account's request waits at the server: a change of the password (the answers to a build and to a
+  // testbench of a closed project are dropped anyway).
+  let held: (() => Promise<void>) | null = null;
+  await page.route("**/v1/auth/password", (route) => {
+    held = () =>
+      route.fulfill({
+        status: 401,
+        headers: { "Access-Control-Allow-Origin": "*" },
+        json: { error: { code: "UNAUTHORIZED", message: "" } },
+      });
+  });
+  await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-password").click();
+  await page.getByTestId("password-current").fill(first.password);
+  await page.getByTestId("password-new").fill("new-password-1");
+  await page.getByTestId("password-repeat").fill("new-password-1");
+  await page.getByTestId("password-submit").click();
+  await expect.poll(() => held !== null).toBe(true);
+  await page.keyboard.press("Escape");
+  await signOut(page);
+  await signIn(page, second.login, second.password);
+  await plantSetup(page);
+  // The answer to the old request comes now.
+  await (held as unknown as () => Promise<void>)();
+  await page.waitForTimeout(1000);
+  expect((await sim(page, (api) => api.account())).login).toBe(second.login);
+  expect(await page.evaluate(() => localStorage.getItem("fpgasim.login"))).toBe(second.login);
+  expect(await sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
 });
 
 test("выход в другой вкладке кончает вход и во вкладке без чата: её лаборатория не берёт настройку следующего", async ({
@@ -503,12 +613,11 @@ test("выход в другой вкладке кончает вход и во 
   // The old tab's sign-in ends with it: the strip shows, the work in the browser goes on (section 5.2).
   await expect(old.getByTestId("session-banner")).toBeVisible();
   expect((await sim(old, (api) => api.account())).expired).toBe(true);
-  // The next person signs in in the first tab and saves a setup.
+  // The next person signs in in the first tab and saves a setup: the old tab follows the sign-in that is saved now,
+  // by itself, and holds nothing of the first account to start a chat with.
+  const reloaded = old.waitForEvent("load");
   await signIn(page, second.login, second.password);
   await plantSetup(page);
-  // The old tab does not start a chat on that setup: it follows the sign-in that is saved now.
-  const reloaded = old.waitForEvent("load");
-  await old.getByTestId("tab-lab").click();
   await reloaded;
   await expect.poll(async () => (await sim(old, (api) => api.account())).login).toBe(second.login);
   expect((await sim(old, (api) => api.labChat())).state).toBe("idle");
@@ -551,8 +660,16 @@ test("поздний отказ старой вкладке не стирает 
   expect(await page.evaluate(() => localStorage.getItem("fpgasim.session"))).toBe(session);
   expect(await page.evaluate(() => localStorage.getItem("fpgasim.login"))).toBe(second.login);
   expect(await sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
+  // The old tab does not start a chat on the second account's setup: its lab tab reloads the page into the saved
+  // sign-in.
+  const reloaded = old.waitForEvent("load");
+  await old.getByTestId("tab-lab").click();
+  await reloaded;
+  await expect.poll(async () => (await sim(old, (api) => api.account())).login).toBe(second.login);
+  expect((await sim(old, (api) => api.labChat())).state).toBe("idle");
   // The second account goes on in its tab.
   await page.reload();
   await expect.poll(async () => (await sim(page, (api) => api.account())).login).toBe(second.login);
+  expect(await sim(page, (api) => api.labProvider())).toContain("nsweb-byok-profiles-v1");
   await old.close();
 });
