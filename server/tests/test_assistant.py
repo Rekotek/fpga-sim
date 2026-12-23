@@ -256,7 +256,8 @@ def test_помощник_выключен(make_env: Any) -> None:  # noqa: ANN4
 
 
 def test_дневной_лимит_пользователя(make_env: Any) -> None:  # noqa: ANN401
-    env = assistant_env(make_env, assistant_tokens_per_day=100)
+    # The limit holds exactly one estimate: the first call fits, its 120 real tokens leave no room for a second.
+    env = assistant_env(make_env, assistant_tokens_per_day=estimate_of(QUESTION))
     assert ask(env, QUESTION).status_code == 200
     refused = ask(env, QUESTION)
     assert refused.status_code == 429
@@ -267,7 +268,7 @@ def test_дневной_лимит_пользователя(make_env: Any) -> No
 
 
 def test_общий_дневной_лимит(make_env: Any) -> None:  # noqa: ANN401
-    env = assistant_env(make_env, assistant_tokens_per_day_total=100)
+    env = assistant_env(make_env, assistant_tokens_per_day_total=estimate_of(QUESTION))
     assert ask(env, QUESTION).status_code == 200
     password = env.add_user("ann")
     refused = ask(env, QUESTION, env.login("ann", password))
@@ -900,7 +901,8 @@ def test_без_записи_резерва_модель_не_вызываетс
 
 def test_вызов_в_полёте_виден_лимитам_других(make_env: Any) -> None:  # noqa: ANN401
     """Two requests at once: the second owner is refused by the server's day while the first call still runs."""
-    env = assistant_env(make_env, assistant_tokens_per_day_total=1000)
+    # One estimate fits the server's day, two do not.
+    env = assistant_env(make_env, assistant_tokens_per_day_total=estimate_of(QUESTION) + 1000)
     other = env.login("olya", env.add_user("olya"))
     started, release = threading.Event(), threading.Event()
     real = env.service.model.call
@@ -955,3 +957,86 @@ def test_какой_сбой_вызова_модели_мог_быть_опла�
     ]
     for error, paid in cases:
         assert failure(error, "{}", "связь", "{}").maybe_paid is paid, repr(error)
+
+
+# --- The day limits count the request's own estimate (decision 249) ------------------------------
+
+import uuid  # noqa: E402
+
+from conftest import Env  # noqa: E402
+
+
+@pytest.mark.parametrize("limit", ["assistant_tokens_per_day", "assistant_tokens_per_day_total"])
+def test_дневной_лимит_считает_оценку_запроса(make_env: Any, limit: str) -> None:  # noqa: ANN401
+    estimate = estimate_of(QUESTION)
+    # The first request of the day whose estimate alone is over the limit is refused, and nothing is written.
+    small = assistant_env(make_env, **{limit: estimate - 1})
+    refused = ask(small, QUESTION)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "ASSISTANT_LIMIT")
+    assert small.service.usage.tokens_today_total() == 0 and reserved(small.service.usage) == 0
+    # Spent below the limit, and the estimate does not fit into what is left. For the server's day the spend is
+    # another owner's.
+    env = assistant_env(make_env, **{limit: estimate + 500})
+    spender = "key:tester" if limit == "assistant_tokens_per_day" else "session:other"
+    env.service.usage.add(spender, "fake", Usage(501, 0, 0, 0))
+    refused = ask(env, QUESTION)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "ASSISTANT_LIMIT")
+    assert env.service.usage.tokens_today_total() == 501 and reserved(env.service.usage) == 0
+    # The spend and the estimate together are exactly the limit: the request is served.
+    exact = assistant_env(make_env, **{limit: estimate + 500})
+    exact.service.usage.add(spender, "fake", Usage(500, 0, 0, 0))
+    assert ask(exact, QUESTION).status_code == 200
+
+
+def test_лимиты_по_умолчанию_пропускают_обычный_и_самый_большой_запрос(make_env: Any) -> None:  # noqa: ANN401
+    env = assistant_env(make_env)
+    assert ask(env, QUESTION).status_code == 200
+    # The largest body the server reads (1 MB) is estimated below the day of one key or account.
+    limits = env.settings.limits
+    assert 1024 * 1024 // 3 + 16_000 <= limits.assistant_tokens_per_day <= limits.assistant_tokens_per_day_total
+
+
+# --- A principal refused the assistant (decision 248) --------------------------------------------
+
+
+def refusing_env(test_root: Path) -> Any:  # noqa: ANN401
+    env = Env(test_root / uuid.uuid4().hex[:12], assistant=AssistantSettings(refused=("key:tester",)))
+    env.service.model = FakeModel()
+    return env
+
+
+def test_настройка_отказа_в_помощнике(tmp_path: Path) -> None:
+    assert AssistantSettings().refused == ()
+    config = tmp_path / "config.toml"
+    env = {"FPGASIM_CONFIG": str(config), "FPGASIM_IMAGE": "fpgasim-build:x", "FPGASIM_DATA_DIR": str(tmp_path)}
+    config.write_text('[assistant]\nrefused = ["key:judges", "session:ann"]\n')
+    assert load_settings(env).assistant.refused == ("key:judges", "session:ann")
+    # A bare string would become a tuple of letters and refuse nobody; a name without its kind matches nobody.
+    for wrong in ('"key:judges"', '["judges"]', "[1]"):
+        config.write_text(f"[assistant]\nrefused = {wrong}\n")
+        with pytest.raises(ValueError, match="assistant.refused"):
+            load_settings(env)
+
+
+def test_отказ_в_помощнике_для_названного_ключа(test_root: Path) -> None:
+    env = refusing_env(test_root)
+    calls: list[int] = []
+    real = env.service.model.call
+    env.service.model.call = lambda *a: calls.append(1) or real(*a)
+    env.service.guard = SimpleNamespace(check=lambda *_: calls.append(2) or Verdict(None, {}))
+    refused = ask(env, QUESTION)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "FORBIDDEN")
+    # The refusal comes before the body is read: a body that is not JSON gets the same answer, not 400.
+    broken = env.client.post("/v1/assistant", content=b"{", headers=env.auth)
+    assert broken.status_code == 403
+    assert calls == [] and env.service.usage.tokens_today_total() == 0 and reserved(env.service.usage) == 0
+    # The interface shows a refused key what it shows with the assistant off.
+    assert env.client.get("/v1/info", headers=env.auth).json()["assistant"] == {"enabled": False, "model": None}
+    # The other keys and the accounts keep the assistant.
+    session = env.login("ann", env.add_user("ann"))
+    assert env.client.get("/v1/info", headers=session).json()["assistant"] == {"enabled": True, "model": "fake"}
+    assert ask(env, QUESTION, session).status_code == 200
+    assert calls == [2, 1]
+    # A refused key with the assistant off still gets the refusal, not 503.
+    env.service.model = None
+    assert ask(env, QUESTION).status_code == 403

@@ -21,7 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fpgasim_server.accounts import hash_password, new_password
 from fpgasim_server.api import create_app
-from fpgasim_server.config import GuestSettings, Limits, LlmSettings, Settings
+from fpgasim_server.config import AssistantSettings, GuestSettings, Limits, LlmSettings, Settings
 from fpgasim_server.keys import KeyRecord, hash_key, new_key, write_keys
 
 REPO = Path(__file__).resolve().parents[2]
@@ -63,6 +63,7 @@ class Env:
         limits: Limits | None = None,
         llm: LlmSettings | None = None,
         guest: GuestSettings | None = None,
+        assistant: AssistantSettings | None = None,
     ) -> None:
         self.root = root
         root.mkdir(parents=True)
@@ -84,6 +85,7 @@ class Env:
             share_dir=REPO,
             llm=llm or LlmSettings(),
             guest=guest or GuestSettings(),
+            assistant=assistant or AssistantSettings(),
         )
         self.log: list[dict[str, Any]] = []
         self.app = create_app(self.settings, self.log.append)

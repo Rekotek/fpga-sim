@@ -17,6 +17,7 @@ FPGASIM_CONFIG); what the file lacks comes from the defaults below. Example file
     key_file = "/etc/fpgasim/anthropic.key"
     guard = "jev"
     guard_key_file = "/etc/fpgasim/typesafe.key"
+    refused = ["key:judges"]
 
 The environment variables FPGASIM_IMAGE, FPGASIM_DATA_DIR, FPGASIM_KEYS, FPGASIM_SHARE, FPGASIM_ACCOUNTS
 override the file: Compose and the tests set them. FPGASIM_CORS_ORIGINS (a comma-separated list)
@@ -105,6 +106,10 @@ class AssistantSettings:
 
     guard is the question check before the model call (decision 188): "off", "jev" (TypeSafe Jev) or "fake"
     (the scripted check of the tests). guard_on_failure says what a question gets when Jev does not answer.
+
+    refused are the Principal.limit_id values ("key:judges", "session:<login>") that do not get the assistant
+    (decision 248): a key given to many people would open a paid channel past the lab's limits. They get 403, and
+    /v1/info tells them the assistant is off.
     """
 
     enabled: bool = False
@@ -115,6 +120,7 @@ class AssistantSettings:
     guard_model: str = "jev-1.14.0"
     guard_key_file: Path = Path("/etc/fpgasim/typesafe.key")
     guard_on_failure: str = "block"
+    refused: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -269,6 +275,15 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         raise ValueError(f"{path}: assistant.guard — одно из {sorted(GUARDS)}")
     if assistant.get("guard_on_failure", "block") not in ("block", "pass"):
         raise ValueError(f"{path}: assistant.guard_on_failure — block или pass")
+    if "refused" in assistant:
+        refused = assistant["refused"]
+        # A bare string would become a tuple of letters, and a name without its kind matches nobody: both would
+        # refuse nobody without a word.
+        if not isinstance(refused, list) or not all(
+            isinstance(name, str) and name.startswith(("key:", "session:")) for name in refused
+        ):
+            raise ValueError(f'{path}: assistant.refused — список вида ["key:<имя>", "session:<логин>"]')
+        assistant = {**assistant, "refused": tuple(refused)}
     llm = dict(doc.get("llm", {}))
     if unknown := sorted(set(llm) - {f.name for f in dataclasses.fields(LlmSettings)}):
         raise ValueError(f"{path}: неизвестные настройки llm: {unknown}")
