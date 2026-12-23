@@ -643,7 +643,8 @@ key form:
   a key: they stay in the browser, and a sign-in by login takes them (section 4.2). A server that no longer
   takes guests gives the sign-in form.
 - Other tabs of the same browser (decision 247): "Sign out" in one tab ends the sign-in of the others at
-  once; a tab with an open project of an account gets the bar of section 5.2. A sign-in of someone else
+  once; a tab with an open project of an account gets the bar of section 5.2, and a tab whose agent lab chat was
+  started reloads instead (the chat holds the provider key in memory). A sign-in of someone else
   (another account, a key from a link after a guest or another key) moves the other tabs to that sign-in:
   their pages reload. The visitor's own AI provider key of the agent lab's chat is erased in both cases.
 - The end-to-end test "without a key the key input is shown; a wrong key is rejected with an

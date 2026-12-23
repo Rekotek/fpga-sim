@@ -1488,6 +1488,9 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                 raise ApiError(503, "ASSISTANT_OFF", "Помощник на сервере выключен")
             size = len(json.dumps(messages, ensure_ascii=False).encode())
             estimate = Usage(size // BYTES_PER_TOKEN, MAX_TOKENS, 0, 0)
+            failed = ("ASSISTANT_FAILED", "Помощник не ответил: учёт не записан")
+            # First the counts of a call whose write failed: its estimate may be far over what it cost.
+            service.settle_late(service.usage, *failed)
             service.assistant_allowed(owner, estimate.total)
             if owner in service.assistant_owners:
                 raise ApiError(
@@ -1522,7 +1525,6 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
 
             # The limits are read again and the estimate is written with no await in between: the calls of other
             # owners that started while this request was read are counted (decision 232).
-            failed = ("ASSISTANT_FAILED", "Помощник не ответил: учёт не записан")
             service.settle_late(service.usage, *failed)
             service.assistant_allowed(owner, estimate.total)
             reservation = service.reserve(service.usage, owner, model.name, estimate, *failed)

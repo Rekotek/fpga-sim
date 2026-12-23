@@ -1054,3 +1054,15 @@ def test_незаписанный_расход_дописывается_до_п�
     refused = ask(env, QUESTION)
     assert (refused.status_code, refused.json()["error"]["code"]) == (429, "ASSISTANT_LIMIT")
     assert env.service.unsettled == [] and usage.tokens_today("key:tester") == estimate + 2000
+
+
+def test_незаписанный_расход_меньше_оценки_не_даёт_ложного_отказа(make_env: Any) -> None:  # noqa: ANN401
+    """The estimate of a call whose counts could not be written is far over its cost: the next request is checked
+    after the counts are written, also by the first check of the limits."""
+    estimate = estimate_of(QUESTION)
+    env = assistant_env(make_env, assistant_tokens_per_day=estimate + 5000)
+    usage = env.service.usage
+    late = usage.reserve("key:tester", env.service.model.name, Usage(0, estimate, 0, 0))
+    env.service.unsettled.append((usage, late, "key:tester", ((env.service.model.name, Usage(1000, 0, 0, 0)),)))
+    assert ask(env, QUESTION).status_code == 200
+    assert env.service.unsettled == []
