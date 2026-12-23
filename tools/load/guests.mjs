@@ -4,35 +4,43 @@
 // refusals, 429 RATE_LIMITED and 503 BUSY, and stayed reachable for the others.
 //
 //   node tools/load/guests.mjs --server https://build.example.org [--guests 10] [--edits 1] [--patience 600]
-//                              [--project examples/blink3] [--address-header X-Real-IP] [--key KEY]
+//                              [--project examples/blink3] [--own-addresses] [--key KEY]
 //
 // A guest is an address (decision 220), so a run from one machine through the public address is one guest whatever
 // --guests says: it shows the limits of one guest (two jobs, 30 checks and 3 builds a minute). Many guests need the
-// service's own port, where the address comes in a header that nginx normally writes:
+// service's own port, where the address comes in the header X-Real-IP that nginx normally writes:
 //
 //   ssh -N -L 18090:127.0.0.1:8090 <host> &
-//   node tools/load/guests.mjs --server http://127.0.0.1:18090 --address-header X-Real-IP --guests 10
+//   node tools/load/guests.mjs --server http://127.0.0.1:18090 --own-addresses --guests 10
 //
-// Each guest then gets an address of its own from 198.51.100.0/24 and 203.0.113.0/24 (documentation ranges). The
-// service keeps their counters in memory until the UTC day ends or it restarts.
+// Each guest then gets an address of its own from 10.0.0.0/8, new in every run, so a run does not meet the day
+// counts of an earlier one. The service keeps the counters in memory until the UTC day ends or it restarts. This
+// way goes past nginx and Cloudflare: it does not show that the public address tells guests apart.
 //
-// What one guest does: a check and a build of the unchanged example (after `make warm` both are answered from a ready
-// build and take no job), then --edits times a check and a build of a copy with a new comment, which takes a job. A
-// refusal is waited out (Retry-After, otherwise 5 s) and the request is repeated until --patience seconds have passed
-// for that guest.
+// What one guest does: a check and a build of the unchanged project (after `make warm` both are answered from a ready
+// build and take no job), then --edits times a check and a build of a copy with a new comment, which the server has
+// not built. After each build the guest fetches both build files. A refusal is waited out (Retry-After, otherwise
+// about 5 s) and the request is repeated until --patience seconds have passed for that guest. The project must be a
+// valid one that builds: any other end than the status "ok" is a failure of the run.
 //
-// Meanwhile /v1/health is asked every 2 s. With a key (--key or FPGASIM_KEY) a build of a new copy is sent with the
-// key every 15 s: a key must not wait behind guests (decision 228).
+// Meanwhile /v1/health is asked every 2 s. With a key (--key or FPGASIM_KEY; a key nobody else uses) a build of a new
+// copy is timed before the guests start and then every 15 s: a key must not wait behind guests (decision 228), so a
+// keyed build under load that takes more than three times the first one and 20 s more is a failure.
 //
-// The run fails (exit code 1) on an answer other than 200, 429 and 503, on a network failure, on a build or check
-// that did not end with the status "ok", on a guest that did not finish in time, on a failed health request and on a
-// keyed build that was refused.
+// The run fails (exit code 1) on: an answer other than 200, 429 RATE_LIMITED and 503 BUSY in the server's own shape;
+// a network failure or a request longer than the guest's time; a build or check that did not end with "ok"; a build
+// id that is missing or repeats between copies; a build file that does not come; a copy answered from a ready build;
+// the day limit of a guest (it does not pass by waiting); a guest that did not finish in time; a failed health
+// request; a keyed build refused or slow.
+// What it does not check: the limits at their bounds, the order of the queue, the content of the build files.
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const REFUSALS = new Set([429, 503]);
+const REFUSALS = { 429: "RATE_LIMITED", 503: "BUSY" };
+const DAY_REASONS = new Set(["guestBuilds", "guestChecks"]);
+const VERILOG = /\.s?v$/;
 
 function parseArgs(argv) {
   const args = {
@@ -42,7 +50,7 @@ function parseArgs(argv) {
     edits: 1,
     patience: 600,
     project: join(ROOT, "examples/blink3"),
-    addressHeader: "",
+    ownAddresses: false,
   };
   const numbers = { "--guests": "guests", "--edits": "edits", "--patience": "patience" };
   for (let i = 0; i < argv.length; i += 1) {
@@ -50,13 +58,13 @@ function parseArgs(argv) {
     if (name === "--server") args.server = argv[++i];
     else if (name === "--key") args.key = argv[++i];
     else if (name === "--project") args.project = resolve(argv[++i]);
-    else if (name === "--address-header") args.addressHeader = argv[++i];
+    else if (name === "--own-addresses") args.ownAddresses = true;
     else if (name in numbers) args[numbers[name]] = Number(argv[++i]);
     else throw new Error(`неизвестный параметр: ${name}`);
   }
   if (!Number.isInteger(args.guests) || args.guests < 1 || args.guests > 500) throw new Error("--guests: от 1 до 500");
   if (!Number.isInteger(args.edits) || args.edits < 0) throw new Error("--edits: целое число от 0");
-  if (!(args.patience > 0)) throw new Error("--patience: число секунд больше 0");
+  if (!(args.patience > 0 && args.patience <= 86400)) throw new Error("--patience: число секунд от 0 до 86400");
   args.server = args.server.replace(/\/+$/, "");
   return args;
 }
@@ -81,7 +89,7 @@ async function loadProject(dir) {
     if (path === "fpgasim.json") config = JSON.parse(content);
     else files.push({ path, content });
   }
-  if (!files.some((file) => file.path.endsWith(".v"))) throw new Error(`в ${dir} нет файлов Verilog`);
+  if (!files.some((file) => VERILOG.test(file.path))) throw new Error(`в ${dir} нет файлов Verilog`);
   return { files, config, options: { visibility: null } };
 }
 
@@ -89,14 +97,9 @@ async function loadProject(dir) {
 // is not a source of the build, so one file is not enough).
 function edited(project, mark) {
   const files = project.files.map((file) =>
-    file.path.endsWith(".v") ? { ...file, content: `${file.content}\n// load ${mark}\n` } : file,
+    VERILOG.test(file.path) ? { ...file, content: `${file.content}\n// load ${mark}\n` } : file,
   );
   return { ...project, files };
-}
-
-// Guest number n as an address: 198.51.100.1 … 198.51.100.250, then 203.0.113.1 … 203.0.113.250.
-function addressOf(n) {
-  return n < 250 ? `198.51.100.${n + 1}` : `203.0.113.${n - 249}`;
 }
 
 const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
@@ -106,8 +109,9 @@ class Tally {
     this.statuses = new Map(); // "check 200" → count
     this.times = new Map(); // "check" → seconds of the answers with a result
     this.problems = [];
-    this.cached = 0;
-    this.jobs = 0;
+    this.ready = 0;
+    this.fresh = 0;
+    this.ids = new Map(); // build id → the copy it belongs to
   }
 
   status(op, status) {
@@ -130,8 +134,12 @@ function quantile(sorted, q) {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 }
 
-// One request; null when the network failed (already written as a problem).
-async function send(args, tally, op, who, headers, body) {
+function networkProblem(e) {
+  return e.name === "TimeoutError" ? "нет ответа за отведённое время" : `сеть: ${e.cause?.code ?? e.message}`;
+}
+
+// One POST, not longer than `limit` seconds with its body; null when it failed (already written as a problem).
+async function send(args, tally, name, op, who, headers, body, limit) {
   const started = performance.now();
   let response;
   let answer;
@@ -140,6 +148,7 @@ async function send(args, tally, op, who, headers, body) {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(Math.max(1, Math.ceil(limit * 1000))),
     });
     const text = await response.text();
     try {
@@ -148,41 +157,71 @@ async function send(args, tally, op, who, headers, body) {
       answer = { raw: text.slice(0, 120) };
     }
   } catch (e) {
-    tally.status(op, "сеть");
-    tally.problem(`${who}: ${op}: сеть: ${e.cause?.code ?? e.message}`);
+    tally.status(name, "сеть");
+    tally.problem(`${who}: ${op}: ${networkProblem(e)}`);
     return null;
   }
+  if (answer === null || typeof answer !== "object") answer = { raw: JSON.stringify(answer) };
   const seconds = (performance.now() - started) / 1000;
-  tally.status(op, response.status);
+  tally.status(name, response.status);
   return { status: response.status, answer, seconds, retryAfter: Number(response.headers.get("retry-after")) };
 }
 
-// One step of a guest: the request is repeated over the refusals until the guest's time is over.
+function describe(got) {
+  const a = got.answer;
+  return `${got.status} ${a.error?.code ?? a.status ?? a.raw ?? JSON.stringify(a).slice(0, 120)}`.trim();
+}
+
+// One build file, without a key: a guest gets the files of a build whose id it knows (decision 220).
+async function artifact(args, tally, who, headers, path, limit) {
+  try {
+    const response = await fetch(`${args.server}${path}`, {
+      headers,
+      signal: AbortSignal.timeout(Math.ceil(limit * 1000)),
+    });
+    const bytes = (await response.arrayBuffer()).byteLength;
+    tally.status("файл сборки", response.status);
+    if (response.status === 200 && bytes > 0) return true;
+    tally.problem(`${who}: ${path}: ответ ${response.status}, байт ${bytes}`);
+  } catch (e) {
+    tally.status("файл сборки", "сеть");
+    tally.problem(`${who}: ${path}: ${networkProblem(e)}`);
+  }
+  return false;
+}
+
+// One step of a guest: the request is repeated over the refusals until the guest's time is over. Returns the answer
+// with the status "ok", or null.
 async function step(args, tally, op, who, headers, body, deadline) {
   for (;;) {
-    const got = await send(args, tally, op, who, headers, body);
-    if (got === null) return false;
+    const left = (deadline - performance.now()) / 1000;
+    if (left <= 0) {
+      tally.problem(`${who}: ${op}: время гостя ${args.patience} с вышло`);
+      return null;
+    }
+    const got = await send(args, tally, op, op, who, headers, body, left);
+    if (got === null) return null;
     if (got.status === 200) {
       tally.time(op, got.seconds);
-      if (got.answer.status !== "ok") {
-        tally.problem(`${who}: ${op}: состояние ${got.answer.status ?? JSON.stringify(got.answer).slice(0, 120)}`);
-        return false;
-      }
-      if (op === "build") {
-        if (got.answer.cached) tally.cached += 1;
-        else tally.jobs += 1;
-      }
-      return true;
+      if (got.answer.status === "ok") return got.answer;
+      tally.problem(`${who}: ${op}: ответ ${describe(got)}`);
+      return null;
     }
-    if (!REFUSALS.has(got.status)) {
-      const code = got.answer?.error?.code ?? got.answer?.raw ?? "";
-      tally.problem(`${who}: ${op}: ответ ${got.status} ${code}`);
-      return false;
+    // A refusal is the server's own only in its shape (protocol section 8.3); a proxy's 503 page is a failure.
+    if (got.answer.error?.code !== REFUSALS[got.status]) {
+      tally.problem(`${who}: ${op}: ответ ${describe(got)}`);
+      return null;
     }
-    const wait = got.retryAfter > 0 ? Math.min(got.retryAfter, 60) : 5;
+    const reason = got.answer.error.args?.reason;
+    if (DAY_REASONS.has(reason)) {
+      tally.problem(`${who}: ${op}: дневной предел гостя (${reason}), ожидание не поможет`);
+      return null;
+    }
+    // The same pause for everyone would send all refused guests back at the same moment.
+    const wait = (got.retryAfter > 0 ? got.retryAfter : 4) + Math.random() * 2;
     if (performance.now() + wait * 1000 > deadline) {
-      tally.problem(`${who}: ${op}: не дождался за ${args.patience} с, последний ответ ${got.status}`);
-      return false;
+      tally.problem(`${who}: ${op}: не дождался за ${args.patience} с, последний ответ ${describe(got)}`);
+      return null;
     }
     await sleep(wait);
   }
@@ -190,72 +229,129 @@ async function step(args, tally, op, who, headers, body, deadline) {
 
 async function guest(args, tally, project, run, n) {
   const who = `гость ${n + 1}`;
-  const headers = args.addressHeader ? { [args.addressHeader]: addressOf(n) } : {};
+  const headers = args.ownAddresses ? { "X-Real-IP": run.address(n) } : {};
   const started = performance.now();
   const deadline = started + args.patience * 1000;
-  const steps = [project, ...Array.from({ length: args.edits }, (_, i) => edited(project, `${run} ${n} ${i}`))];
-  for (const body of steps) {
-    if (!(await step(args, tally, "check", who, headers, body, deadline))) return null;
-    if (!(await step(args, tally, "build", who, headers, body, deadline))) return null;
+  const copies = [
+    { body: project, name: "исходный проект" },
+    ...Array.from({ length: args.edits }, (_, i) => ({
+      body: edited(project, `${run.mark} ${n} ${i}`),
+      name: `${who}, правка ${i + 1}`,
+    })),
+  ];
+  for (const copy of copies) {
+    const checked = await step(args, tally, "check", who, headers, copy.body, deadline);
+    if (checked === null) return null;
+    const built = await step(args, tally, "build", who, headers, copy.body, deadline);
+    if (built === null) return null;
+    const id = built.buildId;
+    if (typeof id !== "string" || !/^[0-9a-f]{64}$/.test(id)) {
+      tally.problem(`${who}: build: нет номера сборки`);
+      return null;
+    }
+    const owner = tally.ids.get(id) ?? copy.name;
+    tally.ids.set(id, owner);
+    if (owner !== copy.name) tally.problem(`${who}: build: номер сборки копии «${copy.name}» тот же, что у «${owner}»`);
+    if (built.cached === true) tally.ready += 1;
+    else tally.fresh += 1;
+    // Only this guest knows its copy, so a ready build of it means the edit did not reach the build.
+    if (copy.body !== project && built.cached === true) tally.problem(`${who}: build: правка отдана из готового`);
+    for (const path of [built.artifacts?.wasm, built.artifacts?.js]) {
+      const left = (deadline - performance.now()) / 1000;
+      if (typeof path !== "string" || left <= 0) {
+        tally.problem(`${who}: build: ${typeof path === "string" ? "время гостя вышло" : "нет адреса файла сборки"}`);
+        return null;
+      }
+      if (!(await artifact(args, tally, who, headers, path, left))) return null;
+    }
   }
   return (performance.now() - started) / 1000;
 }
 
-// /v1/health every 2 s while the guests work.
+async function healthOnce(args) {
+  const response = await fetch(`${args.server}/v1/health`, { signal: AbortSignal.timeout(20000) });
+  const body = await response.json().catch(() => null);
+  return { status: response.status, ok: response.status === 200 && body?.status === "ok" && body?.guest === true };
+}
+
+// /v1/health with a pause of 2 s while the guests work. A restart of the service would clear the guests' counters;
+// the answer does not show it, the service log does.
 async function health(args, tally, state) {
   while (!state.done) {
     const started = performance.now();
     try {
-      const response = await fetch(`${args.server}/v1/health`, { signal: AbortSignal.timeout(20000) });
-      await response.arrayBuffer();
-      tally.status("health", response.status);
-      if (response.status === 200) tally.time("health", (performance.now() - started) / 1000);
-      else tally.problem(`health: ответ ${response.status}`);
+      const got = await healthOnce(args);
+      tally.status("health", got.status);
+      if (got.ok) tally.time("health", (performance.now() - started) / 1000);
+      else tally.problem(`health: ответ ${got.status} без status ok и guest true`);
     } catch (e) {
       tally.status("health", "сеть");
-      tally.problem(`health: ${e.name === "TimeoutError" ? "нет ответа за 20 с" : (e.cause?.code ?? e.message)}`);
+      tally.problem(`health: ${networkProblem(e)}`);
     }
     await sleep(2);
   }
 }
 
-// A build with the key every 15 s: a key does not wait behind guests (decision 228).
-async function keyed(args, tally, project, run, state) {
+// One build with the key; the seconds it took, or null (already written as a problem).
+async function keyedBuild(args, tally, project, run, i) {
   const headers = { Authorization: `Bearer ${args.key}` };
-  for (let i = 0; !state.done; i += 1) {
-    const got = await send(args, tally, "build", "ключ", headers, edited(project, `${run} key ${i}`));
-    if (got !== null) {
-      // The statuses of the key are counted apart from the guests'.
-      tally.statuses.set(`build ${got.status}`, tally.statuses.get(`build ${got.status}`) - 1);
-      tally.status("build с ключом", got.status);
-      if (got.status === 200 && got.answer.status === "ok") tally.time("build с ключом", got.seconds);
-      else tally.problem(`ключ: build: ответ ${got.status} ${got.answer?.error?.code ?? got.answer?.status ?? ""}`);
+  const name = "build с ключом";
+  const got = await send(args, tally, name, "build", "ключ", headers, edited(project, `${run.mark} key ${i}`), 300);
+  if (got === null) return null;
+  if (got.status === 200 && got.answer.status === "ok") {
+    tally.time(name, got.seconds);
+    return got.seconds;
+  }
+  tally.problem(`ключ: build: ответ ${describe(got)}`);
+  return null;
+}
+
+// A build with the key every 15 s after the guests started: a key does not wait behind guests (decision 228).
+async function keyed(args, tally, project, run, state, alone) {
+  const allowed = alone * 3 + 20;
+  for (let i = 1; ; i += 1) {
+    for (let waited = 0; waited < (i === 1 ? 3 : 15) && !state.done; waited += 1) await sleep(1);
+    if (state.done) return;
+    const seconds = await keyedBuild(args, tally, project, run, i);
+    if (seconds !== null && seconds > allowed) {
+      tally.problem(`ключ: build: ${seconds.toFixed(1)} с под нагрузкой, без гостей ${alone.toFixed(1)} с`);
     }
-    for (let waited = 0; waited < 15 && !state.done; waited += 1) await sleep(1);
   }
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = await loadProject(args.project);
-  const run = `${Date.now().toString(36)}`;
+  // Addresses 10.a.b.1 … 10.a.b+1.250, the pair a, b new in every run.
+  const [a, b] = [Math.floor(Math.random() * 256), Math.floor(Math.random() * 250)];
+  const run = {
+    mark: Date.now().toString(36),
+    address: (n) => `10.${a}.${b + Math.floor(n / 250)}.${(n % 250) + 1}`,
+  };
   const tally = new Tally();
   const state = { done: false };
 
-  const first = await fetch(`${args.server}/v1/health`).then((r) => r.json());
-  if (first.guest !== true) throw new Error(`сервер ${args.server} гостей не принимает: ${JSON.stringify(first)}`);
+  const first = await healthOnce(args);
+  if (!first.ok) throw new Error(`сервер ${args.server} не отвечает или гостей не принимает (ответ ${first.status})`);
   console.log(
     `сервер ${args.server}; проект ${relative(ROOT, args.project)}; гостей ${args.guests}, правок ${args.edits}, ` +
       `ждать до ${args.patience} с; ` +
-      (args.addressHeader
-        ? `адрес гостя в заголовке ${args.addressHeader}`
+      (args.ownAddresses
+        ? `адреса гостей ${run.address(0)} … ${run.address(args.guests - 1)} в X-Real-IP`
         : "адрес общий: для сервера это один гость") +
       `; ключ ${args.key ? "есть" : "не задан"}`,
   );
 
+  const watchers = [];
+  if (args.key) {
+    const alone = await keyedBuild(args, tally, project, run, 0);
+    if (alone !== null) {
+      console.log(`сборка с ключом без гостей: ${alone.toFixed(1)} с`);
+      watchers.push(keyed(args, tally, project, run, state, alone));
+    }
+  }
   const started = performance.now();
-  const watchers = [health(args, tally, state)];
-  if (args.key) watchers.push(keyed(args, tally, project, run, state));
+  watchers.push(health(args, tally, state));
   const finished = await Promise.all(
     Array.from({ length: args.guests }, (_, n) => guest(args, tally, project, run, n)),
   );
@@ -264,16 +360,14 @@ async function main() {
   const total = (performance.now() - started) / 1000;
 
   console.log("\nответы:");
-  for (const name of [...tally.statuses.keys()].sort()) {
-    if (tally.statuses.get(name) > 0) console.log(`  ${name}\t${tally.statuses.get(name)}`);
-  }
+  for (const name of [...tally.statuses.keys()].sort()) console.log(`  ${name}\t${tally.statuses.get(name)}`);
   console.log("\nвремя ответов с результатом, с (число, медиана, 95 %, наибольшее):");
   for (const [op, list] of [...tally.times.entries()].sort()) {
-    const sorted = list.slice().sort((a, b) => a - b);
+    const sorted = list.slice().sort((x, y) => x - y);
     const cells = [quantile(sorted, 0.5), quantile(sorted, 0.95), sorted[sorted.length - 1]].map((v) => v.toFixed(2));
     console.log(`  ${op}\t${sorted.length}\t${cells.join("\t")}`);
   }
-  const done = finished.filter((seconds) => seconds !== null).sort((a, b) => a - b);
+  const done = finished.filter((seconds) => seconds !== null).sort((x, y) => x - y);
   console.log(
     `\nгостей закончили: ${done.length} из ${args.guests}` +
       (done.length
@@ -281,7 +375,7 @@ async function main() {
         : ""),
   );
   console.log(
-    `сборок гостей из готового: ${tally.cached}, с заданием: ${tally.jobs}; весь прогон ${total.toFixed(1)} с`,
+    `сборок гостей из готового: ${tally.ready}, не из готового: ${tally.fresh}; гости работали ${total.toFixed(1)} с`,
   );
   console.log(tally.problems.length ? `\nСБОЕВ: ${tally.problems.length}` : "\nсбоев нет");
   process.exit(tally.problems.length ? 1 : 0);
