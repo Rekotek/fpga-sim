@@ -5314,6 +5314,8 @@ channel.
 - **The interface needs no change.** `/v1/info` answers a refused principal `assistant: { enabled: false, model: null }`,
   as with the assistant off, so the tab does not show (decision 175). No new interface string.
 - **The others keep the assistant**: the other keys and every account. The lab's relay (`/v1/llm`) is not touched.
+- **The order on a server**: the deployment first, the line after it. The release before this decision does not
+  start with a setting of `[assistant]` it does not know, so a rollback to it needs the line removed.
 - **Nothing is refused until the line is in the server's file**: `refused = ["key:judges"]` inside `[assistant]` of
   `/etc/fpgasim/config.toml`, then a restart (`docs/deploy-server.md`, section "Assistant").
 - **Checked** by `server/tests/test_assistant.py`: the setting and its three wrong forms; a refused key gets 403 also

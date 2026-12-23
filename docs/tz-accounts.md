@@ -642,6 +642,10 @@ key form:
   choice; a key, a session and "Sign in" of the guest's menu erase it. A guest's projects are unowned, as with
   a key: they stay in the browser, and a sign-in by login takes them (section 4.2). A server that no longer
   takes guests gives the sign-in form.
+- Other tabs of the same browser (decision 247): "Sign out" in one tab ends the sign-in of the others at
+  once; a tab with an open project of an account gets the bar of section 5.2. A sign-in of someone else
+  (another account, a key from a link after a guest or another key) moves the other tabs to that sign-in:
+  their pages reload. The visitor's own AI provider key of the agent lab's chat is erased in both cases.
 - The end-to-end test "without a key the key input is shown; a wrong key is rejected with an
   explanation" (`e2e/tests/stage4.spec.ts`) checks the removed form. It is replaced by a test with
   the same intent: without a key and a session the sign-in form is visible; a wrong key from the
@@ -655,6 +659,8 @@ saving in the browser keep working. A bar appears above the workspace: "Session 
 to build and save to the server", with a "Sign in" button. The button opens the sign-in form in a
 dialog. After the same account signs in, sync continues. After a different account signs in, the
 open project is closed, and its local copy stays with the previous account.
+A 401 ends only the sign-in whose request was refused: an answer to a request of an earlier sign-in, or to
+a tab that still holds an earlier sign-in, does not sign the next person out (decision 247).
 
 ### 5.3. Account menu
 
