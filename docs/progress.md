@@ -257,7 +257,8 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   `localStorage` carries the erasing to the other tabs: they erase their own records and reload when their chat was
   started. The chat remembers who started it; any sign-in of someone else reloads the page, because the chat holds
   the key in memory. A unit test reads the copied runtime and fails on a storage name that is not listed.
-  `window.__fpgasim.labProvider()` names the records present. Six end-to-end tests in `lab-chat.spec.ts`. Needs
+  `window.__fpgasim.labProvider()` names the records present. A sign-in that replaces another saved one erases too; a 401 ends only the sign-in whose request was refused
+  (findings of the reviews). Thirteen end-to-end tests in `lab-chat.spec.ts`. Needs
   `make deploy-web`. Postponed: the chat under the "Session ended" strip keeps the key in memory until a sign-in or a
   reload — the runtime has no way to stop a started chat (decision 219).
 - **2026-12-23. Two limits on the paid model channels.** A key or account named in
@@ -459,6 +460,8 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
 - After a 401 the started lab chat keeps the visitor's own provider key in memory, and shows it in its settings,
   until a sign-in of someone else, a guest's entry or a reload (decision 247). To close: stop or remove the chat on a
   401 (needs a text for the lab tab and the author's choice against section 5.2), or reload.
+- A running lab chat can write the visitor's own provider key after a sign-out erased it, when "Save and start" or a
+  provider sign-in was waiting for its check at that moment (decision 247): read in the code, not reproduced.
 - "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
   `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
 - The demo caller (decision 245): a real model has not run it, and it is not deployed.

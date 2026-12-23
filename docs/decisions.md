@@ -5224,21 +5224,40 @@ of the bullet "Sign-out reloads the page when the lab's chat was started" of dec
   neither list (erased, kept), when another file starts to use the browser's storage, or when a storage call takes a
   name that is not one of the known constants.
 - **Where** — wherever saved sign-in data is dropped, since the next person may be another one:
-  `signOut` (first of all, before the project closes and the server answers; it serves "Sign out", "Send and sign
+  `signOut` (right after the sign-in data is dropped and before anything that waits: the project that closes, the
+  server's answer; it serves "Sign out", "Send and sign
   out" and "Sign in" of a guest's menu, which is the guest's exit), `credentialRejected` (a 401 during the work: a
   key, a session, a guest the server no longer takes), a saved key or session the server refuses at startup, a saved
   guest choice when the server takes no guests, and a page that starts with no sign-in data at all (a key saved
   before this decision, a sign-in that ended elsewhere).
+- **A sign-in that replaces another one erases too.** A check of sign-in data that the server accepts
+  (`checkCredential`) compares it with the sign-in data saved before: when it differs — a `#key=…` link after a guest
+  or another key, or a link on a page with nothing saved — the records are erased and the mark is written, also when
+  no chat runs in the page. A sign-in by login (`signIn`) does the same after the session is saved. The same sign-in
+  confirmed again (every start of the page, the same link once more, the same account under its "Session ended"
+  strip) erases nothing. A session is compared by its login: a new token of the same account is the same person.
 - **Where not**: a refused `#key=…` link while other sign-in data is saved (nothing saved is dropped, decision 230)
   and "Continue without signing in" from the form (the paths that lead to the form have erased already). Not hooked
   to `forgetKey`/`forgetSession`: `saveSession` and `saveKey` call them on every successful check, so the key would
   vanish right after "Save and start", which reloads the page.
 - **Other tabs.** `sessionStorage` belongs to a tab, and another tab cannot erase it. Each erasing writes a new mark
-  (`fpgasim.lab.erased` in `localStorage`); a tab keeps the mark it has seen in its `sessionStorage`. A tab that
-  hears the change (the `storage` event) erases its own records, and when its chat was started it saves the drafts
-  and reloads. A tab that did not hear it (closed and restored) sees at its start that its copy differs and erases
-  its records before the lab can start. The erasing at a start with no sign-in data writes no mark: whatever ended
-  the sign-in has written one.
+  (`fpgasim.lab.erased` in `localStorage`), after the sign-in data is dropped: another tab reads that data when it
+  hears the mark. A tab keeps the mark it has seen in its `sessionStorage`. A tab that hears the change (the
+  `storage` event) erases its own records. When its chat was started it saves the drafts and reloads. When it was
+  not, the tab still holds the previous sign-in in memory, so it follows what is saved now: another sign-in saved —
+  the page reloads into it; nothing saved — the tab's sign-in ends as after a 401 (sync stops, the "Session ended"
+  strip over an open project of an account), with nothing erased. A tab that did not hear the mark (closed and
+  restored) sees at its start that its copy differs and erases its records. So a sign-out in one tab ends the sign-in
+  of the other tabs at once, and a sign-in of someone else moves the other tabs to that sign-in.
+- **Before the chat starts**, the page's sign-in is compared with the saved one: when another tab has signed someone
+  else in, the page reloads and follows the saved data instead of starting a chat on that person's saved setup.
+  Reloading was chosen over taking the saved data over in place: the order of `authenticate`, the closing of the
+  previous account's project and the start of sync stay in the one place that every start of the page uses.
+- **A 401 erases only its own sign-in.** `credentialRejected` takes the client whose request was refused and does
+  nothing when it is not the page's current one; it forgets the saved sign-in data and erases the provider records
+  only when the refused token is the saved one. Before, a late 401 of an earlier sign-in signed the newer visitor
+  out; with this decision it would also have erased their provider key and reloaded their tab. Sign-in data refused
+  at startup is forgotten, and the records erased, only when it is still the saved one.
 - **A running chat holds the key in memory** until the page reloads; the runtime has no way to stop it (decision
   219). `signOut` reloads whenever the chat was started (decision 243), and a chat that was never started has loaded
   no runtime. After a 401 the page is not reloaded (accounts spec section 5.2: the work goes on). So the chat
@@ -5249,14 +5268,17 @@ of the bullet "Sign-out reloads the page when the lab's chat was started" of dec
   key again ("Save setup" writes without a reload). A newcomer who saved a setup in another tab meanwhile enters it
   again. The same account goes on without a reload and enters the key again after the next reload. A chat started
   while the server did not answer at startup belongs to the saved sign-in data, so the retry that succeeds does not
-  reload. A sign-in by login closes the open project before such a reload, and the notice about adopted
+  reload. While a retry of the sign-in waits for the server's answer, the page is under the saved sign-in data: the
+  lab's first opening in that moment does not reload the page. A sign-in by login closes the open project before such a reload, and the notice about adopted
   "nobody's" projects is not shown after it; the projects are adopted.
 - **Limits.** Under the "Session ended" strip, or at the form after a refused key, the started chat still answers on
   the key in memory, and its settings still show the key, until someone signs in or the page reloads. A reload
   would end the work that section 5.2 keeps. The key is in `engine.byokKey` and in each network's `LlmClient.apiKey`
   of the runtime; blanking those from our code was not tried. Another tab of the
   same account whose chat was started reloads when this tab gets a 401, and loses that strip. A tab the browser
-  keeps frozen erases when it wakes or starts. The provider itself is not told: a key that leaked is revoked at the
+  keeps frozen erases when it wakes or starts. "Save and start" and the provider sign-in of a running chat write their
+  records after an awaited check: when a sign-out or another tab's erasing falls into that wait, the old chat writes
+  its key after the erasing (read in the runtime's code, not reproduced; "Open: deferred"). The provider itself is not told: a key that leaked is revoked at the
   provider.
 - **`window.__fpgasim.labProvider()`** gives the names of the records present, never the values.
 - **Checked**: `web/src/lab/providerKey.test.ts` (the erasing, the mark, the three checks of the runtime's files);
@@ -5266,7 +5288,14 @@ of the bullet "Sign-out reloads the page when the lab's chat was started" of dec
   first; a changed mark, a start with no sign-in data and a refused saved key erase at the start; a session saved by
   another tab, followed from the guest button while a chat runs, reloads the page; a setup the outlived chat saved
   again is erased at that reload; a retry after a silent server at startup does not reload the chat's own page.
-  **Not checked**: a real provider key and a real OpenRouter or Otari sign-in; the production site (no cookie
+  Also: a key link after a guest with a key of their own, and one that replaces another saved access key, erase the
+  setup, and the same sign-in at a reload and at the same link keeps it; a sign-in by login in a tab at the form
+  erases a guest's setup saved in another tab, and that tab follows the account; a sign-out in one tab ends the
+  sign-in of a second tab without a chat, and its lab tab reloads into the next account; a late 401 in a tab that
+  heard nothing, and a 401 to a request sent before a sign-out and answered after the next sign-in, leave the next
+  account signed in with its setup; the lab opened while a retry waits does not reload the page.
+  **Not checked**: a real provider key and a real OpenRouter or Otari sign-in; the race of "Save and start" with a sign-out; the guard of a refusal at startup (no test);
+  the production site (no cookie
   there); a tab restored by the browser (the mark is changed by hand in the test); a server that takes no guests any
   more with a key saved; a browser that blocks storage, beyond the unit test.
 
@@ -5319,7 +5348,7 @@ only afterwards, so a day could end over its limit by one whole call for each li
   real model.
 - **The counts of an earlier call come first.** When the counts of a call could not be written, the write is tried
   again before the next call (decision 232). It now runs before the limits are read, not after: a call that cost
-  more than its estimate is checked against at its cost. A finding of the review by a second agent (Codex).
+  more than its estimate is then counted at its cost. A finding of the review by a second agent (Codex).
 - **Tests that changed their expectation.** `test_отказы_лаборатории` and `test_доля_адреса_внутри_ключа`
   (`test_llm.py`) held a $0.0008 limit with two $0.0005 calls served; `test_дневной_лимит_пользователя`,
   `test_общий_дневной_лимит` and `test_вызов_в_полёте_виден_лимитам_других` (`test_assistant.py`) held limits of 100
