@@ -279,6 +279,9 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   address past Cloudflare, left the Mac's name; Cloudflare itself answers 403 to a forged `CF-Connecting-IP`. The host
   takes connections past Cloudflare. Postponed: the assistant tab under `refused` and `/v1/llm` with a real model
   wait for the provider keys on staging.
+- **2026-12-24. A ready build answers a guest past the day's builds** (decision 250, the author's choice): `/v1/build`
+  looks at the guest's day count after the cache, as `/v1/check` does. Server only; it reaches a server after
+  `make deploy-server`. Postponed: nothing.
 
 ## Deployments
 
@@ -466,10 +469,6 @@ Server and core:
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
 
 - Guest checks: write `checks_per_day = 500` into `[guest]` where guests are turned on (decision 246).
-- A guest whose 40 builds of the day are used up gets 429 on `/v1/build` also for a ready build: the day count is
-  looked at before the cache (`api.py`, the `build` handler), while a check from a ready build is answered (decision
-  234). Decision 220 says a cache hit is not counted, not that it is answered; read in the code on 2026-12-23, not
-  tried. The author chooses whether an example must still open after the limit.
 - Staging (decision 208): the first deployment, nginx with the visitor's address behind Cloudflare
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the
