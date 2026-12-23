@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
+  ERASED_MARK,
+  followErasedProviderKey,
   PROVIDER_COOKIE,
   PROVIDER_LOCAL_ITEMS,
   PROVIDER_TAB_ITEMS,
@@ -83,6 +85,38 @@ describe("свой ключ провайдера в браузере", () => {
     globalThis.sessionStorage = blocked;
     forgetProviderKey();
     expect(localStorage.getItem(saved)).toBeNull();
+  });
+
+  test("стирание оставляет метку: другая вкладка по ней стирает свои записи, сохранённые настройки не трогает", () => {
+    forgetProviderKey();
+    const first = localStorage.getItem(ERASED_MARK);
+    expect(first).not.toBeNull();
+    expect(sessionStorage.getItem(ERASED_MARK)).toBe(first);
+    expect(followErasedProviderKey()).toBe(false); // the tab that erased has seen its own mark
+    forgetProviderKey();
+    expect(localStorage.getItem(ERASED_MARK)).not.toBe(first); // a new value each time, or no event is raised
+    // Another tab: its own sessionStorage with an applied setup and the old copy of the mark.
+    const tab = storage();
+    tab.setItem(ERASED_MARK, first ?? "");
+    for (const name of PROVIDER_TAB_ITEMS) tab.setItem(name, "x");
+    globalThis.sessionStorage = tab;
+    const [saved] = PROVIDER_LOCAL_ITEMS;
+    localStorage.setItem(saved, "the next visitor's setup");
+    expect(followErasedProviderKey()).toBe(true);
+    expect(providerRecords()).toEqual([saved]);
+    expect(followErasedProviderKey()).toBe(false);
+  });
+
+  test("вкладка без метки при стёртом ключе стирает свои записи; тихое стирание другим вкладкам не сообщает", () => {
+    forgetProviderKey(true);
+    expect(localStorage.getItem(ERASED_MARK)).toBeNull();
+    expect(followErasedProviderKey()).toBe(false);
+    localStorage.setItem(ERASED_MARK, "m");
+    sessionStorage.setItem(PROVIDER_TAB_ITEMS[0], "x");
+    expect(followErasedProviderKey()).toBe(true);
+    expect(providerRecords()).toEqual([]);
+    forgetProviderKey(true);
+    expect(localStorage.getItem(ERASED_MARK)).toBe("m");
   });
 });
 

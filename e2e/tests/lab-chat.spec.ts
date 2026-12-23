@@ -3,8 +3,8 @@
 // make the agents call one site action each: "#state" reads the lab, "#bench" asks the bench agent,
 // "#edit path|old|new" changes a file through the confirmation dialog, "#fail" fails the model call.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { freshUser } from "./devices";
-import { ADMIN, createFromExample, openAs, openWithKey, sim } from "./stand";
+import { freshUser, serverToken } from "./devices";
+import { ADMIN, createFromExample, openAs, openWithKey, signOut, sim } from "./stand";
 
 // Sends a question; the returned function waits for the answer to it (the next bot message) and gives it.
 async function send(page: Page, text: string): Promise<() => Promise<Locator>> {
@@ -296,4 +296,112 @@ test("отказ сервера в сеансе стирает свой ключ
   expect((await sim(page, (api) => api.account())).login).toBe(second.login);
   expect((await sim(page, (api) => api.labChat())).state).toBe("idle");
   await expectLabWithoutKey(page);
+});
+
+test("выход в другой вкладке стирает свой ключ провайдера и здесь: вкладка с чатом начинается заново", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  await createFromExample(page, "blink3");
+  await openLab(page);
+  await applyOwnKey(page);
+  // The same browser, another tab: the saved session signs it in; its lab was not opened.
+  const other = await page.context().newPage();
+  await other.goto("/?debug=1");
+  await expect(other.getByTestId("example-menu")).toBeVisible();
+  const reloaded = page.waitForEvent("load");
+  await signOut(other);
+  await expectNoOwnKey(other);
+  // The first tab holds the key in its sessionStorage and in the running chat: it erases and reloads by itself.
+  await reloaded;
+  await expect(page.getByTestId("login-form")).toBeVisible();
+  expect((await sim(page, (api) => api.labChat())).state).toBe("idle");
+  await expectNoOwnKey(page);
+  await other.close();
+});
+
+test("вкладка, не услышавшая стирание, и страница без данных входа: свой ключ провайдера не остаётся", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const user = await freshUser(request, "labkey");
+  await openAs(page, user);
+  await createFromExample(page, "blink3");
+  await openLab(page);
+  await applyOwnKey(page);
+  // An erasing this tab did not hear (it was closed and restored later): the mark in localStorage is not the tab's.
+  await page.evaluate(() => {
+    localStorage.setItem("fpgasim.lab.erased", "erased-while-the-tab-was-away");
+  });
+  await page.reload();
+  await expect(page.getByTestId("project-name")).toHaveText("blink3");
+  expect(await sim(page, (api) => api.labProvider())).toEqual(["nsweb-byok-profiles-v1", "nsweb_byok_profiles_v1"]);
+  // A page that starts with no sign-in data keeps no key, however it got there (a key saved before decision 247,
+  // a session that another browser window ended).
+  await page.evaluate(() => {
+    sessionStorage.setItem("nsweb-byok-tab-key", "own-provider-key-247");
+    sessionStorage.setItem("nsweb-byok-router", "");
+    localStorage.removeItem("fpgasim.session");
+    localStorage.removeItem("fpgasim.login");
+  });
+  await page.reload();
+  await expect(page.getByTestId("login-form")).toBeVisible();
+  await expectNoOwnKey(page);
+  // A saved key that the server refuses at the start ends the sign-in too.
+  await page.evaluate(() => {
+    localStorage.setItem("fpgasim.key", "no-such-key");
+    localStorage.setItem(
+      "nsweb-byok-profiles-v1",
+      JSON.stringify({ profiles: [{ id: "p", key: "own-provider-key-247" }] }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByTestId("login-form")).toBeVisible();
+  await expectNoOwnKey(page);
+});
+
+test("чат лаборатории запущен при одном входе, а вкладку занимает другой: страница начинается заново", async ({
+  page,
+  request,
+}) => {
+  test.skip(!ADMIN.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  test.setTimeout(120_000);
+  const next = await freshUser(request, "labkey");
+  const token = await serverToken(request, next);
+  await openWithKey(page);
+  await createFromExample(page, "blink3");
+  await openLab(page);
+  expect((await sim(page, (api) => api.labChat())).served).toBe(true);
+  // The server refuses the key during the work: the form shows, the chat still runs.
+  await page.route("**/v1/build", (route) =>
+    route.fulfill({
+      status: 401,
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { error: { code: "UNAUTHORIZED", message: "" } },
+    }),
+  );
+  await page.getByTestId("build").click();
+  await expect(page.getByText("Для сборки нужен вход")).toBeVisible();
+  await page.getByTestId("back").click();
+  await expect(page.getByTestId("login-guest")).toBeVisible();
+  // Another tab signs an account in meanwhile: the guest button follows the saved session, not the guest.
+  await page.evaluate(
+    ([session, login]) => {
+      localStorage.setItem("fpgasim.session", session as string);
+      localStorage.setItem("fpgasim.login", login as string);
+    },
+    [token, next.login],
+  );
+  const reloaded = page.waitForEvent("load");
+  await page.getByTestId("login-guest").click();
+  await reloaded;
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  expect((await sim(page, (api) => api.account())).login).toBe(next.login);
+  expect((await sim(page, (api) => api.labChat())).state).toBe("idle");
 });
