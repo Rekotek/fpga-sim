@@ -1007,8 +1007,18 @@ export async function signIn(name: string, password: string): Promise<boolean> {
     saveSession(response.token, response.user.login);
     // After the sign-in data: another tab reads it when it hears the mark of the erasing, and follows the account.
     if (replaced) forgetProviderKey();
-    client = new BuildClient(response.token);
+    const own = new BuildClient(response.token);
+    client = own;
     lastCredential = { kind: "session", token: response.token };
+    // The sign-in answer does not say whether this account has the assistant: /v1/info does, as at a page start
+    // (checkCredential). The sign-in does not wait for it; no answer leaves the state unknown, and a sign-out or
+    // another sign-in meanwhile owns the state.
+    void own.info().then(
+      (info) => {
+        if (client === own) set({ assistant: info.assistant ?? null });
+      },
+      () => undefined,
+    );
     const adopted = await (await db()).adoptProjects(response.user.login);
     // After a refused key or session the page is not reloaded (credentialRejected), and a chat that runs holds that
     // visitor's own provider key in memory, though the browser's copy is erased (decision 247). Another account gets

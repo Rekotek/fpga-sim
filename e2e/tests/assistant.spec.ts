@@ -3,7 +3,7 @@
 // that failed; "#сбой" in the question makes it fail. The scripted question check (decision 188) declines "#оффтоп"
 // and "#атака".
 import { expect, test, type Page } from "@playwright/test";
-import { build, createFromExample, openWithKey, sim } from "./stand";
+import { USER, build, createFromExample, openAs, openWithKey, sim } from "./stand";
 
 const ANSWER = "Тестовый ответ. Инструменты: list_files, get_board.";
 
@@ -84,4 +84,13 @@ test("помощник отвечает по инструментам, пока�
   await page.getByTestId("project-row").filter({ hasText: "blink3" }).getByTestId("project-open").click();
   await expect(page.getByTestId("project-name")).toHaveText("blink3");
   expect(await sim(page, (api) => api.assistant())).toEqual([]);
+});
+
+// The sign-in form's answer has no assistant state: the page asks /v1/info after it. Without that the tab appeared
+// only after a reload.
+test("после входа по форме вкладка помощника есть без перезагрузки", async ({ page }) => {
+  test.skip(!USER.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  await openAs(page, USER);
+  await createFromExample(page, "blink3");
+  await expect(page.getByTestId("tab-assistant")).toBeVisible();
 });
