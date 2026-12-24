@@ -178,6 +178,16 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   cut off below the panel and could not be reached (decision 254). On production since `20261224-2135-d2208e6`:
   the key field is in view at once and the wheel scrolls the chat in WebKit; the Stage 1 check gives PASS at `/lab.html`
   (without a real model key).
+- **2026-12-24. The lab with a real model on production**: the judges' four steps and shots 4–7 of the video passed, the
+  frequencies are right. The Stage 1 check with a real OpenRouter key did not finish: the free model that the
+  organizers' runtime sets for it answered 429; no item failed. `make e2e-prod` was stopped at the author's question:
+  21 of 39 had passed, none had failed.
+- **2026-12-25. `run_for` right after `reset` answered with the outputs at 0 ps.** The simulation is already paused, so
+  `reset` did not wait for the core, and its late `state` message ended the wait for the step; the step went on behind
+  the answer, so a second `run_for` of 2000 ms showed 4000 ms. Measured on the local bench: the answer came after 23 ms
+  at 0 ps. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of the
+  asked time or of `$finish`, or is a refusal; a speed change does not end it, a silent core does not hold the lab, and
+  `uart_send` sends nothing before its checks and the pause (`web/src/lab/live.ts`, `ops.ts`; review by codex). Not deployed, not repeated with a real model.
 - **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
   255). The lessons stay Russian. Not deployed yet: needs `make deploy-web`. The help pictures
   `web/public/help/*-en.png` still show the Russian comments of `blink3`.
@@ -381,7 +391,7 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
 
 - Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
   run does not check the guest limits at their bounds or the order of the queue.
-- The organizers' Stage 1 check of `/lab.html` (decision 254) was not run with a real OpenRouter key, and "Connect
+- The organizers' Stage 1 check of `/lab.html` (decision 254) did not finish with a real OpenRouter key (429 of the free model, 2026-12-24), and "Connect
   with OpenRouter" was not tried with a real sign-in: the test sends the browser back with a stand-in code. Two first
   visits to `/lab` at the same moment can make two `blink3` projects.
 - The demo caller on Pages (decision 245): not checked with an OpenRouter key, and the second exercise with a real
@@ -406,6 +416,12 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
   provider sign-in was waiting for its check at that moment (decision 247): read in the code, not reproduced.
 - "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
   `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
+- Any `state` message of the core clears `stepping` in `web/src/app/actions.ts` (`onCoreMessage`), also one of a speed
+  change or a reset sent before the step: "Step" and "Run" are then enabled while the step still runs. The lab no longer
+  depends on it (2026-12-25); the buttons do. Read in the code, not reproduced with the buttons.
+- The lab's `record` may answer with the changes known before the last fetch: it waits for any waveform, not for the
+  fetch of its own recording, and ignores both timeouts. A `press` whose hold meets `$finish` is a refusal, not the
+  outputs. Found by the review of 2026-12-25, read in the code, not reproduced.
 - Not done: plan step 8. Drafts of the texts and of the video script are next to the plan. After the judging
   (2027-01-18, 17:00 PT): disable the key `judges`, decide on `[llm]` and guests.
 

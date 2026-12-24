@@ -2,6 +2,7 @@
 import {
   build,
   changedFiles,
+  command,
   createFromExample,
   partCommand,
   pause,
@@ -34,6 +35,7 @@ export function liveDriver(): LabDriver {
         run: s.run,
         loaded: s.loaded,
         time: s.time,
+        stateTime: useApp.getState().sim.time,
         stepping: s.stepping,
         stale: s.stale,
         build: { status: s.build.status, errorCode: s.build.errorCode },
@@ -45,6 +47,11 @@ export function liveDriver(): LabDriver {
     run,
     pause,
     reset: resetSimulation,
+    // The core answers commands in order, and the state and the frame of a pause or a reset are sent before the next
+    // command: the answer to a read means the page already has both.
+    settle: async () => {
+      await command({ t: "signals" });
+    },
     step: (ps) => {
       step({ unit: "time", ps: ps.toString() });
     },
