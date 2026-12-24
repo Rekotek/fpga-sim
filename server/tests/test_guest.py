@@ -196,7 +196,7 @@ def test_проект_гостя_меньше(test_root: Path) -> None:
     assert ok.status_code == 200, ok.text
 
 
-# --- The file limit, the request's kind and origin, the guests' turn (decision 256) ---------------------
+# --- The file limit, the request's kind and origin, the guests' turn (decision 257) ---------------------
 
 
 def test_файлы_сборки_гость_берёт_не_чаще_своего_лимита(test_root: Path) -> None:

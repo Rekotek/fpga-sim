@@ -1271,6 +1271,9 @@ Failed builds are cached too (messages without files), except for failures that 
 
 | Guest requests (decision 220), per address | 3 builds and 30 checks per minute; 40 builds and 100 checks a UTC day that took a job (one answered from the cache is not counted; 429 `RATE_LIMITED`, decision 234, with the reason `guestBuilds` or `guestChecks`, decision 243); a project of at most 1 MB |
 | Guest jobs | at most 1 running and 4 waiting on the server, the next one gets 503 `BUSY`; at most 2 running and waiting of one guest, the next one gets 429 `RATE_LIMITED` (decision 234); a freed slot goes to a guest only when no key or account that may run waits (decision 228) |
+| Guest projects read and resolved | 1 at a time and 8 waiting on the server, the next one gets 503 `BUSY`; at most 2 of one guest in the turn and waiting, the next one gets 429 `RATE_LIMITED`; the turn ends before the cache and the job (decision 257) |
+| Guest requests, their kind | a check or a build is `application/json` (400 `BAD_REQUEST`); an `Origin` other than the site's or the server's own address, or a `Sec-Fetch-Mode` other than `cors`, gets 403 `FORBIDDEN`; a refused request is not counted (decision 257) |
+| Build and waveform file requests | 240 per minute from one key, 60 per minute from one guest address; the next one gets 429 `RATE_LIMITED` (decision 257) |
 
 The "from one key" limits also apply to an account: the count is kept separately for each key and each account (decision 121). The limits for login, session, projects on the server and account operations are in section 3.6 of `docs/tz-accounts.md` and decisions 121 and 127.
 

@@ -372,7 +372,7 @@ class Service:
         }
         self.parses = asyncio.Semaphore(PARSES_AT_ONCE)
         self.parse_pool = ThreadPoolExecutor(PARSES_AT_ONCE, "parse")
-        # The guests' turn (decision 256): their projects are read and resolved fewer at a time than the bodies of
+        # The guests' turn (decision 257): their projects are read and resolved fewer at a time than the bodies of
         # everyone, so a key or an account always finds a place to be read.
         self.guest_turns = asyncio.Semaphore(max(1, settings.guest.requests_at_once))
         self.guest_turns_waiting = 0
@@ -853,7 +853,7 @@ class Service:
         return req, files, total
 
     def guest_request(self, request: Request, body: bool = True) -> None:
-        """What a guest's request must look like (decision 256). It is checked before the request is counted and
+        """What a guest's request must look like (decision 257). It is checked before the request is counted and
         before its body is read: a refused one costs the guest nothing.
 
         A page of another site can make its visitor's browser send a request without the Authorization header, and
@@ -878,7 +878,7 @@ class Service:
     ) -> tuple[BuildRequest, dict[str, str], int, Resolution]:
         """The project of a check or a build, read and resolved.
 
-        Guests take turns for it (decision 256): requests_at_once at a time, requests_waiting more wait, the next
+        Guests take turns for it (decision 257): requests_at_once at a time, requests_waiting more wait, the next
         one gets 503 BUSY; one guest has requests_per_guest in the turn and waiting, the next one gets 429.
         Reading and resolving cost the processor of the one service process and take no job, so the limits of jobs
         do not bound them. The turn ends before the cache is asked and a job is taken: a guest whose job runs does
@@ -1821,7 +1821,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             record["owner"], record["auth"] = principal.owner, principal.auth
             if principal.auth == "guest":
                 service.guest_request(request, body=False)
-            # A file is up to 16 MB and is asked for twice a build: a loop on one is stopped here (decision 256).
+            # A file is up to 16 MB and is asked for twice a build: a loop on one is stopped here (decision 257).
             service.rate_limit(principal.limit_id, "artifacts")
             if build_id.startswith("tb-") and principal.auth == "guest":
                 # A guest runs no testbench; build files are named by the input hash, which a guest knows only
