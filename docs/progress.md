@@ -191,12 +191,15 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   2000 ms and 1, 2, 4 Hz. With a real model there (`claude-haiku-5-5` for all agents) the judges' first question passed
   twice of two in 8 s: `run_for` came 23 ms after `reset`, one run, 2000 ms, no remark about a failed run.
 - **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
-  255). The lessons stay Russian. On production since `20261224-2227-d2f49f2`. The help pictures
-  `web/public/help/*-en.png` still show the Russian comments of `blink3`.
+  255). The lessons stay Russian. On production since `20261224-2227-d2f49f2`.
 - **2026-12-25.** Documents checked against the live server and the code: the server, its settings, the release list and
   the R2 log match "Deployments". Spec section 14 (an
   outdated copy of `CLAUDE.md`) is a pointer now, section 13 names the folders added since; the designs of decisions 168
   and 187 are out of the tree (the commands are in the decisions), the assistant's stays: the server code cites it.
+- **2026-12-25.** The English help pictures `web/public/help/*-en.png` are retaken: English comments of `blink3`, the new
+  board drawing, the tabs "Assistant" and "Agent lab", an English account name. The command is
+  `HELP_SHOTS=1 HELP_LANG=en e2e/run.sh tests/help-shots`. The Russian pictures are not retaken: they still show the
+  former Russian comments.
 
 ## Deployments
 
