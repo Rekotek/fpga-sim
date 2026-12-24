@@ -124,3 +124,22 @@ test("лаборатория: пример, сборка, прогон, выхо
     "nope:false",
   ]);
 });
+
+// The runtime calls the operations of one model answer back to back. The late `state` of a reset ended the wait for
+// the step that came after it: run_for answered with the outputs at 0 ps.
+test("лаборатория: прогон сразу после сброса даёт выходы в конце прогона", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openWithKey(page);
+  expect(await lab(page, "open_example", { name: "blink3" })).toMatchObject({ ok: true });
+  expect(await lab(page, "build")).toMatchObject({ ok: true, loaded: true });
+  for (let i = 0; i < 3; i++) {
+    const [reset, ran] = await page.evaluate(async () => {
+      const call = (args: unknown) => window.fpgasimLab?.call("run", args) as Promise<Answer>;
+      return [await call({ action: "reset" }), await call({ action: "run_for", ms: 2000 })] as const;
+    });
+    expect(reset).toEqual({ ok: true, run: "paused", time_ps: "0" });
+    expect(ran).toMatchObject({ ok: true, run: "paused", time_ps: "2000000000000" });
+    const leds = (ran.outputs as { id: string; frequency_hz: number | null }[]).filter((o) => o.id.startsWith("led"));
+    expect(leds.map((l) => l.frequency_hz)).toEqual([1, 2, 4, 0, 0, 0]);
+  }
+});

@@ -8,6 +8,7 @@ import { ledLevel } from "../parts/led";
 export const MAX_RESULT_BYTES = 60_000; // the runtime takes at most 64 KB of an action result
 export const MAX_RUN_MS = 5_000; // simulated time of one run_for, record or press: a turn must fit 90 s
 export const STEP_TIMEOUT_MS = 30_000; // wall time a step of the simulation may take
+const STEP_END_MS = 2_000; // wall time from the end of `stepping` to the frame with the end time
 export const MAX_RECORD_SIGNALS = 16;
 export const MAX_EDIT_BYTES = 256_000;
 // Calls of an operation in one turn (one message of the visitor), decision 239. The runtime runs these without a
@@ -43,7 +44,7 @@ export interface LabDriver {
   build(): Promise<void>;
   run(): void;
   pause(): void;
-  reset(): void;
+  reset(): Promise<void>; // ends when the page shows the simulation from the start
   step(ps: bigint): void;
   partState(id: string): {
     brightness?: number;
@@ -159,13 +160,24 @@ async function advance(driver: LabDriver, ms: number): Promise<LabRefusal | null
   const stopped = await paused(driver);
   if (stopped) return stopped;
   const before = BigInt(driver.state().time);
-  driver.step(BigInt(Math.round(ms * 1_000)) * 1_000_000n);
+  const length = BigInt(Math.round(ms * 1_000)) * 1_000_000n;
+  driver.step(length);
   const started = await until(driver, () => driver.state().stepping || BigInt(driver.state().time) > before, 2_000);
   if (!started) return refuse("The simulation did not start the step");
   const ended = await until(driver, () => !driver.state().stepping, STEP_TIMEOUT_MS);
   if (!ended) {
     driver.pause();
     return refuse(`The step did not finish in ${String(STEP_TIMEOUT_MS / 1000)} s; ask for fewer milliseconds`);
+  }
+  // Any state message of the core clears `stepping`, and the frame comes after it: only the time proves the end.
+  const reached = await until(
+    driver,
+    () => driver.state().run === "finished" || BigInt(driver.state().time) >= before + length,
+    STEP_END_MS,
+  );
+  if (!reached) {
+    driver.pause(); // no step may go on behind the answer
+    return refuse("The step stopped before the end of the asked time", { time_ps: driver.state().time });
   }
   return null;
 }
@@ -269,7 +281,7 @@ async function run(args: Args, driver: LabDriver): Promise<LabAnswer> {
   if (missing) return missing;
   if (action === "run") driver.run();
   else if (action === "pause") driver.pause();
-  else if (action === "reset") driver.reset();
+  else if (action === "reset") await driver.reset();
   else if (action === "run_for") {
     const ms = runMs(args, 1_000);
     if (typeof ms !== "number") return ms;

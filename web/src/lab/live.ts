@@ -2,6 +2,7 @@
 import {
   build,
   changedFiles,
+  command,
   createFromExample,
   partCommand,
   pause,
@@ -44,7 +45,12 @@ export function liveDriver(): LabDriver {
     build: () => build(),
     run,
     pause,
-    reset: resetSimulation,
+    // The core sends the state and the frame of a reset after its ok. It answers commands in order, so the answer to
+    // the next one (a read) means the page already has both.
+    reset: async () => {
+      resetSimulation();
+      await command({ t: "signals" });
+    },
     step: (ps) => {
       step({ unit: "time", ps: ps.toString() });
     },

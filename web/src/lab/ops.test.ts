@@ -78,7 +78,12 @@ function page(over: Partial<LabDriver> = {}) {
     pause: () => {
       run = "paused";
     },
-    reset: () => {
+    // As on the page: the state message of the reset clears `stepping`, the frame with time 0 comes after it, and the
+    // promise ends once both are in.
+    reset: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 3));
+      stepping = false;
+      await new Promise((resolve) => setTimeout(resolve, 1));
       time = 0n;
     },
     step: (ps) => {
@@ -116,7 +121,11 @@ function page(over: Partial<LabDriver> = {}) {
     now: () => performance.now(),
     ...over,
   };
-  return { lab: new Lab(driver), state, sent, written, time: () => time };
+  // A state message that is not the end of the step (a speed change), or the visitor's pause in the middle of it.
+  const stateMessage = () => {
+    stepping = false;
+  };
+  return { lab: new Lab(driver), state, sent, written, time: () => time, stateMessage };
 }
 
 describe("лаборатория агентов", () => {
@@ -231,6 +240,55 @@ describe("лаборатория агентов", () => {
     expect(time() - before).toBe(250_000_000_000n);
     expect(await lab.call("run", { action: "run_for", ms: MAX_RUN_MS + 1 })).toMatchObject({ ok: false });
     expect(await lab.call("run", { action: "jump" })).toMatchObject({ ok: false });
+  });
+
+  test("прогон сразу после сброса ждёт конца прогона и считает время от нуля", async () => {
+    const { lab, time } = page();
+    expect(await lab.call("run", { action: "reset" })).toEqual({ ok: true, run: "paused", time_ps: "0" });
+    expect(await lab.call("run", { action: "run_for", ms: 2000 })).toMatchObject({
+      ok: true,
+      time_ps: "2000000000000",
+    });
+    expect(time()).toBe(2_000_000_000_000n);
+  });
+
+  test("прогон не кончается на постороннем состоянии, а прерванный — отказ, а не выходы", async () => {
+    const early = page();
+    const answer = early.lab.call("run", { action: "run_for", ms: 250 });
+    await new Promise((resolve) => setTimeout(resolve, 1)); // the step has started
+    early.stateMessage();
+    expect(await answer).toMatchObject({ ok: true, time_ps: "1250000000000" });
+
+    // Paused in the middle: `stepping` clears and the time never reaches the end. The page's clock runs fast here.
+    let clock = 0;
+    let pauses = 0;
+    let stepping = false;
+    const cut = page({
+      state: () => ({
+        run: "paused",
+        loaded: true,
+        time: "7",
+        stepping,
+        stale: false,
+        build: { status: "ok", errorCode: null },
+      }),
+      step: () => {
+        stepping = true;
+      },
+      pause: () => {
+        pauses += 1;
+      },
+      wait: (ms) => {
+        clock += ms;
+        if (clock > 100) stepping = false;
+        return Promise.resolve();
+      },
+      now: () => clock,
+    });
+    const refused = await cut.lab.call("run", { action: "run_for", ms: 250 });
+    expect(refused).toMatchObject({ ok: false, time_ps: "7" });
+    expect(refused.reason).toContain("stopped before the end");
+    expect(pauses).toBe(1);
   });
 
   test("нажатие кнопки: нажать, подержать, отпустить; чужая кнопка — отказ", async () => {
