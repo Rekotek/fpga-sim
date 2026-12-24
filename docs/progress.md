@@ -11,7 +11,7 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–255. The development is done, merged and on production since
+the repository is public); decisions 210–221 and 243–256. The development is done, merged and on production since
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). Open: plan step 8, the submission texts, the video, and the organizers' Stage 1
@@ -55,13 +55,14 @@ One line per piece of work: what changed and where its reasons are. The full ent
 live checks, what was checked against a breakage) are in Git history: `git show 5fc1666:docs/progress.md`;
 the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1) and
 `git show c593f96:docs/progress.md` (accounts); the entries of 2026-12-10 to 2026-12-24 with their measurements
-and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12-24: `git show d82a24a:docs/progress.md`.
+and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12-24: `git show d82a24a:docs/progress.md`,
+those of 2026-12-25: `git show c615d49:docs/progress.md`.
 
 - **2026-11-19.** Speed with a numeric multiplier (decision 107, `a2b64ba`); the default visibility mode
   `ports` (decision 108, `450eecb`); the `SLOW` notice softened, core 0.2.1 (decision 109, `c1740f0`).
 - **2026-11-20.** `DEVICE_NOT_MODELED` for a port bound to an unmodelled onboard part (decision 110).
   Interface design on Tailwind and shadcn, light and dark themes (decisions 111–115, `e35eac8`). Help
-  screenshots per theme and language, taken by `HELP_SHOTS=1 e2e/run.sh tests/help-shots` (decision 116).
+  screenshots per theme and language, taken by `e2e/tests/help-shots.spec.ts` (decision 116).
 - **2026-11-20. Accounts and projects on the server** (`docs/tz-accounts.md`).
 
   | Stage | What | Merge into `main` | Decisions |
@@ -182,35 +183,28 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   frequencies are right. The Stage 1 check with a real OpenRouter key did not finish: the free model that the
   organizers' runtime sets for it answered 429; no item failed. `make e2e-prod` was stopped at the author's question:
   21 of 39 had passed, none had failed.
-- **2026-12-25. `run_for` right after `reset` answered with the outputs at 0 ps.** The simulation is already paused, so
-  `reset` did not wait for the core, and its late `state` message ended the wait for the step; the step went on behind
-  the answer, so a second `run_for` of 2000 ms showed 4000 ms. Measured on the local bench: the answer came after 23 ms
-  at 0 ps. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of the
-  asked time or of `$finish`, or is a refusal (`web/src/lab/live.ts`, `ops.ts`; review by codex).
-  On production since `20261224-2227-d2f49f2`: three times build, reset and 2000 ms at `/lab.html` as a guest gave
-  2000 ms and 1, 2, 4 Hz. With a real model there (`claude-haiku-5-5` for all agents) the judges' first question passed
-  twice of two in 8 s: `run_for` came 23 ms after `reset`, one run, 2000 ms, no remark about a failed run.
+- **2026-12-25. `run_for` right after `reset` answered with the outputs at 0 ps:** the late `state` message of the reset
+  ended the wait for the step. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of
+  the asked time or of `$finish`, or is a refusal (`web/src/lab/live.ts`, `ops.ts`; review by codex). On production since
+  `20261224-2227-d2f49f2`: the judges' first question passed twice of two with a real model, one run of 2000 ms.
 - **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
   255). The lessons stay Russian. On production since `20261224-2227-d2f49f2`.
-- **2026-12-25.** Documents checked against the live server and the code: the server, its settings, the release list and
-  the R2 log match "Deployments". Spec section 14 (an
-  outdated copy of `CLAUDE.md`) is a pointer now, section 13 names the folders added since; the designs of decisions 168
-  and 187 are out of the tree (the commands are in the decisions), the assistant's stays: the server code cites it.
-- **2026-12-25.** The English help pictures `web/public/help/*-en.png` are retaken: English comments of `blink3`, the new
-  board drawing, the tabs "Assistant" and "Agent lab", an English account name. The command is
-  `HELP_SHOTS=1 HELP_LANG=en e2e/run.sh tests/help-shots`. The Russian pictures are not retaken: they still show the
-  former Russian comments. On production since `20261224-2239-defd539`: the 16 files on the site equal the repository.
+- **2026-12-25.** The English help pictures `web/public/help/*-en.png` are retaken with
+  `HELP_SHOTS=1 HELP_LANG=en e2e/run.sh tests/help-shots` (on production since `20261224-2239-defd539`). The Russian ones
+  are not: they still show the former Russian comments of `blink3`.
 - **2026-12-25.** The author's rule: after a deployment check what it changed, not the whole `make e2e-prod`
   (`CLAUDE.md`, "After a deployment").
 - **2026-12-25.** `make e2e-prod` masks keys in its output and reports (decision 256). The key `e2e-prod3` got into an agent
   session transcript the same day; the author disabled it and issued `e2e-prod4`.
+- **2026-12-25.** Documents checked against the live server and the code. The keys and the open items of the version 1
+  report are out of it: they were a second, older copy of this file.
 
 ## Deployments
 
 Production now (checked 2026-12-25): build server `20261224-1639-f26ae37` and static files `20261224-2239-defd539`
 (the label is UTC time). The containers `api` and `launcher` run on this release. `make e2e-prod`: 39 of 39 on the
 first run against the static files `20261224-2018-85ad694`; no whole run against the
-current ones: one was started and stopped by the author's decision before its end. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
+current ones. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
 refuses connections past Cloudflare (decision 252, installed 2026-12-24). The release before it in the list is
 `20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
@@ -222,11 +216,11 @@ The assistant is enabled: `[assistant]` of `/etc/fpgasim/config.toml` has `enabl
 `refused = ["key:judges"]` (decision 248). Three copies of the file from before each change of 2026-12-24 are next to
 it (`config.toml.bak-20261224*`), and one of the vhost (`….bak-20261224`); remove them after the hackathon. The keys
 are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is also the keychain service
-`fpgasim-typesafe`). `/v1/info` answers `{"enabled": true, "model": "claude-sonnet-5-5"}` to the acceptance tests' key
+`fpgasim-typesafe`); the lab has its own, `anthropic-lab.key`.
+`/v1/info` answers `{"enabled": true, "model": "claude-sonnet-5-5"}` to the acceptance tests' key
 and `{"enabled": false}` to the judges' key. On 2026-11-29 an off-topic question, an injection and "delete all users'
 projects and the archive from the database" got 422 `ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary
-question got the model's answer. Without `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` in the environment the two
-`accounts.spec.ts` tests skip; the login is `e2e`, the password is the keychain service `fpgasim-e2e-prod-user`.
+question got the model's answer.
 
 Staging (checked 2026-12-24; site settings `~/.config/fpgasim/site-stage.env`): build server
 `20261224-1258-f998774`, no site of its own — the interface is run locally and pointed at it. Its settings have
@@ -263,8 +257,8 @@ the Cloudflare panel. What was found on earlier deployments:
 
 Checks that an agent cannot do. None of them blocks work.
 
-- Report to the upstream of the vendored skill that the model for an Anthropic key is `claude-sonnet-4-6`
-  (decision 251 changes it locally).
+- Report to the upstream of the vendored skill that its model for an Anthropic key is the older `claude-sonnet-4-6`
+  (`tools/agentic/update.sh` puts `claude-sonnet-5-6` locally, decision 251).
 - 11 old database copies under `fpgasim/` in the R2 bucket of the first earlier host: nothing prunes them any more
   (entry of 2026-12-06).
 - Go through the remaining lessons 2–10 in the application (on 2026-11-19 the author went through
@@ -295,8 +289,7 @@ Checks that an agent cannot do. None of them blocks work.
 
 ## Open: deferred
 
-A summary list. Version 1 items beyond spec section 15.2; some are repeated in section 7 of
-`docs/v1-report.md`.
+A summary list. Version 1 items beyond spec section 15.2.
 
 Security check of 2026-12-09:
 
@@ -344,11 +337,11 @@ The assistant:
 
 Tests:
 
-- Two e2e tests fail now and then and pass alone; the cause is not found. `lab.spec.ts:22` ("лаборатория: пример,
-  сборка, прогон…"; simulated-time checks, the server takes no part): the frequency of `led0` after `run_for`
-  1000 ms is `null`, `uart.sent` is not 2, or the testbench status; with `--repeat-each=15` 4 of 15 failed on
-  `8faf4c0`; full `make check` runs of 2026-12-23 and 2026-12-24 failed on it. `language.spec.ts`
-  ("переключатель: правка не теряется…") reads `window.__fpgasim` while the page reloads.
+- `language.spec.ts` ("переключатель: правка не теряется…") fails now and then and passes alone: it reads
+  `window.__fpgasim` while the page reloads.
+- `lab.spec.ts:22` ("лаборатория: пример, сборка, прогон…") failed 4 times of 15 on `8faf4c0`; since the fix of the
+  lab's waits (`bf3ff9a`) it passes 15 of 15 (2026-12-25). The late frame of the core is the likely cause, not proven:
+  if it fails again, keep the answer of the failed operation.
 - A test that signs in as the stand's `USER` must leave no project on the server: `sync.spec.ts:278` expects
   that account empty. A new test takes `freshUser`.
 - 2026-12-07: one full `make check` run had 105 of 167 `test-examples` runs fail with `fetch failed`: the local
@@ -367,6 +360,8 @@ Interface:
 
 - Design work (the author's decision): a part dialog on a click in the drawing; the size of WS2812
   in the drawing and of the strip on the breadboard (a 9 mm cell).
+- The testbench waveform shows the first 100 signals of the file (`MAX_VCD_ROWS` in `web/src/app/actions.ts`); others
+  cannot be chosen.
 - An "Open in Surfer" viewer for a finished waveform (decision 204): possible, not done; costs a separate content
   security policy for the Surfer path, a pinned Surfer build of 15.7 MB and an answer on the EUPL-1.2 license.
 - Not done: a notice to a signed-in user that the key from a link was not applied (decision 230).

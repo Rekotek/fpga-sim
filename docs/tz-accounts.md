@@ -1,16 +1,16 @@
 # FPGA SIM: spec for accounts and projects on the server
 
-Addendum to `docs/tz-v1.md`. Where this document differs from `tz-v1.md`, this document applies;
-stage 6 moves the differences into `tz-v1.md`. The strength of the requirements is as in section 0.2
+Addendum to `docs/tz-v1.md`. Implemented and deployed since 2026-11-20 (`docs/progress.md`,
+"After acceptance"). Where this document differs from `tz-v1.md`, this document applies. The strength of the requirements is as in section 0.2
 of `tz-v1.md`.
 
 ## 0. Purpose
 
 ### 0.1. Why
 
-Today access is granted with a key: the author logs in to the VPS over SSH, runs
-`fpgasim-admin key add`, copies the key (which is printed once), and sends the link himself.
-Projects live only in the browser: clearing browser data or changing computers erases them.
+Before accounts, access was granted with a key: the author logged in to the VPS over SSH, ran
+`fpgasim-admin key add`, copied the key (which is printed once), and sent the link by hand.
+Projects lived only in the browser: clearing browser data or changing computers erased them.
 
 On 2026-11-20 the author stated the goals:
 
