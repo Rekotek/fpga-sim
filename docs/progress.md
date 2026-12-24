@@ -11,11 +11,11 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–251. Done, merged and on production since 2026-12-24
+the repository is public); decisions 210–221 and 243–252. Done, merged and on production since 2026-12-24
 (`20261224-1639-f26ae37`): the lab, `/v1/llm`, the guest class and the guest entry, the bridge, the limits of the
-paid channels, the demo caller's code. Switched off on production: guests (`/v1/health` answers `"guest": false`)
-and `/v1/llm`; the judges' key is refused the assistant. Checked on staging on 2026-12-24: guests, the page's
-sign-in changes, the lab's model, the demo caller with a real model. Open: turning guests on on production, the
+paid channels, the demo caller's code. Guests are on on production since 2026-12-24 and its nginx refuses connections
+past Cloudflare (decision 252). Switched off there: `/v1/llm`; the judges' key is refused the assistant. Checked on staging on 2026-12-24: guests, the page's
+sign-in changes, the lab's model, the demo caller with a real model. Open: `/v1/llm` for the judges' key on production, the
 deployment of the demo caller, plan step 8 (section "Open: deferred → Hackathon").
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
@@ -181,18 +181,24 @@ and checks: `git show f26ae37:docs/progress.md`.
   first: the model for a visitor's own Anthropic key is `claude-sonnet-5-6`.
 - **2026-12-24. Deployed to production** by the author's command: everything above (`20261224-1639-f26ae37`, server
   and static files) and `refused = ["key:judges"]`. Documents checked against the live servers the same day.
+- **2026-12-24. Guests on production** by the author's command. First the nginx rule of decision 252 (installed by the
+  author): the host's own address answers 403, also with forged address headers, Cloudflare's 200 (IPv6 not checked).
+  Then `[guest]` with `checks_per_day = 500` (the file before it: `config.toml.bak-20261224-guest`) and a restart. The
+  load run, without a keyed build: 10 guests with one edited build each finished, the longest in 53 s; 19 checks got
+  503 and passed on a repeat; `/v1/health` answered in 0.16 s at most. Through the public address one guest finished
+  in 5.7 s. In Chromium a guest entered the site and opened `blink3` and the "Agent lab" tab without a failed request.
 
 ## Deployments
 
 Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files
 `20261224-1639-f26ae37` (the label is UTC time). The containers `api` and `launcher` run on this release.
 `make e2e-prod`: 39 of 39 on the second run (the first: below). The warm-up found all 43 examples ready.
-`/v1/health` answers `"guest": false`; without a key `/v1/llm/chat/completions`, `/v1/assistant` and `/v1/build`
-answer 401. The nginx vhost has the `real_ip` block (read 2026-12-24). The release before it in the list is
+`/v1/health` answers `"guest": true` (`[guest]` with `checks_per_day = 500`); `/v1/llm` is off. The nginx vhost has the
+`real_ip` block and refuses connections past Cloudflare (decision 252, the branch's file installed 2026-12-24). The release before it in the list is
 `20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
 runs with `deploy/compose.before-launcher.yaml`.
 Not checked on production: the lab with a real model, a question to the assistant, a restart of the launcher during a
-job, whether the host takes connections past Cloudflare.
+job.
 Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on the VPS, and this section in the Git history
 (`git log -p -- docs/progress.md`).
 
@@ -381,12 +387,12 @@ Server and core:
 - Compiling `.c`/`.S` on the server is a separate task that changes the format and the protocol; lesson 20 takes
   `prog.hex` ready-made from the course (decision 194).
 
-Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–251):
+Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–252):
 
-- Guests on production are off. Before turning them on: write `checks_per_day = 500` into `[guest]` (decision 246);
-  check that the host takes no connections past Cloudflare (staging does: there a forged address header on the
-  host's own address did not change the guest's name, but the limit by address rests on the `real_ip` block alone);
-  a load run there (`tools/load/guests.mjs`; it does not check the limits at their bounds or the order of the queue).
+- `/v1/llm` on production is off: without it the judges' link has no model in the lab (decision 211). It needs the key
+  file (the author's command, `docs/deploy-server.md`) and `[llm]` with `principals = ["key:judges"]`.
+- Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
+  run does not check the guest limits at their bounds or the order of the queue.
 - The demo caller (decision 245) is not deployed: `make deploy-caller` with `FPGASIM_CALLER_PROJECT`, then its address
   in `FPGASIM_LAB_CALLERS` and `make deploy-web`; it needs guests on. Not checked: an OpenRouter key, the two sites
   on Pages, the second exercise; Cloudflare Pages' handling of `_headers` for the lab files and `/bridge/*` (the two

@@ -329,8 +329,8 @@ the block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP
 includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range; make it with
 `deploy/cloudflare-real-ip.sh > cloudflare-real-ip.conf` and run it again when Cloudflare changes the ranges. Turn guests on first
 on the staging server, and on production only after the load run there. Staging has them on since 2026-12-23,
-and the load run there is done (`docs/progress.md`, "After acceptance"); production has the `real_ip` block and
-guests off.
+and the load run there is done (`docs/progress.md`, "After acceptance"); production has them on since
+2026-12-24.
 
 After a deployment build the examples once, so that a guest's first build of them takes no job (decision 244);
 `make deploy-server` does it itself when `FPGASIM_KEY` is set:
