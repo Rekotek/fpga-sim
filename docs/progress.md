@@ -199,13 +199,16 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
 - **2026-12-25.** The English help pictures `web/public/help/*-en.png` are retaken: English comments of `blink3`, the new
   board drawing, the tabs "Assistant" and "Agent lab", an English account name. The command is
   `HELP_SHOTS=1 HELP_LANG=en e2e/run.sh tests/help-shots`. The Russian pictures are not retaken: they still show the
-  former Russian comments.
+  former Russian comments. On production since `20261224-2239-defd539`: the 16 files on the site equal the repository.
+- **2026-12-25.** The author's rule: after a deployment check what it changed, not the whole `make e2e-prod`
+  (`CLAUDE.md`, "After a deployment").
 
 ## Deployments
 
-Production now (checked 2026-12-25): build server `20261224-1639-f26ae37` and static files `20261224-2227-d2f49f2`
+Production now (checked 2026-12-25): build server `20261224-1639-f26ae37` and static files `20261224-2239-defd539`
 (the label is UTC time). The containers `api` and `launcher` run on this release. `make e2e-prod`: 39 of 39 on the
-first run against the static files `20261224-2018-85ad694`; not run against the current ones. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
+first run against the static files `20261224-2018-85ad694`; no whole run against the
+current ones: one was started and stopped by the author's decision before its end. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
 refuses connections past Cloudflare (decision 252, installed 2026-12-24). The release before it in the list is
 `20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
