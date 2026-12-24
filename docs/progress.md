@@ -304,6 +304,15 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   had it, also while `/v1/info` is held (the answer is replaced in the test: the stand refuses nobody). Interface
   only; it reaches a site after `make deploy-web`. Not checked: the same on a server with `refused`. Postponed: the
   older races of `signIn` that the review of this change found ("Open: deferred").
+- **2026-12-24. Decision 250 checked on staging** (deployment `20261224-1258-f998774`, by the author's command). With
+  `builds_per_day = 1` in `[guest]` for the time of the check, a guest through the public address: a new build 200;
+  the same build again 200 from the cache; another build 429 `RATE_LIMITED` (the day's builds); the first build
+  again 200 from the cache, after a minute's wait — the fourth request inside one minute got 429 of the minute
+  limit, which holds for ready builds too. The line was then removed (the file equals its copy), and a new guest
+  build passes. The page as a guest in a browser (local interface pointed at staging, before this deployment):
+  entry by the button, a build of `blink3`, no "Assistant" tab, the testbench tab refuses with its hint. The
+  warm-up found all 43 ready. Not checked on staging: sign-in by a key and an account in a browser, the bridge with
+  a real model, the form's assistant tab (staging has no site of its own).
 
 ## Deployments
 
