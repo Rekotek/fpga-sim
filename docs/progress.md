@@ -11,9 +11,11 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–253. The development is done, merged and on production since
-2026-12-24: the lab, `/v1/llm` for the judges' key, builds without an account, the bridge for other sites and the demo
-caller "Verilog tutor" (`https://verilog-tutor.pages.dev`). Open: plan step 8, the submission texts and the video.
+the repository is public); decisions 210–221 and 243–254. The development is done, merged and on production since
+2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
+builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
+(`https://verilog-tutor.pages.dev`). Open: plan step 8, the submission texts, the video, and the organizers' Stage 1
+check with a real OpenRouter key.
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -178,13 +180,13 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   1 Hz with scripted models; nothing leaves after "Decline"; the two `curl` checks of decision 236 hold. With a real
   model (the author's Anthropic key) the tutor reported 2 Hz instead of 1 Hz and pointed to the line.
 - **2026-12-24.** The lab's own page `/lab`: the example and the chat without the sign-in form, for the Stage 1 check of
-  the hackathon (decision 254, branch `web/lab-page`). On production since
-  `20261224-2018-85ad694`: the check gives PASS at `/lab.html`, `make e2e-prod` 39 of 39. The check with a real
-  OpenRouter key and a real "Connect with OpenRouter" sign-in are not done.
+  the hackathon (decision 254). On production since
+  `20261224-2018-85ad694`: the check gives PASS at `/lab.html`, `make e2e-prod` 39 of 39. Not checked:
+  "Open: deferred", Hackathon.
 
 ## Deployments
 
-Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files `20261224-1809-007e038`
+Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files `20261224-2018-85ad694`
 (the label is UTC time). The containers `api` and `launcher` run on this release. `make e2e-prod`: 39 of 39 on the
 first run against these static files. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
@@ -379,10 +381,13 @@ Server and core:
 - Compiling `.c`/`.S` on the server is a separate task that changes the format and the protocol; lesson 20 takes
   `prog.hex` ready-made from the course (decision 194).
 
-Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–253):
+Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
 
 - Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
   run does not check the guest limits at their bounds or the order of the queue.
+- The organizers' Stage 1 check of `/lab.html` (decision 254) was not run with a real OpenRouter key, and "Connect
+  with OpenRouter" was not tried with a real sign-in: the test sends the browser back with a stand-in code. Two first
+  visits to `/lab` at the same moment can make two `blink3` projects.
 - The demo caller on Pages (decision 245): not checked with an OpenRouter key, and the second exercise with a real
   model.
 - `vite preview` reads the build server's address for its content policy from `VITE_BUILD_URL` at start, not from
