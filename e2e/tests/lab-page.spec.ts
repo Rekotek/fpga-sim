@@ -169,3 +169,23 @@ test("сервер не ответил: после «Повторить» стр
   await page.getByTestId("login-retry").click();
   await expectLab(page);
 });
+
+test("без ключа поле ключа видно сразу, и колесо мыши прокручивает настройки до поля вопроса и обратно", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto("/lab?debug=1");
+  await expectLab(page);
+  const key = page.locator("#ns-key");
+  await expect(key).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#ns-apply")).toBeInViewport({ ratio: 1 });
+  await key.hover();
+  await page.mouse.wheel(0, 3000);
+  await expect(page.locator("#ns-send")).toBeInViewport({ ratio: 1 });
+  await page.mouse.wheel(0, -3000);
+  await expect(page.getByText("In use: no key yet")).toBeInViewport({ ratio: 1 });
+  // Another tab and back: the node is moved, and a moved node loses its scroll position.
+  await page.getByTestId("tab-messages").click();
+  await page.getByTestId("tab-lab").click();
+  await expect(key).toBeInViewport({ ratio: 1 });
+});

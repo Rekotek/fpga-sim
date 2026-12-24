@@ -183,6 +183,8 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   the hackathon (decision 254). On production since
   `20261224-2018-85ad694`: the check gives PASS at `/lab.html`, `make e2e-prod` 39 of 39. Not checked:
   "Open: deferred", Hackathon.
+- **2026-12-24.** The lab's chat scrolls and opens at the key field when no key is set: on a usual screen the field was
+  cut off below the panel and could not be reached (decision 254). Not deployed yet.
 
 ## Deployments
 

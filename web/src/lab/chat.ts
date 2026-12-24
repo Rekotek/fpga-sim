@@ -45,6 +45,16 @@ function holder(): HTMLDivElement {
   return hidden;
 }
 
+// Without a key the chat opens at the key field: the settings above it fill the bottom panel, and Safari shows no
+// scroll bar. Only the chat scrolls: scrollIntoView would also move the clipped areas of the page around it.
+function showKeyField(chat: HTMLDivElement): void {
+  const box = chat.querySelector(".ns-chat");
+  const key = chat.querySelector<HTMLInputElement>(".ns-settings[open] #ns-key");
+  if (!box || !key || key.value !== "") return;
+  const field = key.getBoundingClientRect();
+  box.scrollTop += field.top - box.getBoundingClientRect().top - (box.clientHeight - field.height) / 2;
+}
+
 interface Mount {
   AssistantMount: {
     start(options: { mount: Element; status: Element; byokKey?: string; router?: string }): Promise<unknown>;
@@ -75,6 +85,7 @@ async function boot(chat: HTMLDivElement): Promise<void> {
     });
     labChat.state = engine ? "ready" : "failed";
     if (!engine) labChat.error = status.textContent;
+    showKeyField(chat);
   } catch (e) {
     labChat.state = "failed";
     labChat.error = e instanceof Error ? e.message : String(e);
@@ -86,6 +97,7 @@ async function boot(chat: HTMLDivElement): Promise<void> {
 export function showLabChat(parent: HTMLElement): () => void {
   const chat = node();
   parent.append(chat);
+  showKeyField(chat); // a moved node loses its scroll position
   // A chat is not started under a sign-in that another tab has replaced: it would take the saved provider setup of
   // whoever signed in there (decision 247). The page reloads and follows the saved sign-in.
   if (labChat.state === "idle" && !followSavedSignIn()) void boot(chat);
