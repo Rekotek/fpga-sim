@@ -1,5 +1,5 @@
-// Ожидаемое поведение: led[0] мигает с частотой 1 Гц, led[1] — 2 Гц,
-// led[2] — 4 Гц, led[3..5] погашены. Светодиоды горят при нуле.
+// Expected behavior: led[0] blinks at 1 Hz, led[1] at 2 Hz,
+// led[2] at 4 Hz; led[3..5] stay off. An LED is lit when its output is 0.
 module top (
     input  wire       clk,
     output wire [5:0] led

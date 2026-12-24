@@ -197,6 +197,9 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   at 0 ps. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of the
   asked time or of `$finish`, or is a refusal; a speed change does not end it, a silent core does not hold the lab, and
   `uart_send` sends nothing before its checks and the pause (`web/src/lab/live.ts`, `ops.ts`; review by codex). Not deployed, not repeated with a real model.
+- **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
+  255). The lessons stay Russian. Not deployed yet: needs `make deploy-web`. The help pictures
+  `web/public/help/*-en.png` still show the Russian comments of `blink3`.
 
 ## Deployments
 

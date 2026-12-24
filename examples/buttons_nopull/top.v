@@ -1,8 +1,8 @@
-// Ожидаемое поведение: led[0] горит, пока нажата кнопка S1, led[1] — пока нажата S2,
-// led[2] — пока нажаты обе. led[3..5] погашены. Светодиоды горят при нуле.
-// Схема без такта: выходы пересчитываются при изменении входов.
-// Вариант без PULL_MODE: отпущенная кнопка оставляет вход висящим, и симулятор
-// выдаёт замечание INPUT_FLOATING. Проверочные числа те же, что у buttons.
+// Expected behavior: led[0] is lit while button S1 is pressed, led[1] while S2 is pressed,
+// led[2] while both are pressed. led[3..5] stay off. An LED is lit when its output is 0.
+// The design has no clock: the outputs are recomputed when the inputs change.
+// This variant has no PULL_MODE: a released button leaves the input floating, and the simulator
+// reports the notice INPUT_FLOATING. The check numbers are the same as in buttons.
 module top (
     input  wire       btn1,
     input  wire       btn2,

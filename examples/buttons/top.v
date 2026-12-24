@@ -1,7 +1,7 @@
-// Ожидаемое поведение: led[0] горит, пока нажата кнопка S1, led[1] — пока нажата S2,
-// led[2] — пока нажаты обе. led[3..5] погашены. Светодиоды горят при нуле.
-// Схема без такта: выходы пересчитываются при изменении входов.
-// Кнопки платы замыкают вывод на 3,3 В, поэтому входам нужна подтяжка вниз (PULL_MODE=DOWN).
+// Expected behavior: led[0] is lit while button S1 is pressed, led[1] while S2 is pressed,
+// led[2] while both are pressed. led[3..5] stay off. An LED is lit when its output is 0.
+// The design has no clock: the outputs are recomputed when the inputs change.
+// The board buttons connect the pin to 3.3 V, so the inputs need a pull-down (PULL_MODE=DOWN).
 module top (
     input  wire       btn1,
     input  wire       btn2,

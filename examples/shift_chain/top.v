@@ -1,15 +1,15 @@
-// Ожидаемое поведение: пока нажата кнопка S1, единица входит в две цепочки из трёх триггеров.
-// Цепочки сдвигаются раз в 8 388 608 тактов (0,311 с). В верной цепочке (led[0..2])
-// светодиоды загораются по одному, с шагом 0,311 с. В цепочке с ошибкой (led[3..5])
-// все три загораются сразу. Светодиоды горят при нуле.
+// Expected behavior: while button S1 is pressed, a 1 enters two chains of three flip-flops.
+// The chains shift once every 8,388,608 clock cycles (0.311 s). In the correct chain (led[0..2])
+// the LEDs light up one by one, 0.311 s apart. In the chain with the mistake (led[3..5])
+// all three light up at once. An LED is lit when its output is 0.
 //
-// Ошибка — блокирующее «=» в тактовом always модуля chain_bad: строки исполняются
-// по порядку, и новое значение q[0] в том же такте доходит до q[2]. Вместо трёх триггеров
-// друг за другом получаются три копии одного. Компилятор сообщает об этом: BLKSEQ.
+// The mistake is the blocking "=" in the clocked always block of chain_bad: the lines run
+// in order, and the new value of q[0] reaches q[2] in the same clock cycle. Instead of three flip-flops
+// in a row there are three copies of one. The compiler reports this: BLKSEQ.
 //
-// Проверочные числа. Сдвиги идут на тактах 1, 8 388 609, 16 777 217, … (0 с; 0,311 с; 0,621 с).
-// Кнопка нажата в момент 0,1 с. В момент 0,8 с: выводы 15 и 16 в нуле (по одному переключению),
-// вывод 17 в единице (переключений нет), выводы 18, 19, 20 в нуле (по одному переключению).
+// Check numbers. The shifts are at cycles 1, 8,388,609, 16,777,217, ... (0 s, 0.311 s, 0.621 s).
+// The button is pressed at 0.1 s. At 0.8 s: pins 15 and 16 are at 0 (one toggle each),
+// pin 17 is at 1 (no toggles), pins 18, 19, 20 are at 0 (one toggle each).
 module chain_good (
     input  wire       clk,
     input  wire       en,

@@ -1,18 +1,18 @@
-// Ожидаемое поведение: схема с ошибкой в длительностях. Встроенный светодиод WS2812 (вывод 79)
-// получает цвет 001000 (тусклый красный), но единица нулевого бита длится 14 тактов (519 нс):
-// это между окнами нуля (200–500 нс) и единицы (550–1000 нс). Симулятор выдаёт событие
-// timingError с измеренной длительностью; бит читается по ближайшему окну, цвет виден.
-// Период бита 34 такта, пауза между кадрами 300 мкс.
-// Проверочное число: за 0,9 мс проходят два кадра, в каждом 23 нулевых бита — 46 ошибок.
+// Expected behavior: a design with a timing mistake. The built-in WS2812 LED (pin 79)
+// gets the color 100000 (dim red; 001000 in GRB order), but the high part of a 0 bit lasts 14 clock cycles (519 ns):
+// this is between the windows of a 0 (200-500 ns) and a 1 (550-1000 ns). The simulator reports the event
+// timingError with the measured duration; the bit is read by the nearest window, and the color is visible.
+// The bit period is 34 clock cycles, the pause between frames is 300 µs.
+// Check number: two frames pass in 0.9 ms, each with 23 zero bits: 46 errors.
 module top (
     input  wire clk,
     output wire din
 );
-    localparam integer T0H    = 14;  // ошибка: должно быть не больше 13 тактов (481 нс)
+    localparam integer T0H    = 14;  // the mistake: it must be at most 13 cycles (481 ns)
     localparam integer T1H    = 20;
     localparam integer TBIT   = 34;
     localparam integer TRESET = 8100;
-    localparam [23:0]  COLOR  = 24'h00_10_00;  // порядок GRB: красный 0x10
+    localparam [23:0]  COLOR  = 24'h00_10_00;  // GRB order: red is 0x10
 
     reg        sending = 0;
     reg [12:0] tcnt    = 0;

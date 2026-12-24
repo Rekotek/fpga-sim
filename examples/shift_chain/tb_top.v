@@ -1,9 +1,9 @@
-// Тестбенч примера shift_chain. Ожидаемый вывод: «PASS: 6 checks», код завершения 0.
+// Testbench of the shift_chain example. Expected output: "PASS: 6 checks", exit code 0.
 //
-// Обе цепочки получают единицу на вход и разрешение сдвига на каждом такте. Верная цепочка
-// (chain_good, «<=») продвигает единицу на один разряд за такт: 001, 011, 111. Цепочка
-// с ошибкой (chain_bad, «=») заполняется за один такт: 111. На осциллограмме это видно
-// по сигналам good и bad.
+// Both chains get a 1 at the input and a shift enable on every clock cycle. The correct chain
+// (chain_good, "<=") moves the 1 by one bit per cycle: 001, 011, 111. The chain
+// with the mistake (chain_bad, "=") fills up in one cycle: 111. The waveform shows this
+// on the signals good and bad.
 `timescale 1ns / 1ps
 module tb_top;
     reg        clk = 0;
@@ -17,7 +17,7 @@ module tb_top;
     chain_good u_good (.clk(clk), .en(en), .d(d), .q(good));
     chain_bad  u_bad  (.clk(clk), .en(en), .d(d), .q(bad));
 
-    always #18.519 clk = ~clk;  // 27 МГц
+    always #18.519 clk = ~clk;  // 27 MHz
 
     task check(input ok, input [255:0] name);
         begin
@@ -33,7 +33,7 @@ module tb_top;
         $dumpfile("dump.vcd");
         $dumpvars(0, tb_top);
 
-        // Без разрешения сдвига цепочки стоят.
+        // Without the shift enable the chains do not move.
         d = 1;
         @(negedge clk);
         check(good === 3'b000 && bad === 3'b000, "chains hold without enable");
@@ -47,7 +47,7 @@ module tb_top;
         @(negedge clk);
         check(good === 3'b111, "good chain: three stages after the third cycle");
 
-        // Ноль на входе уходит из цепочки с ошибкой так же за один такт.
+        // A 0 at the input also passes through the chain with the mistake in one cycle.
         d = 0;
         @(negedge clk);
         check(good === 3'b110 && bad === 3'b000, "zero enters both chains");
