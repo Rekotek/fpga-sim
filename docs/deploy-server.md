@@ -293,7 +293,7 @@ question gets when Jev does not answer. The log line of each checked question ha
 
 The agent lab's model relay (decisions 211, 216) has its own key, from a separate Claude Console workspace with a
 monthly spend limit, in the macOS keychain, service `fpgasim-anthropic-lab`. Its counts are separate from the
-assistant's. On on staging since 2026-12-24 (a real model answered the lab's chat there); off on production. The
+assistant's. On on staging since 2026-12-24 (a real model answered the lab's chat there) and on production for `key:judges`. The
 key command is the author's to run: an agent's secrets guard refuses a key piped into `ssh`.
 
 ```

@@ -14,8 +14,8 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 the repository is public); decisions 210–221 and 243–252. Done, merged and on production since 2026-12-24
 (`20261224-1639-f26ae37`): the lab, `/v1/llm`, the guest class and the guest entry, the bridge, the limits of the
 paid channels, the demo caller's code. Guests are on on production since 2026-12-24 and its nginx refuses connections
-past Cloudflare (decision 252). Switched off there: `/v1/llm`; the judges' key is refused the assistant. Checked on staging on 2026-12-24: guests, the page's
-sign-in changes, the lab's model, the demo caller with a real model. Open: `/v1/llm` for the judges' key on production, the
+past Cloudflare (decision 252). `/v1/llm` serves the judges' key there and nobody else; that key is refused the assistant. Checked on staging on 2026-12-24: guests, the page's
+sign-in changes, the lab's model, the demo caller with a real model. Open: the judges' steps on production, the
 deployment of the demo caller, plan step 8 (section "Open: deferred → Hackathon").
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
@@ -187,13 +187,15 @@ and checks: `git show f26ae37:docs/progress.md`.
   load run, without a keyed build: 10 guests with one edited build each finished, the longest in 53 s; 19 checks got
   503 and passed on a repeat; `/v1/health` answered in 0.16 s at most. Through the public address one guest finished
   in 5.7 s. In Chromium a guest entered the site and opened `blink3` and the "Agent lab" tab without a failed request.
+- **2026-12-24. `/v1/llm` on production** for `key:judges` only (decision 211): the key file by the author, the `[llm]`
+  section and a restart. Without a key it answers 401. Not checked: the judges' key itself and a real model there.
 
 ## Deployments
 
 Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files
 `20261224-1639-f26ae37` (the label is UTC time). The containers `api` and `launcher` run on this release.
 `make e2e-prod`: 39 of 39 on the second run (the first: below). The warm-up found all 43 examples ready.
-`/v1/health` answers `"guest": true` (`[guest]` with `checks_per_day = 500`); `/v1/llm` is off. The nginx vhost has the
+`/v1/health` answers `"guest": true` (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the
 `real_ip` block and refuses connections past Cloudflare (decision 252, the branch's file installed 2026-12-24). The release before it in the list is
 `20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
 runs with `deploy/compose.before-launcher.yaml`.
@@ -389,8 +391,7 @@ Server and core:
 
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–252):
 
-- `/v1/llm` on production is off: without it the judges' link has no model in the lab (decision 211). It needs the key
-  file (the author's command, `docs/deploy-server.md`) and `[llm]` with `principals = ["key:judges"]`.
+- The judges' steps (their link, the lab's chat with a real model) are not run on production.
 - Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
   run does not check the guest limits at their bounds or the order of the queue.
 - The demo caller (decision 245) is not deployed: `make deploy-caller` with `FPGASIM_CALLER_PROJECT`, then its address
