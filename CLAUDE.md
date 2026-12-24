@@ -31,7 +31,7 @@ Version 1 is complete: the stages of spec section 12 are done. Work now follows 
    needs both deployments: the interface and the server (it is in the image) both read the board file.
    A change in `core/` needs a new `core/VERSION`: otherwise the server serves the build cache made with
    the old core. The demo site that calls the lab, `agentic/caller-demo/`, has its own `make deploy-caller` (decision 245).
-   After a deployment run `make e2e-prod`. Deployment, merge and push happen only on the
+   After a deployment check what it changed: section "After a deployment". Deployment, merge and push happen only on the
    author's command.
 
 ## Which checks to run
@@ -49,6 +49,20 @@ The author's rule of 2026-12-24: run what the change can break, not everything.
 | `core/`, the build image, several of these areas | `make check` |
 
 Code that has passed is not checked again: not after a merge that brought nothing new, not after an edit of documents.
+
+### After a deployment
+
+The author's rule of 2026-12-25: the whole `make e2e-prod` is not run after every deployment.
+
+| Deployed | Check on production |
+|---|---|
+| Pictures, texts, static files without code | the changed files on the site are the same as in the repository |
+| Look or one panel of `web/`, the lab's files | the short run (below), the changed place in a browser |
+| `examples/`, a lesson | the same, with the changed example or lesson |
+| `server/`, `core/`, `boards/`, `parts/`, `spec/`, the build client, storage or sync of `web/` | the whole `make e2e-prod` |
+
+The short run is `make e2e-prod E2E_ARGS='-g "статика|blink3"'`: the headers, a build, a run and a testbench. Both runs
+need the key and the account in the environment: `docs/deploy-web.md`.
 
 ## Do not
 
