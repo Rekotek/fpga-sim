@@ -1007,7 +1007,8 @@ export async function signIn(name: string, password: string): Promise<boolean> {
     saveSession(response.token, response.user.login);
     // After the sign-in data: another tab reads it when it hears the mark of the erasing, and follows the account.
     if (replaced) forgetProviderKey();
-    client = new BuildClient(response.token);
+    const own = new BuildClient(response.token);
+    client = own;
     lastCredential = { kind: "session", token: response.token };
     const adopted = await (await db()).adoptProjects(response.user.login);
     // After a refused key or session the page is not reloaded (credentialRejected), and a chat that runs holds that
@@ -1019,6 +1020,20 @@ export async function signIn(name: string, password: string): Promise<boolean> {
       restartForAnother(`session:${response.user.login}`);
       return true;
     }
+    // The sign-in answer does not say whether this account has the assistant: /v1/info does, as at a page start
+    // (checkCredential). The sign-in does not wait for it. Until the answer, and with no answer, the state of another
+    // sign-in before this one is unknown: it is not this account's. The same account under "Session ended" keeps
+    // its tab. A sign-out or another sign-in meanwhile owns the state. After the lab's decision above: a page that
+    // reloads asks at its start.
+    if (previous !== response.user.login) set({ assistant: null });
+    void own.info().then(
+      (info) => {
+        if (client === own) set({ assistant: info.assistant ?? null });
+      },
+      () => {
+        if (client === own) set({ assistant: null });
+      },
+    );
     set({
       authStatus: "ok",
       access: { kind: "session", user: response.user },
