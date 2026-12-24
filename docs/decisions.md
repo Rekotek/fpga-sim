@@ -2105,7 +2105,8 @@ Not fixed, accepted as is:
 
 ### 102. The `make e2e-prod` suite
 
-> **Changed later.** Since decision 108, `make e2e-prod` measures speed in `ports` mode.
+> **Changed later.** Since decision 108, `make e2e-prod` measures speed in `ports` mode. When to run it: `CLAUDE.md`,
+> "After a deployment" (the author's rule of 2026-12-25).
 
 - The tests of the production URLs lie in `e2e/prod/`, the settings in
   `e2e/playwright.prod.config.ts`. The suite of the local test bench does not run against the
@@ -5545,5 +5546,6 @@ that need no key.
 - **Not covered.** One guest thread still shares the processor with everyone: under a flood of guest requests keys
   and accounts get slower, they do not stop. Guests behind one address share its places. The cache is one for all.
   A load run on staging (`tools/load/guests.mjs`) is to be made before production.
-- **Checked** by `server/tests/test_guest.py`: each test of the three fails on the code before the change, except the
-  one that says a second build of a minute gets both files.
+- **Checked** by `server/tests/test_guest.py`. On the code before the change the tests of the turn, of the request's
+  kind and origin and of the file limit fail; the test that a second build of a minute gets both files passes there
+  too, it guards the number of the limit.

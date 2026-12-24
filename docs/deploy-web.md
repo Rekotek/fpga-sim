@@ -80,6 +80,8 @@ section "Keys".
 
 ## Acceptance tests
 
+When to run the whole set, the short one or none: `CLAUDE.md`, section "After a deployment".
+
 They need a key and the `e2e` account. The acceptance test key is stored in the macOS keychain,
 service `fpgasim-e2e-prod`: the server stores only the SHA-256 of the key, so you cannot get the key
 a second time. If the entry is missing or the server answers 401, the author issues a new key

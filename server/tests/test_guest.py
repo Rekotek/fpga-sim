@@ -247,10 +247,12 @@ def test_запрос_гостя_только_json(test_root: Path, op: str) -> 
 
 
 def test_запрос_гостя_не_читается_до_проверки_вида(test_root: Path) -> None:
+    """A body that is not JSON by its header is refused by the header: the answer does not depend on the body."""
     env = guest_env(test_root)
-    response = env.client.post("/v1/check", content="{" * 100, headers={"Content-Type": "text/plain"})
-    assert response.status_code == 400 and "JSON" in response.json()["error"]["text"]
-    assert [r["projectBytes"] for r in env.log if r["op"] == "check"] == [None]
+    for body in (json.dumps(load_project(PROJECT)), "{" * 100, ""):
+        response = env.client.post("/v1/check", content=body, headers={"Content-Type": "text/plain"})
+        assert response.status_code == 400 and "Content-Type" in response.json()["error"]["text"]
+    assert [r["projectBytes"] for r in env.log if r["op"] == "check"] == [None, None, None]
 
 
 def test_запрос_гостя_со_страницы_другого_сайта_отклонён(test_root: Path) -> None:
