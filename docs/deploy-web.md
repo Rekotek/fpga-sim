@@ -119,4 +119,5 @@ to the trash.
 The tests in `e2e/prod/` run in Chromium against the production URLs: static headers, build,
 testbench, four simultaneous sessions, all lessons 2–10 with their `expect.json`. The measurement of
 build time and speed per lesson is written to `.fpgasim/prod-lessons.json`. One test:
-`make e2e-prod E2E_ARGS="-g blink3"`.
+`make e2e-prod E2E_ARGS="-g blink3"`. Keys in the output and in the reports of `.fpgasim/e2e-prod-results` are replaced by `***`
+(decision 256).
