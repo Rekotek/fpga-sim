@@ -187,9 +187,11 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   the answer, so a second `run_for` of 2000 ms showed 4000 ms. Measured on the local bench: the answer came after 23 ms
   at 0 ps. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of the
   asked time or of `$finish`, or is a refusal; a speed change does not end it, a silent core does not hold the lab, and
-  `uart_send` sends nothing before its checks and the pause (`web/src/lab/live.ts`, `ops.ts`; review by codex). Not deployed, not repeated with a real model.
+  `uart_send` sends nothing before its checks and the pause (`web/src/lab/live.ts`, `ops.ts`; review by codex).
+  On production since `20261224-2227-d2f49f2`: three times build, reset and 2000 ms at `/lab.html` as a guest gave
+  2000 ms and 1, 2, 4 Hz. Not repeated with a real model.
 - **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
-  255). The lessons stay Russian. Not deployed yet: needs `make deploy-web`. The help pictures
+  255). The lessons stay Russian. On production since `20261224-2227-d2f49f2`. The help pictures
   `web/public/help/*-en.png` still show the Russian comments of `blink3`.
 - **2026-12-25.** Documents checked against the live server and the code: the server, its settings, the release list and
   the R2 log match "Deployments"; the site still serves the Russian comments of the examples. Spec section 14 (an
@@ -198,7 +200,7 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
 
 ## Deployments
 
-Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files `20261224-2135-d2208e6`
+Production now (checked 2026-12-25): build server `20261224-1639-f26ae37` and static files `20261224-2227-d2f49f2`
 (the label is UTC time). The containers `api` and `launcher` run on this release. `make e2e-prod`: 39 of 39 on the
 first run against the static files before these, `20261224-2018-85ad694`; not run against the current ones. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
