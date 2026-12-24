@@ -94,9 +94,37 @@ def test_суточный_лимит_гостя_не_считает_сборки
     again = as_guest(env, "build", "203.0.113.9")  # another guest: the same project comes from the cache
     assert again.status_code == 200 and again.json()["cached"] is True
     assert as_guest(env, "build", "203.0.113.9").status_code == 200  # a cache hit is not counted
-    over = as_guest(env, "build")
+    other = [*load_project(PROJECT)["files"], {"path": "note.v", "content": "// другой проект\n"}]
+    over = as_guest(env, "build", files=other)  # not in the cache: it needs a job, and the day is used up
     assert over.status_code == 429 and over.json()["error"]["code"] == "RATE_LIMITED"
     assert over.json()["error"]["args"] == {"reason": "guestBuilds"}  # not "wait a minute" (decision 243)
+
+
+def test_сборка_гостя_из_готовой_отвечает_после_суточного_лимита(test_root: Path) -> None:
+    env = guest_env(test_root, builds_per_day=1, builds_per_minute=10)
+    first = as_guest(env, "build").json()
+    assert first["cached"] is False  # the day's one build
+    other = [*load_project(PROJECT)["files"], {"path": "note.v", "content": "// другой проект\n"}]
+    assert as_guest(env, "build", files=other).status_code == 429
+    service = env.app.state.service
+    counted, started = dict(service.guest_jobs), service.runner.stats.started
+    for _ in range(2):  # a ready build takes no job: it answers a guest whose day is used up (decision 250)
+        ready = as_guest(env, "build")
+        assert ready.status_code == 200 and ready.json()["cached"] is True
+        assert ready.json()["status"] == "ok" and ready.json()["buildId"] == first["buildId"]
+        assert env.client.get(ready.json()["artifacts"]["wasm"]).status_code == 200
+    # Neither a job nor a count: the day stays used up.
+    assert service.guest_jobs == counted and service.runner.stats.started == started
+    over = as_guest(env, "build", files=other)
+    assert over.status_code == 429 and over.json()["error"]["args"] == {"reason": "guestBuilds"}
+
+
+def test_минутный_лимит_гостя_считает_и_готовую_сборку_после_суточного(test_root: Path) -> None:
+    env = guest_env(test_root, builds_per_day=1, builds_per_minute=2)
+    assert as_guest(env, "build").json()["cached"] is False  # the day's one build
+    assert as_guest(env, "build").json()["cached"] is True
+    over = as_guest(env, "build")  # ready, but the third request of the minute
+    assert over.status_code == 429 and "args" not in over.json()["error"]
 
 
 def test_суточный_лимит_проверок_гостя(test_root: Path) -> None:
@@ -138,7 +166,8 @@ def test_сводка_гостей_за_день(test_root: Path) -> None:
     service = env.app.state.service
     assert as_guest(env, "build").status_code == 200
     assert as_guest(env, "build", "203.0.113.9").json()["cached"] is True
-    assert as_guest(env, "build").status_code == 429
+    other = [*load_project(PROJECT)["files"], {"path": "note.v", "content": "// другой проект\n"}]
+    assert as_guest(env, "build", files=other).status_code == 429  # not in the cache: refused (decision 250)
     assert env.client.post("/v1/build", json=load_project(PROJECT), headers=env.auth).status_code == 200
     service.guest_day = "2000-01-01"
     service.guest_today()

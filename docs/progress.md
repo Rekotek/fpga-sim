@@ -279,6 +279,21 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   address past Cloudflare, left the Mac's name; Cloudflare itself answers 403 to a forged `CF-Connecting-IP`. The host
   takes connections past Cloudflare. Postponed: the assistant tab under `refused` and `/v1/llm` with a real model
   wait for the provider keys on staging.
+- **2026-12-24. Staging with the assistant and the lab's model on.** `[assistant]` with `refused` for one test account
+  and `[llm]` for the test key and the other account. The refused account gets 403 on `/v1/assistant` and
+  `enabled: false` in `/v1/info`; in the interface (local, pointed at staging) it has no "Assistant" tab after a
+  reload, and the other account has it. The same with the way production
+  will use: the test key in `refused`, opened by a `#key=` link, has no tab; taken out of `refused`, it has it.
+  A real model through `/v1/llm`: messages of the lab's chat on `blink3` (what the design does and the frequency of
+  `led0`, the testbench, a question about the code, a duty cycle) took 4–19 s each with no refusal. Measured with
+  `dollars_per_day = 0.30` for the key: 15 messages passed and the 16th got 429 `LLM_LIMIT` at $0.207 spent, about
+  $0.014 a message; the chat shows "LLM HTTP 429: The daily limit of the lab's model is spent; it renews at 00:00
+  UTC". The limit refuses about $0.09 before the number, the estimate of one request (decision 249): with $0.05 the
+  first request is refused. By these numbers $1 a day is about 65 messages; that was not run. Not checked: the bridge
+  with a real model, the demo caller, the page's sign-in changes (guest, key, account) on staging.
+- **2026-12-24. A ready build answers a guest past the day's builds** (decision 250, the author's choice): `/v1/build`
+  looks at the guest's day count after the cache, as `/v1/check` does. Server only; it reaches a server after
+  `make deploy-server`. Postponed: nothing.
 
 ## Deployments
 
@@ -466,10 +481,15 @@ Server and core:
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
 
 - Guest checks: write `checks_per_day = 500` into `[guest]` where guests are turned on (decision 246).
-- A guest whose 40 builds of the day are used up gets 429 on `/v1/build` also for a ready build: the day count is
-  looked at before the cache (`api.py`, the `build` handler), while a check from a ready build is answered (decision
-  234). Decision 220 says a cache hit is not counted, not that it is answered; read in the code on 2026-12-23, not
-  tried. The author chooses whether an example must still open after the limit.
+- A sign-in at the form (login and password) does not ask `/v1/info`, so `assistant` of the page's state keeps its
+  earlier value: after a sign-in at the form the "Assistant" tab is missing until the page is reloaded, and an
+  account of `[assistant] refused` that signs in on a page where a key had the assistant keeps the tab until a reload
+  (the server answers 403). Seen on staging on 2026-12-24 with two accounts; `signIn` in `web/src/app/actions.ts`.
+- The guest's day count of builds is looked at before the job and added after it, with nothing reserved between
+  (decisions 220, 234): two builds of one guest sent at once with one build left both pass, and several requests
+  that join one running build each count; an unexpected failure after the job started skips the count. The two jobs
+  per guest bound the first. Read in the code by the review of decision 250 on 2026-12-24, not reproduced; it was so
+  before that decision.
 - Staging (decision 208): the first deployment, nginx with the visitor's address behind Cloudflare
   (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
 - Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the

@@ -938,6 +938,10 @@ class Service:
         meta = await asyncio.to_thread(self.cache.get, res.build_id)
         if meta is not None:
             return meta, True
+        if is_guest(owner):
+            # Only a build that needs a job is refused: a ready build answers a guest whose day is used up
+            # (decision 250), as a check does (decision 234).
+            self.guest_day_check(owner)
         pending = self._inflight.get(res.build_id)
         if pending is not None:
             return await asyncio.shield(pending), False
@@ -1692,8 +1696,6 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             assert principal is not None
             service.rate_limit(principal.limit_id, "build")
             guest = principal.auth == "guest"
-            if guest:
-                service.guest_day_check(principal.limit_id)
             note_build(principal, record)
             req, files, record["projectBytes"] = await service.read_project(request, guest=guest)
             res = await service.resolve(req, files)

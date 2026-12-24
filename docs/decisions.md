@@ -334,6 +334,7 @@ starts with a pointer to a later decision.
 - 247. Sign-out erases the visitor's own provider key of the lab's chat from the browser
 - 248. A key or account can be refused the assistant
 - 249. A day limit of a model counts the request's own estimate
+- 250. A ready build answers a guest whose builds of the day are used up
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4403,7 +4404,7 @@ holds them over a driver interface (a fixture in the tests, `web/src/lab/live.ts
 
 ### 220. Builds without an account: a guest by address on check, build and the build files
 
-> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running. Decision 234: one guest has at most two jobs running and waiting, and guest checks that took a job have a day limit. Decision 235: the guest's name is a keyed hash (HMAC-SHA-256) with a key made at start.
+> **Changed later.** Decision 228: a guest gets a freed slot only when no key or account that may run waits, also behind an account that has a job running. Decision 234: one guest has at most two jobs running and waiting, and guest checks that took a job have a day limit. Decision 235: the guest's name is a keyed hash (HMAC-SHA-256) with a key made at start. Decision 250: a ready build answers a guest whose builds of the day are used up.
 
 2026-12-07. Plan step 6 (hackathon plan section 5).
 
@@ -5373,3 +5374,17 @@ only afterwards, so a day could end over its limit by one whole call for each li
 - **Checked** by new tests for each of the five limits: the first request over the limit by its estimate alone, a
   request with spend below the limit and no room for the estimate (nothing is reserved after either refusal), a
   request that fits exactly, and the defaults. Not checked: a real model and the production limits.
+
+### 250. A ready build answers a guest whose builds of the day are used up
+
+2026-12-24. The author's choice. It changes the bullet "Limits" of decision 220 in one point.
+
+- **What was wrong.** `/v1/build` looked at the guest's day count before the cache, so a guest past the 40 builds of
+  the day got 429 for a ready build too and could not open an example. A check from a ready build was already
+  answered then (decision 234). Found on 2026-12-23 by the review of the load run, read in the code.
+- **Now** the day count is looked at only when the build is not in the cache: when it needs a job or joins a build
+  that runs. A ready build takes no job, is not counted and is answered also after the day is used up. The limit per
+  minute still comes first, for a ready build too.
+- **The cost.** A guest past the day now has its project read and resolved before the refusal (before, the refusal
+  came first). This work is bounded by the 3 builds a minute and the 1 MB of a guest's project.
+- The protocol and the error codes did not change.
