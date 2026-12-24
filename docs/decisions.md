@@ -5459,9 +5459,13 @@ press "Continue without signing in".
   for. The site root is unchanged. The order of decision 230 stays: a session, a key from the link and a saved key come
   first, so the judges' `#key=` link works at `/lab` too. The choice is stored as after the button, so the root opens
   without the form afterwards in the same browser.
-- **"Sign in" of the guest's menu leaves the address**, or the page would make the visitor a guest again. A server
-  without guests gives the sign-in form, one that does not answer gives "Retry"; both lead to the lab afterwards.
-- **Visits do not fill the project list**: a project named `blink3` is opened again, with the visitor's edits.
+- **The address works once.** With the lab open it becomes the project's ordinary address: a reload, "Sign in" of the
+  guest's menu, or a sign-out in another tab would otherwise make the visitor a guest again, against decision 243. A
+  reload keeps the project and the "Agent lab" tab until the project is closed (a mark in `sessionStorage`):
+  "Save and start" of the chat's AI model settings reloads the page, and the organizers' check presses it. A server without guests gives the sign-in form, one that does not answer gives "Retry"; both lead to the lab afterwards.
+- **Visits do not fill the project list**: a project named `blink3` is opened again, with the visitor's edits. For an
+  account the page first waits for the server's list, up to 5 s. If the project is open in another tab, the page shows
+  the list and says so. Two first visits at the same moment can still make two projects.
 - **Checked** by `e2e/tests/lab-page.spec.ts` and by the organizers' check on the local bench: PASS at both addresses,
   without a real model request (no OpenRouter key). The interface and `/v1/` must be on one address for it: with
   `--local-site` it lets the page reach its own origin only, and otherwise the page shows the form. P4 warns that

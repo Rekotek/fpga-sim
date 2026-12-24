@@ -1,7 +1,8 @@
 // The lab's own page /lab (decision 254): a visitor without an account gets the open example and the agents' chat
 // at once; the organizers' check of the agentic web challenge drives the page the same way.
 import { expect, test, type Page } from "@playwright/test";
-import { KEY, SERVER, USER, sim, signIn } from "./stand";
+import { editAndSave, freshUser, serverProjects, serverToken } from "./devices";
+import { KEY, SERVER, createFromExample, openAs, sim, signOut } from "./stand";
 
 const account = (page: Page) => sim(page, (api) => api.account());
 const names = (page: Page) => sim(page, (api) => api.projects().map((p) => p.name));
@@ -27,17 +28,65 @@ for (const path of ["/lab", "/lab.html", "/lab/"]) {
   });
 }
 
-test("повторное открытие /lab не плодит проекты; перезагрузка оставляет открытый проект и вкладку", async ({
+test("адрес /lab срабатывает один раз: перезагрузка оставляет проект, новое открытие берёт его же с правками", async ({
   page,
 }) => {
   await page.goto("/lab?debug=1");
   await expectLab(page);
+  await expect.poll(() => page.url()).toMatch(/\/\?debug=1#p=[0-9a-f-]+$/);
+  await editAndSave(page, "top.v", "// правка посетителя");
+  // The write to storage ends a little after the "unsaved" mark is cleared (as in stage4.spec.ts).
+  await page.waitForTimeout(600);
   await page.reload();
   await expectLab(page);
+  // The visitor's own key: the button reloads the page, and the chat comes back with the key.
+  await page.locator("#ns-key").fill("stand-in-key");
+  const reloaded = page.waitForEvent("load");
+  await page.locator("#ns-apply").click();
+  await reloaded;
+  await expectLab(page);
+  expect(await sim(page, (api) => api.labProvider())).not.toEqual([]);
   await page.goto("about:blank");
   await page.goto("/lab?debug=1");
   await expectLab(page);
+  await expect(page.getByTestId("editor")).toContainText("правка посетителя");
   expect(await names(page)).toEqual(["blink3"]);
+});
+
+test("выход в другой вкладке ведёт вкладку лаборатории к форме, а не в гостя", async ({ page, context, request }) => {
+  const user = await freshUser(request, "labtab");
+  await openAs(page, user);
+  const lab = await context.newPage();
+  await lab.goto("/lab?debug=1");
+  await expectLab(lab);
+  await signOut(page);
+  await expect(lab.getByTestId("login-form")).toBeVisible();
+  expect((await account(lab)).kind).toBe("none");
+});
+
+test("проект учётной записи с сервера открывается, а не заводится второй раз", async ({ page, browser, request }) => {
+  const user = await freshUser(request, "labdup");
+  await openAs(page, user);
+  await createFromExample(page, "blink3");
+  const token = await serverToken(request, user);
+  const onServer = async () => (await serverProjects(request, token)).map((p) => p.name);
+  await expect.poll(onServer).toEqual(["blink3"]);
+  // Another browser of the account, where the project has never been.
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const lab = await other.newPage();
+  await lab.addInitScript(
+    (session) => {
+      localStorage.setItem("fpgasim.session", session.token);
+      localStorage.setItem("fpgasim.login", session.login);
+    },
+    { token, login: user.login },
+  );
+  await lab.goto("/lab?debug=1");
+  await expectLab(lab);
+  await sim(lab, (api) => api.syncNow());
+  expect(await names(lab)).toEqual(["blink3"]);
+  expect(await onServer()).toEqual(["blink3"]);
+  await other.close();
 });
 
 test("«Войти» на странице лаборатории ведёт к форме входа, а не снова в гостя", async ({ page }) => {
@@ -59,6 +108,7 @@ test("ссылка судей на /lab входит с ключом", async ({ 
 
 test("сервер без гостей: /lab показывает форму входа; главная без входа по-прежнему показывает форму", async ({
   page,
+  request,
 }) => {
   await page.goto("/?debug=1");
   await expect(page.getByTestId("login-form")).toBeVisible();
@@ -74,7 +124,10 @@ test("сервер без гостей: /lab показывает форму в�
   await expect(page.getByTestId("login-guest")).toHaveCount(0);
   expect((await account(page)).kind).toBe("none");
   // A sign-in at this form leads to the lab too.
-  await signIn(page, USER.login, USER.password);
+  const user = await freshUser(request, "labform");
+  await page.getByTestId("login-name").fill(user.login);
+  await page.getByTestId("login-password").fill(user.password);
+  await page.getByTestId("login-submit").click();
   await expectLab(page);
   expect((await account(page)).kind).toBe("session");
 });
