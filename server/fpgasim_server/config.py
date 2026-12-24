@@ -156,7 +156,7 @@ class GuestSettings:
     builds_per_day and checks_per_day count the requests that took a job; one served from the cache is not counted.
     Guests' projects are read and resolved requests_at_once at a time, fewer than the two bodies the server reads at
     a time, so that a key or an account always finds a place; requests_waiting more wait for the turn, the next one
-    gets 503 BUSY (decision 256).
+    gets 503 BUSY; one guest has at most requests_per_guest there, the next one gets 429 (decision 256).
     """
 
     enabled: bool = False
@@ -170,6 +170,7 @@ class GuestSettings:
     jobs_per_guest: int = 2
     requests_at_once: int = 1
     requests_waiting: int = 8
+    requests_per_guest: int = 2  # in the turn and waiting for it; the page sends a check and a build together
     max_project_bytes: int = 1024 * 1024
 
 

@@ -26,6 +26,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -375,6 +376,7 @@ class Service:
         # everyone, so a key or an account always finds a place to be read.
         self.guest_turns = asyncio.Semaphore(max(1, settings.guest.requests_at_once))
         self.guest_turns_waiting = 0
+        self.guest_turns_held: dict[str, int] = {}  # per guest: in the turn and waiting for it
         # Model calls wait on the network for up to 100 s: their own threads keep the shared pool free for
         # logins and builds. Owners with a call in flight: one call each, the daily check sees its result.
         self.assistant_pool = ThreadPoolExecutor(settings.limits.assistant_calls_at_once, "assistant")
@@ -850,31 +852,38 @@ class Service:
             )
         return req, files, total
 
-    def guest_request(self, request: Request) -> None:
-        """What a guest's check or build must look like (decision 256), checked before the body is read.
+    def guest_request(self, request: Request, body: bool = True) -> None:
+        """What a guest's request must look like (decision 256). It is checked before the request is counted and
+        before its body is read: a refused one costs the guest nothing.
 
         A page of another site can make its visitor's browser send a request without the Authorization header, and
-        the visitor's address would pay for it. The browser sends text/plain there without asking the server; for
-        application/json it asks first, and the answer names only the site (CORS). A program sends no Origin, and a
-        page always does: one from another site is refused.
+        the visitor's address would pay for it. Three marks tell such a request:
+        - a body (check, build) that is not application/json: the browser sends text/plain without asking the
+          server, and for application/json it asks first and gets the site's name only (CORS);
+        - an Origin that is neither the site's nor the server's own address; a program sends none;
+        - a Sec-Fetch-Mode other than "cors": the site's page fetches, and a picture, a script, a link or a
+          "no-cors" fetch of another page does not.
         """
-        kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
-        if kind != "application/json":
-            raise ApiError(400, "BAD_REQUEST", "Запрос гостя должен быть JSON: заголовок Content-Type: application/json")
-        origin = request.headers.get("origin")
-        if origin is not None and origin not in self.settings.cors_origins:
+        headers = request.headers
+        if body and headers.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
+            raise ApiError(400, "BAD_REQUEST", "Запрос гостя должен быть JSON: Content-Type: application/json")
+        origin = headers.get("origin")
+        own = origin is not None and urlsplit(origin).netloc == headers.get("host", "") != ""
+        mode = headers.get("sec-fetch-mode")
+        if (origin is not None and not own and origin not in self.settings.cors_origins) or mode not in (None, "cors"):
             raise ApiError(403, "FORBIDDEN", "Запросы гостя с этой страницы не принимаются")
 
     async def read_resolved(
-        self, request: Request, guest: bool = False
+        self, request: Request, owner: str = "", guest: bool = False
     ) -> tuple[BuildRequest, dict[str, str], int, Resolution]:
         """The project of a check or a build, read and resolved.
 
         Guests take turns for it (decision 256): requests_at_once at a time, requests_waiting more wait, the next
-        one gets 503 BUSY. Reading and resolving cost the processor of the one service process and take no job, so
-        the limits of jobs do not bound them. The turn ends before the cache is asked and a job is taken: a guest
-        whose job runs does not hold a ready build of another. It is given back when the work ends, not when the
-        request does: the thread of a dropped request still resolves.
+        one gets 503 BUSY; one guest has requests_per_guest in the turn and waiting, the next one gets 429.
+        Reading and resolving cost the processor of the one service process and take no job, so the limits of jobs
+        do not bound them. The turn ends before the cache is asked and a job is taken: a guest whose job runs does
+        not hold a ready build of another. It is given back when the work ends, not when the request does: the
+        thread of a dropped request still resolves.
         """
 
         async def work() -> tuple[BuildRequest, dict[str, str], int, Resolution]:
@@ -883,18 +892,31 @@ class Service:
 
         if not guest:
             return await work()
-        self.guest_request(request)
-        if self.guest_turns.locked() and self.guest_turns_waiting >= self.settings.guest.requests_waiting:
+        guests = self.settings.guest
+        if self.guest_turns_held.get(owner, 0) >= guests.requests_per_guest:
+            raise TooMany
+        if self.guest_turns.locked() and self.guest_turns_waiting >= guests.requests_waiting:
             raise Busy
+
+        def leave() -> None:
+            self.guest_turns_held[owner] -= 1
+            if not self.guest_turns_held[owner]:
+                del self.guest_turns_held[owner]
+
+        self.guest_turns_held[owner] = self.guest_turns_held.get(owner, 0) + 1
         self.guest_turns_waiting += 1
         try:
             await self.guest_turns.acquire()
+        except BaseException:
+            leave()
+            raise
         finally:
             self.guest_turns_waiting -= 1
         task = asyncio.ensure_future(work())
 
         def ended(task: asyncio.Future[Any]) -> None:
             self.guest_turns.release()
+            leave()
             if not task.cancelled():
                 task.exception()  # read here: the request that waited for it may be gone
 
@@ -1524,9 +1546,11 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
     async def check(request: Request) -> JSONResponse:
         async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any]:
             assert principal is not None
-            service.rate_limit(principal.limit_id, "check")
             guest = principal.auth == "guest"
-            req, files, record["projectBytes"], res = await service.read_resolved(request, guest)
+            if guest:
+                service.guest_request(request)
+            service.rate_limit(principal.limit_id, "check")
+            req, files, record["projectBytes"], res = await service.read_resolved(request, principal.limit_id, guest)
             record["buildId"] = res.build_id
             meta = None if res.failed else await service.check_meta(res, principal.limit_id)
             return service.response(res, meta)
@@ -1752,10 +1776,12 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
     async def build(request: Request) -> JSONResponse:
         async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any]:
             assert principal is not None
-            service.rate_limit(principal.limit_id, "build")
             guest = principal.auth == "guest"
+            if guest:
+                service.guest_request(request)
+            service.rate_limit(principal.limit_id, "build")
             note_build(principal, record)
-            req, files, record["projectBytes"], res = await service.read_resolved(request, guest)
+            req, files, record["projectBytes"], res = await service.read_resolved(request, principal.limit_id, guest)
             record["buildId"] = res.build_id
             meta: dict[str, Any] | None = None
             cached = False
@@ -1793,6 +1819,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         try:
             principal = service.principal(request, record, guest=True)
             record["owner"], record["auth"] = principal.owner, principal.auth
+            if principal.auth == "guest":
+                service.guest_request(request, body=False)
             # A file is up to 16 MB and is asked for twice a build: a loop on one is stopped here (decision 256).
             service.rate_limit(principal.limit_id, "artifacts")
             if build_id.startswith("tb-") and principal.auth == "guest":

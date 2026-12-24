@@ -358,23 +358,72 @@ def test_оборванный_запрос_гостя_держит_очеред�
             yield body
 
     async def run() -> None:
-        dropped = asyncio.create_task(service.read_resolved(FakeRequest(), guest=True))  # type: ignore[arg-type]
+        dropped = asyncio.create_task(service.read_resolved(FakeRequest(), "guest:a", guest=True))  # type: ignore[arg-type]
         assert await asyncio.to_thread(held.entered.acquire, True, 10)
         dropped.cancel()
         await asyncio.sleep(0.1)
         assert service.guest_turns.locked()
-        waiting = asyncio.create_task(service.read_resolved(FakeRequest(), guest=True))  # type: ignore[arg-type]
+        waiting = asyncio.create_task(service.read_resolved(FakeRequest(), "guest:a", guest=True))  # type: ignore[arg-type]
         await asyncio.sleep(0.1)
         assert not waiting.done()
         held.release.set()
         assert (await asyncio.wait_for(waiting, 20))[3].build_id
         assert not service.guest_turns.locked() and service.guest_turns_waiting == 0
+        assert service.guest_turns_held == {}
+
         # A request refused while it holds the turn gives it back.
         class Large(FakeRequest):
             headers = {"content-type": "application/json", "content-length": str(10**9)}
 
         with pytest.raises(ApiError):
-            await service.read_resolved(Large(), guest=True)  # type: ignore[arg-type]
+            await service.read_resolved(Large(), "guest:a", guest=True)  # type: ignore[arg-type]
         assert not service.guest_turns.locked()
 
     asyncio.run(run())
+
+
+def test_отказ_чужой_странице_не_тратит_лимит_гостя(test_root: Path) -> None:
+    """The visitor of another site's page keeps the minute limits: a refused request is not counted."""
+    env = guest_env(test_root, checks_per_minute=1, artifacts_per_minute=1)
+    url = as_guest(env, "build").json()["artifacts"]["wasm"]
+    for _ in range(3):
+        assert as_guest_from(env, "https://other.example").status_code == 403
+        plain = env.client.post("/v1/check", content="{}", headers={"Content-Type": "text/plain"})
+        assert plain.status_code == 400
+        # A picture, a script or a "no-cors" fetch of another page; a link opened from it.
+        for mode in ("no-cors", "navigate"):
+            assert env.client.get(url, headers={"Sec-Fetch-Mode": mode}).status_code == 403
+        assert env.client.get(url, headers={"Origin": "https://other.example"}).status_code == 403
+    site = env.settings.cors_origins[0]
+    assert as_guest_from(env, site).status_code == 200
+    assert env.client.get(url, headers={"Origin": site, "Sec-Fetch-Mode": "cors"}).status_code == 200
+
+
+def test_страница_на_адресе_сервера_остаётся_гостем(test_root: Path) -> None:
+    """The interface and /v1 on one address: the page's Origin is the server's own address, in no list."""
+    env = guest_env(test_root)
+    own = {"Origin": "http://testserver", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin"}
+    assert env.client.post("/v1/check", json=load_project(PROJECT), headers=own).status_code == 200
+    other = {**own, "Origin": "http://testserver.example"}
+    assert env.client.post("/v1/check", json=load_project(PROJECT), headers=other).status_code == 403
+
+
+def test_один_гость_не_занимает_всю_очередь(test_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = guest_env(test_root, requests_per_guest=2)
+    held = Held(monkeypatch)
+    with env.client, ThreadPoolExecutor(4) as pool:
+        first = pool.submit(as_guest, env, "check", "203.0.113.1", **held.project())
+        assert held.entered.acquire(timeout=10)
+        second = pool.submit(as_guest, env, "check", "203.0.113.1")
+        deadline = time.monotonic() + 10
+        while env.service.guest_turns_waiting < 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        third = as_guest(env, "check", "203.0.113.1")
+        assert third.status_code == 429 and third.json()["error"]["code"] == "RATE_LIMITED"
+        other = pool.submit(as_guest, env, "check", "203.0.113.2")  # another guest still gets a place to wait
+        while env.service.guest_turns_waiting < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert env.service.guest_turns_waiting == 2
+        held.release.set()
+        assert [f.result(20).status_code for f in (first, second, other)] == [200, 200, 200]
+    assert env.service.guest_turns_held == {}
