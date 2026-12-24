@@ -3,7 +3,7 @@
 // that failed; "#сбой" in the question makes it fail. The scripted question check (decision 188) declines "#оффтоп"
 // and "#атака".
 import { expect, test, type Page } from "@playwright/test";
-import { USER, build, createFromExample, openAs, openWithKey, sim } from "./stand";
+import { USER, build, createFromExample, openWithKey, signIn, signOut, sim } from "./stand";
 
 const ANSWER = "Тестовый ответ. Инструменты: list_files, get_board.";
 
@@ -87,10 +87,45 @@ test("помощник отвечает по инструментам, пока�
 });
 
 // The sign-in form's answer has no assistant state: the page asks /v1/info after it. Without that the tab appeared
-// only after a reload.
+// only after a reload. The page is not reloaded: no "load" after the first one.
 test("после входа по форме вкладка помощника есть без перезагрузки", async ({ page }) => {
   test.skip(!USER.password, "стенд не завёл учётные записи (e2e/run.sh)");
-  await openAs(page, USER);
+  await page.goto("/?debug=1");
+  let loads = 0;
+  page.on("load", () => loads++);
+  await signIn(page, USER.login, USER.password);
   await createFromExample(page, "blink3");
   await expect(page.getByTestId("tab-assistant")).toBeVisible();
+  expect(loads).toBe(0);
+});
+
+// The tab of the sign-in before does not stay with an account that has no assistant, also while /v1/info is on
+// its way. The answer for the account is replaced here: the stand refuses nobody.
+test("запись без помощника после ключа с помощником: вкладки нет и до ответа /v1/info", async ({ page }) => {
+  test.skip(!USER.password, "стенд не завёл учётные записи (e2e/run.sh)");
+  await openWithKey(page);
+  await createFromExample(page, "blink3");
+  await expect(page.getByTestId("tab-assistant")).toBeVisible();
+  await page.getByTestId("back").click();
+  await signOut(page);
+
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  await page.route("**/v1/info", async (route) => {
+    asked++;
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    await held;
+    await route.fulfill({
+      response,
+      json: { ...body, assistant: { enabled: false, model: null } },
+    });
+  });
+  await signIn(page, USER.login, USER.password);
+  await createFromExample(page, "blink3");
+  await expect(page.getByTestId("tab-assistant")).toHaveCount(0);
+  release();
+  await expect.poll(() => asked).toBe(1);
+  await expect(page.getByTestId("tab-assistant")).toHaveCount(0);
 });

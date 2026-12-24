@@ -297,10 +297,13 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 - **2026-12-24. The sign-in form asks `/v1/info`** (the author's choice; found on staging the same day): `signIn` in
   `web/src/app/actions.ts` took the account from the sign-in answer and left `assistant` of the page's state as it
   was, so the "Assistant" tab was missing after a sign-in at the form until a reload, and an account of
-  `[assistant] refused` kept the tab of the key before it. The form now asks `/v1/info` without waiting for it; no
-  answer makes the state unknown. A sign-in by a saved session or a key link already did this. Test:
-  `e2e/tests/assistant.spec.ts` (fails without the change). Interface only; it reaches a site after
-  `make deploy-web`. Not checked: the refused account after a key, on a server with `refused`. Postponed: nothing.
+  `[assistant] refused` kept the tab of the key before it. The form now asks `/v1/info` without waiting for it; the
+  state of another sign-in before is dropped at once, and no answer leaves the state unknown. A sign-in by a saved
+  session or a key link already did this. Tests in `e2e/tests/assistant.spec.ts` (each fails without its part of
+  the change): the tab after the form with no reload; no tab for an account without the assistant after a key that
+  had it, also while `/v1/info` is held (the answer is replaced in the test: the stand refuses nobody). Interface
+  only; it reaches a site after `make deploy-web`. Not checked: the same on a server with `refused`. Postponed: the
+  older races of `signIn` that the review of this change found ("Open: deferred").
 
 ## Deployments
 
@@ -488,6 +491,11 @@ Server and core:
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
 
 - Guest checks: write `checks_per_day = 500` into `[guest]` where guests are turned on (decision 246).
+- `signIn` in `web/src/app/actions.ts` does not look after its waits whether the sign-in is still its own (a review
+  of 2026-12-24, read in the code, not reproduced): a sign-out in another tab while the projects are adopted is
+  undone on the page (`access` and `authStatus` say signed in, the client is gone); a second sign-in that overtakes
+  the first can leave the first account's state with the second's client. A 401 on the form's `/v1/info` only
+  makes the assistant state unknown: the next request ends the session, as before that request existed.
 - The guest's day count of builds is looked at before the job and added after it, with nothing reserved between
   (decisions 220, 234): two builds of one guest sent at once with one build left both pass, and several requests
   that join one running build each count; an unexpected failure after the job started skips the count. The two jobs
