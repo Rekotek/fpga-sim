@@ -6,6 +6,7 @@ import { BUILD_URL } from "../build/client";
 import { boardById, listExamples, partTypes } from "../project/assets";
 import { bindResolved, parseConfig, projectParts, type PartItem } from "../project/config";
 import type { Resolved } from "../build/types";
+import { ledLevel } from "../parts/led";
 import { makeConfigure } from "../sim/configure";
 import { KIND_FRAME, KIND_PART_DATA, PROTOCOL, decodeFrame, decodeHeader, decodePartData } from "../sim/protocol";
 
@@ -143,7 +144,7 @@ type Message = { t: string; id?: number } & Record<string, unknown>;
 class Core {
   private nextId = 1;
   readonly messages: Message[] = [];
-  readonly totals = new Map<number, { toggles: number; highPs: number; level: number }>();
+  readonly totals = new Map<number, { toggles: number; highPs: number; level: number; flags: number }>();
   spanPs = 0n;
   frames = 0;
   readonly partData = new Map<number, number[]>();
@@ -186,10 +187,11 @@ class Core {
       this.frames += 1;
       this.spanPs += frame.spanPs;
       frame.nets.forEach((net, i) => {
-        const t = this.totals.get(i) ?? { toggles: 0, highPs: 0, level: 0 };
+        const t = this.totals.get(i) ?? { toggles: 0, highPs: 0, level: 0, flags: 0 };
         t.toggles += net.toggles;
         t.highPs += net.duty * Number(frame.spanPs);
         t.level = net.level;
+        t.flags = net.flags;
         this.totals.set(i, t);
       });
     } else if (header?.kind === KIND_PART_DATA) {
@@ -297,7 +299,7 @@ export async function checkDesign(args: CheckArgs): Promise<Answer | Refusal> {
 
   const seconds = Number(core.spanPs) / 1e12;
   const pins = configure.nets.map((net, i) => {
-    const t = core.totals.get(i) ?? { toggles: 0, highPs: 0, level: 0 };
+    const t = core.totals.get(i) ?? { toggles: 0, highPs: 0, level: 0, flags: 0 };
     const led = configure.parts.find((p) => p.type === "led" && Object.values(p.pins).includes(net.pin));
     return {
       pin: net.pin,
@@ -305,6 +307,11 @@ export async function checkDesign(args: CheckArgs): Promise<Answer | Refusal> {
       bit: net.bit ?? null,
       part: led?.id ?? null,
       level: t.level,
+      // An LED may light at 0 (decision 253).
+      ...(led && {
+        active_level: led.settings.activeLevel === 0 ? 0 : 1,
+        lit_at_end: ledLevel(led.settings.activeLevel, t) === 1,
+      }),
       toggles: t.toggles,
       duty: seconds > 0 ? Math.round((t.highPs / Number(core.spanPs)) * 1000) / 1000 : t.level,
       frequency_hz: seconds > 0 ? Math.round((t.toggles / 2 / seconds) * 1000) / 1000 : null,

@@ -29,7 +29,15 @@ function page(over: Partial<LabDriver> = {}) {
     notices: () => [],
     board: () => "tang-nano-20k",
     parts: () => [
-      { id: "led0", type: "led", label: "LED0", origin: "board", enabled: true, pins: { a: 15 }, settings: {} },
+      {
+        id: "led0",
+        type: "led",
+        label: "LED0",
+        origin: "board",
+        enabled: true,
+        pins: { a: 15 },
+        settings: { activeLevel: 0 },
+      },
       { id: "s1", type: "button", label: "S1", origin: "board", enabled: true, pins: { a: 88 }, settings: {} },
       { id: "uart", type: "uart", label: "UART", origin: "board", enabled: true, pins: {}, settings: {} },
     ],
@@ -81,7 +89,7 @@ function page(over: Partial<LabDriver> = {}) {
       }, 5);
     },
     partState: (id) => (id === "uart" ? { received: 3, sent: 0, terminal: [104, 105, 10] } : { brightness: 0.5 }),
-    net: () => ({ level: 1, toggles: 4, duty: 0.5 }),
+    net: () => ({ level: 1, flags: 1, toggles: 4, duty: 0.5 }),
     partCommand: (id, cmd) => {
       sent.push(`${id}:${cmd}`);
     },
@@ -156,6 +164,8 @@ describe("лаборатория агентов", () => {
         label: "LED0",
         pin: 15,
         level: 1,
+        active_level: 0,
+        lit_now: false,
         toggles: 4,
         duty: 0.5,
         brightness: 0.5,
@@ -164,6 +174,15 @@ describe("лаборатория агентов", () => {
       { id: "s1", type: "button", label: "S1", pressed: false, latched: false },
       { id: "uart", type: "uart", label: "UART", received: 3, sent: 0, terminal: "hi\n" },
     ]);
+  });
+
+  test("светодиод, который горит при нуле: уровень 1 без переключений — не горит", async () => {
+    const read = async (net: { level: number; flags: number; toggles: number; duty: number }) =>
+      ((await page({ net: () => net }).lab.call("read_outputs")).outputs as Record<string, unknown>[])[0];
+    expect(await read({ level: 1, flags: 1, toggles: 0, duty: 1 })).toMatchObject({ level: 1, lit_now: false });
+    expect(await read({ level: 0, flags: 1, toggles: 0, duty: 0 })).toMatchObject({ level: 0, lit_now: true });
+    // Nothing drives the pin: the LED is off at any level.
+    expect(await read({ level: 0, flags: 0, toggles: 0, duty: 0 })).toMatchObject({ lit_now: false });
   });
 
   test("чтение файла — как у помощника; русский текст режется по байтам", async () => {

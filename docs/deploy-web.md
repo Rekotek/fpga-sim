@@ -33,7 +33,7 @@ Rollback to this deployment.
 ## The demo site "Verilog tutor" (decision 245)
 
 A second Pages project calls the lab from another origin. The order matters: the site's address is known only after its
-first deployment. Not run yet on Pages; on 2026-12-24 the two sites ran locally against staging with a real model.
+first deployment. Done on 2026-12-24 (`docs/progress.md`, "After acceptance").
 
 1. Turn guests on (`docs/deploy-server.md`, "Builds without an account").
 2. Name the project in `FPGASIM_CALLER_PROJECT` of the site settings and run `make deploy-caller`; it calls the lab at

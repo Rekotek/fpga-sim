@@ -110,12 +110,12 @@ test("мост лаборатории: другой сайт читает при
   expect(failed.errors.length).toBeGreaterThan(0);
 
   // A press: buttons lights led[0] (pin 15, lit at zero) while S1 is held.
-  type Pin = { pin: number; level: number; toggles: number };
+  type Pin = { pin: number; level: number; toggles: number; active_level: number; lit_at_end: boolean };
   const pin15 = async (presses: unknown[]) => {
     const r = (await run("check_design", { example: "buttons", ms: 4, presses })) as { pins: Pin[] };
     return r.pins.find((p) => p.pin === 15);
   };
-  expect(await pin15([])).toMatchObject({ toggles: 0, level: 1 });
+  expect(await pin15([])).toMatchObject({ toggles: 0, level: 1, active_level: 0, lit_at_end: false });
   expect(await pin15([{ button: "s1", at_ms: 1, for_ms: 2 }])).toMatchObject({ toggles: 2, level: 1 });
   expect(
     await run("check_design", { example: "buttons", ms: 4, presses: [{ button: "s9", at_ms: 1, for_ms: 1 }] }),

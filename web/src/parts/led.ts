@@ -29,7 +29,7 @@ export function ledBrightness(activeLevel: unknown, net: LiveNet | undefined): n
 
 // Brightness on pause: the LED shows the pin level at that moment. The frame after a step carries the share
 // for the whole step, and by it the LED after a long step would look dark at an active level.
-export function ledLevel(activeLevel: unknown, net: LiveNet | undefined): number {
+export function ledLevel(activeLevel: unknown, net: Pick<LiveNet, "level" | "flags"> | undefined): number {
   if (!net || (net.flags & DRIVEN) === 0) return 0;
   return net.level === (activeLevel === 0 ? 0 : 1) ? 1 : 0;
 }

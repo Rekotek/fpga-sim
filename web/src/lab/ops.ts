@@ -3,6 +3,7 @@
 // same rules. An operation never throws: a refusal is { ok: false, reason } with an English reason for the model
 // (like the assistant's tool errors, these are not interface strings), and it changes nothing before refusing.
 import { runTool, type ToolSource } from "../assistant/tools";
+import { ledLevel } from "../parts/led";
 
 export const MAX_RESULT_BYTES = 60_000; // the runtime takes at most 64 KB of an action result
 export const MAX_RUN_MS = 5_000; // simulated time of one run_for, record or press: a turn must fit 90 s
@@ -55,7 +56,7 @@ export interface LabDriver {
     sent?: number;
     terminal?: number[];
   } | null;
-  net(pin: number): { level: number; toggles: number; duty: number } | null;
+  net(pin: number): { level: number; flags: number; toggles: number; duty: number } | null;
   partCommand(id: string, cmd: string, args?: Args): void;
   signals(): { path: string; width: number; kind: string }[];
   startRecord(signals: string[]): Promise<string | null>;
@@ -207,6 +208,9 @@ export function readOutputs(driver: LabDriver): LabAnswer {
       const net = driver.net(pin);
       row.pin = pin;
       row.level = net?.level ?? null;
+      // The board's LEDs light at 0: from the level alone an agent took a dark LED for a lit one (decision 253).
+      row.active_level = part.settings.activeLevel === 0 ? 0 : 1;
+      row.lit_now = net ? ledLevel(part.settings.activeLevel, net) === 1 : null;
       row.toggles = net?.toggles ?? 0;
       row.duty = net?.duty ?? null;
       row.brightness = s?.brightness ?? null;

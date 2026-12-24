@@ -101,7 +101,7 @@ class BridgeActions {
     return {
       name: "check_design",
       description:
-        "Build a Verilog design for the Tang Nano board on FPGA SIM's build server and simulate it for up to 2000 ms. Give an example name, or files (top.v and a .cst, at most 64 KB; fpgasim.json may choose the board). Buttons can be pressed: at_ms and for_ms. Returns, for each pin of the design, the last level, toggles, duty and frequency_hz, and the UART text; or the build errors with file and line. Changes nothing on FPGA SIM.",
+        "Build a Verilog design for the Tang Nano board on FPGA SIM's build server and simulate it for up to 2000 ms. Give an example name, or files (top.v and a .cst, at most 64 KB; fpgasim.json may choose the board). Buttons can be pressed: at_ms and for_ms. Returns, for each pin of the design, the last level, toggles, the share of time at 1 (duty) and frequency_hz, for an LED also the level it lights at (active_level) and whether it is lit at the end (lit_at_end), and the UART text; or the build errors with file and line. Changes nothing on FPGA SIM.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.CALLERS,

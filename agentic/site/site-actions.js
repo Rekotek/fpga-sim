@@ -83,7 +83,7 @@ export class SiteActions {
       name: "read_outputs",
       effect: "read",
       description:
-        "Read what the board shows now: each LED's level, toggles, duty and blink frequency in Hz since the start, button states, WS2812 colors and the UART terminal text, at the current simulated time.",
+        "Read what the board shows now: for each LED its pin's level, the level it lights at (active_level), whether it is lit now (lit_now), the pin's toggles and blink frequency in Hz since the start and the share of time the pin was 1 in the last step (duty), button states, WS2812 colors and the UART terminal text, at the current simulated time.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
     },
     {

@@ -337,6 +337,7 @@ starts with a pointer to a later decision.
 - 250. A ready build answers a guest whose builds of the day are used up
 - 251. Local changes of the vendored skill are made by its update script; the first: the Anthropic model
 - 252. The build server's nginx refuses connections past Cloudflare
+- 253. The lab says whether an LED is lit, not only its pin's level
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5427,3 +5428,18 @@ only afterwards, so a day could end over its limit by one whole call for each li
   certificate would close the second; not done.
 - **Checked** in an nginx container: a trusted connection with a visitor's address passes (IPv4 and IPv6), a direct one
   gets 403, also with forged `CF-Connecting-IP` and `X-Real-IP`.
+
+### 253. The lab says whether an LED is lit, not only its pin's level
+
+2026-12-24. Found by the first run of the judges' steps on production with a real model.
+
+- **What was wrong.** For LED3–LED5 of `blink3` the lab's agent wrote "they stay on for the whole run"; they are dark.
+  `read_outputs` gave the pin's `level` 1 and `duty` 1, and the board's LEDs light at 0. The next answer, with the
+  comment of `top.v` read, corrected it.
+- **Now** `read_outputs` has `active_level` and `lit_now` for each LED, and the bridge's `check_design` has
+  `active_level` and `lit_at_end` for a pin with an LED, by the same function that draws the LED (`ledLevel`): a pin
+  that nothing drives is dark. The descriptions of both actions say that `duty` is the pin's share of time at 1; in
+  `read_outputs` it is of the last step, not since the start as the description said.
+- **Not chosen:** a rule in the agents' instructions: every agent of a calling site would need it too.
+- **Checked** by `web/src/lab/ops.test.ts` and `e2e/tests/bridge.spec.ts`. Not checked: a real model with the new
+  fields, before the deployment.
