@@ -106,6 +106,8 @@ The application runs at <https://fpga-sim.scriptorium.cc> (English interface:
 examples, with a limit of builds per day; projects stay in that browser. The testbench, the assistant and projects on the
 server need an account from the administrator.
 
+The agent lab has its own page: <https://fpga-sim.scriptorium.cc/lab.html> opens an example and the agents' chat at once.
+
 Hackathon judges get a link with an access key in the testing instructions of the submission. The link
 opens the application without sign-in: build, simulation, testbench and all examples work. Projects
 stay in that browser only.

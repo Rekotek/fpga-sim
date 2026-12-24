@@ -21,6 +21,7 @@ import { ProjectSync } from "../project/sync";
 import { onBeforeLanguageChange, t, tOr } from "../i18n";
 import { failureText, refusalArgs, refusalText } from "../i18n/refusal";
 import { labChat, labStartedBy } from "../lab/chat";
+import { LAB_EXAMPLE, leaveLabPage, onLabPage } from "../lab/page";
 import { followErasedProviderKey, forgetProviderKey, watchErasedProviderKey } from "../lab/providerKey";
 import { DEFAULT_BOARD, boardById, listExamples, partDescription, type Board } from "../project/assets";
 import {
@@ -98,7 +99,7 @@ import { clearWaves, setWaveModel, touchWaves, waves } from "../wave/session";
 import { pinOfName } from "../wave/tree";
 import { parseVcd, writeVcd } from "../wave/vcd";
 import { diagnosticExplain, diagnosticLevel, diagnosticText } from "./diagnostics";
-import { dropLayout, loadLayout, saveLayout, type Layout } from "./layout";
+import { assistantLayout, dropLayout, loadLayout, saveLayout, type Layout } from "./layout";
 import { filePathProblem, type StepCommand } from "./speed";
 import { NO_BUILD, NO_SIM, NO_TESTBENCH, useApp, type DialogState, type FolderAccess, type FolderState } from "./state";
 
@@ -913,6 +914,12 @@ async function authenticate(): Promise<void> {
   }
   if (key) await checkCredential({ kind: "key", token: key, linked: false });
   else if (!session && !linked) {
+    // The lab's page takes a visitor with nothing saved as a guest: opening its address is the choice (decision 254).
+    // A provider key that outlived a sign-in is not theirs (decision 247).
+    if (onLabPage() && !loadGuest()) {
+      forgetProviderKey(true);
+      saveGuest();
+    }
     if (loadGuest()) return checkGuest();
     set({ authStatus: "missing" });
     await refreshProjects();
@@ -984,10 +991,13 @@ export async function enterAsGuest(): Promise<void> {
   }
   becomeGuest();
   await refreshProjects();
+  await openLab();
 }
 
 export async function retryAuth(): Promise<void> {
   if (lastCredential !== null) await authenticate();
+  // Work under the saved sign-in may have gone on before the server answered: its tab is not switched.
+  if (!get().project) await openLab();
 }
 
 // Sign-in by login and password. The session label replaces the saved key; "nobody's" browser projects
@@ -1051,6 +1061,7 @@ export async function signIn(name: string, password: string): Promise<boolean> {
     if (open && open.kind === "browser" && previous !== null && previous !== response.user.login) await closeProject();
     await refreshProjects();
     await startSync(response.user.login);
+    if (!get().project) await openLab();
     return true;
   } catch (e) {
     if (e instanceof ServerError && e.status === 401) set({ authProblem: "badCredentials" });
@@ -1090,6 +1101,7 @@ export async function signOut(own: BuildClient | null = client): Promise<void> {
     forgetProviderKey();
   }
   if (get().project) await closeProject();
+  leaveLabPage();
   // The lab's chat holds the key or session it was started with and cannot be stopped (decision 219): the next
   // visitor of this page, a guest too, would talk on it. A new page starts without it (decision 243). It comes before
   // the form, and a server that does not answer does not hold it up.
@@ -1397,6 +1409,27 @@ export async function init(): Promise<void> {
   // The project from the address opens if it is visible under this sign-in.
   if (open && get().projects.some((p) => p.id === open)) await openProject(open);
   else if (open) history.replaceState(null, "", location.pathname + location.search);
+  await openLab();
+}
+
+// The lab's page (decision 254): a project is open and the "Agent lab" tab is shown. The project of an earlier visit
+// is taken again, with the visitor's edits: visits do not fill the list.
+let openingLab = false;
+async function openLab(): Promise<void> {
+  if (!onLabPage() || get().authStatus !== "ok" || openingLab) return;
+  if (!get().project) {
+    openingLab = true; // two retries at once do not make two projects
+    try {
+      const earlier = get().projects.find((p) => p.kind === "browser" && p.name === LAB_EXAMPLE);
+      if (earlier) await openProject(earlier.id);
+      else await createFromExample(LAB_EXAMPLE);
+    } finally {
+      openingLab = false;
+    }
+  }
+  if (!get().project) return;
+  set({ bottomTab: "lab" });
+  setLayout(assistantLayout(get().layout, { width: innerWidth, height: innerHeight }));
 }
 
 // ---- Projects ----

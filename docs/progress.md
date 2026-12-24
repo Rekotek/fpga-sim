@@ -177,6 +177,8 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
 - **2026-12-24. The demo caller on Pages** (project `verilog-tutor`): the lab measured 2 Hz and, after the correction,
   1 Hz with scripted models; nothing leaves after "Decline"; the two `curl` checks of decision 236 hold. With a real
   model (the author's Anthropic key) the tutor reported 2 Hz instead of 1 Hz and pointed to the line.
+- **2026-12-24.** The lab's own page `/lab`: the example and the chat without the sign-in form, for the Stage 1 check of
+  the hackathon (decision 254, branch `web/lab-page`). Not deployed; the check with a real OpenRouter key is not done.
 
 ## Deployments
 
