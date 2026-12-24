@@ -5441,5 +5441,5 @@ only afterwards, so a day could end over its limit by one whole call for each li
   that nothing drives is dark. The descriptions of both actions say that `duty` is the pin's share of time at 1; in
   `read_outputs` it is of the last step, not since the start as the description said.
 - **Not chosen:** a rule in the agents' instructions: every agent of a calling site would need it too.
-- **Checked** by `web/src/lab/ops.test.ts` and `e2e/tests/bridge.spec.ts`. Not checked: a real model with the new
-  fields, before the deployment.
+- **Checked** by `web/src/lab/ops.test.ts` and `e2e/tests/bridge.spec.ts`. After the deployment of
+  2026-12-24 a real model said "stays off" for LED3–LED5 on production.

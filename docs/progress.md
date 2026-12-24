@@ -11,12 +11,12 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–252 (253: a fix not deployed yet). Done, merged and on production since 2026-12-24
+the repository is public); decisions 210–221 and 243–253. Done, merged and on production since 2026-12-24
 (`20261224-1639-f26ae37`): the lab, `/v1/llm`, the guest class and the guest entry, the bridge, the limits of the
 paid channels, the demo caller's code. Guests are on on production since 2026-12-24 and its nginx refuses connections
 past Cloudflare (decision 252). `/v1/llm` serves the judges' key there and nobody else; that key is refused the assistant. Checked on staging on 2026-12-24: guests, the page's
 sign-in changes, the lab's model, the demo caller with a real model. The demo caller
-"Verilog tutor" is on Pages since the same day. Open: its call with a real model there, plan step 8 (section "Open:
+"Verilog tutor" is on Pages since the same day. Open: plan step 8 (section "Open:
 deferred → Hackathon").
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
@@ -193,21 +193,24 @@ and checks: `git show f26ae37:docs/progress.md`.
 - **2026-12-24. The judges' steps on production** through their link in Chromium with a real model: the frequencies of
   `blink3` (1, 2, 4 Hz) in 11 s, the check against the comment of `top.v` in 30 s, an edit through the dialog and a new
   measurement (0.5 Hz) in 25 s, the refusal to check timing in 3 s; $0.10 for the four, no failed request. The first
-  answer called the dark LED3–LED5 lit: decision 253 (`web/lab-led-lit`), not deployed yet.
+  answer called the dark LED3–LED5 lit: decision 253. After its deployment (`20261224-1809-007e038`) the same question
+  got "stays off" for them.
 - **2026-12-24. The demo caller deployed** by the author's command: the Pages project `verilog-tutor`, its address in
   `FPGASIM_LAB_CALLERS`, the static files `20261224-1747-787e51e`. Checked on the two real sites with scripted models
   (the scenario of `e2e/tests/caller.spec.ts`): the lab measured 2 Hz, after the correction 1 Hz; nothing leaves after
   "Decline"; `check_partner.mjs` accepts the lab; the two `curl` checks of decision 236 hold (`/bridge/x` 404; the
   bridge page, after Pages' redirect to the address without `.html`, has a policy without `frame-ancestors`).
-  `make e2e-prod` was not run after this deployment.
+  With a real model the author asked on their own Anthropic key: the tutor reported the lab's 2 Hz instead of 1 Hz and
+  pointed to the line with the mistake.
 
 ## Deployments
 
 Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files
-`20261224-1747-787e51e` (the label is UTC time). The containers `api` and `launcher` run on this release.
-`make e2e-prod`: 39 of 39 on the second run (the first: below). The warm-up found all 43 examples ready.
-`/v1/health` answers `"guest": true` (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the
-`real_ip` block and refuses connections past Cloudflare (decision 252, the branch's file installed 2026-12-24). The release before it in the list is
+`20261224-1809-007e038` (the label is UTC time). The containers `api` and `launcher` run on this release.
+`make e2e-prod`: 39 of 39 on the first run against these static files. The warm-up found all 43 examples ready.
+`/v1/health` answers `"guest": true` (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for
+`key:judges`. The nginx vhost has the `real_ip` block and refuses connections past Cloudflare (decision 252, installed
+2026-12-24). The release before it in the list is
 `20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
 runs with `deploy/compose.before-launcher.yaml`.
 Not checked on production: a question to the assistant, a restart of the launcher during a
@@ -404,8 +407,8 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–253):
 
 - Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
   run does not check the guest limits at their bounds or the order of the queue.
-- The demo caller on Pages (decision 245): not checked with a real model there, with an OpenRouter key, and the second
-  exercise.
+- The demo caller on Pages (decision 245): not checked with an OpenRouter key, and the second exercise with a real
+  model.
 - `vite preview` reads the build server's address for its content policy from `VITE_BUILD_URL` at start, not from
   the built files: without it the policy names `localhost:8080` and the bridge cannot reach the server.
 - `signIn` in `web/src/app/actions.ts` does not look after its waits whether the sign-in is still its own (a review
