@@ -12,24 +12,31 @@ export function leaveLabPage(): void {
   if (onLabPage()) history.replaceState(null, "", `/${location.search}${location.hash}`);
 }
 
-// The lab was opened by its address in this browser tab: a reload shows its tab again. "Save and start" of the chat's
-// AI model settings reloads the page. It says nothing about who is signed in. Storage may be unavailable: then the
-// reload shows the "Messages" tab.
+// The project of the lab opened by its address in this browser tab: a reload shows the lab with it again. "Save and
+// start" of the chat's AI model settings reloads the page. It says nothing about who is signed in. Storage may be
+// unavailable: then the reload shows the "Messages" tab.
 const VISIT = "fpgasim.labVisit";
 
-export function rememberLabVisit(on: boolean): void {
+export function rememberLabVisit(project: string | null): void {
   try {
-    if (on) sessionStorage.setItem(VISIT, "1");
+    if (project !== null) sessionStorage.setItem(VISIT, project);
     else sessionStorage.removeItem(VISIT);
   } catch {
     // nothing to remember it in
   }
 }
 
-export function labVisited(): boolean {
+export function labVisit(): string | null {
   try {
-    return sessionStorage.getItem(VISIT) === "1";
+    return sessionStorage.getItem(VISIT);
   } catch {
-    return false;
+    return null;
   }
+}
+
+// "Connect with OpenRouter" and "Connect with Otari" of the same settings come back to the page's path with a code
+// for the chat and without the project's "#p=".
+export function providerReturn(search: string): boolean {
+  const query = new URLSearchParams(search);
+  return query.has("state") && (query.has("code") || query.has("error"));
 }

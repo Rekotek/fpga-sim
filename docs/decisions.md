@@ -5462,9 +5462,10 @@ press "Continue without signing in".
 - **The address works once.** With the lab open it becomes the project's ordinary address: a reload, "Sign in" of the
   guest's menu, or a sign-out in another tab would otherwise make the visitor a guest again, against decision 243. A
   reload keeps the project and the "Agent lab" tab until the project is closed (a mark in `sessionStorage`):
-  "Save and start" of the chat's AI model settings reloads the page, and the organizers' check presses it. A server without guests gives the sign-in form, one that does not answer gives "Retry"; both lead to the lab afterwards.
+  "Save and start" of the chat's AI model settings reloads the page, and the organizers' check presses it. "Connect
+  with OpenRouter" and "Connect with Otari" come back without the project's address; the mark opens it. A server without guests gives the sign-in form, one that does not answer gives "Retry"; both lead to the lab afterwards.
 - **Visits do not fill the project list**: a project named `blink3` is opened again, with the visitor's edits. For an
-  account the page first waits for the server's list, up to 5 s. If the project is open in another tab, the page shows
+  account the page first waits for the server's list, up to 5 s; without the list by then it makes a new project. If the project is open in another tab, the page shows
   the list and says so. Two first visits at the same moment can still make two projects.
 - **Checked** by `e2e/tests/lab-page.spec.ts` and by the organizers' check on the local bench: PASS at both addresses,
   without a real model request (no OpenRouter key). The interface and `/v1/` must be on one address for it: with

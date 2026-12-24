@@ -53,6 +53,35 @@ test("адрес /lab срабатывает один раз: перезагру
   expect(await names(page)).toEqual(["blink3"]);
 });
 
+test("возврат от OpenRouter без адреса проекта открывает лабораторию; закрытый проект она не открывает", async ({
+  page,
+}) => {
+  await page.goto("/lab?debug=1");
+  await expectLab(page);
+  await page.goto("about:blank");
+  await page.goto("/?debug=1&code=stand-in&state=stand-in");
+  await expectLab(page);
+  await page.getByTestId("back").click();
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  await page.goto("about:blank");
+  await page.goto("/?debug=1&code=stand-in&state=stand-in");
+  await expect(page.getByTestId("example-menu")).toBeVisible();
+  expect(await sim(page, (api) => api.labChat().state)).toBe("idle");
+});
+
+test("проект лаборатории открыт в другой вкладке: список с пояснением, второй проект не заводится", async ({
+  page,
+  context,
+  request,
+}) => {
+  await openAs(page, await freshUser(request, "labbusy"));
+  await createFromExample(page, "blink3");
+  const lab = await context.newPage();
+  await lab.goto("/lab?debug=1");
+  await expect(lab.getByTestId("project-busy")).toBeVisible();
+  expect(await names(lab)).toEqual(["blink3"]);
+});
+
 test("выход в другой вкладке ведёт вкладку лаборатории к форме, а не в гостя", async ({ page, context, request }) => {
   const user = await freshUser(request, "labtab");
   await openAs(page, user);

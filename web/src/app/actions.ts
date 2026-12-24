@@ -21,7 +21,7 @@ import { ProjectSync } from "../project/sync";
 import { onBeforeLanguageChange, t, tOr } from "../i18n";
 import { failureText, refusalArgs, refusalText } from "../i18n/refusal";
 import { labChat, labStartedBy } from "../lab/chat";
-import { LAB_EXAMPLE, labVisited, leaveLabPage, onLabPage, rememberLabVisit } from "../lab/page";
+import { LAB_EXAMPLE, labVisit, leaveLabPage, onLabPage, providerReturn, rememberLabVisit } from "../lab/page";
 import { followErasedProviderKey, forgetProviderKey, watchErasedProviderKey } from "../lab/providerKey";
 import { DEFAULT_BOARD, boardById, listExamples, partDescription, type Board } from "../project/assets";
 import {
@@ -997,7 +997,8 @@ export async function enterAsGuest(): Promise<void> {
 
 export async function retryAuth(): Promise<void> {
   if (lastCredential !== null) await authenticate();
-  await openLab();
+  // The work may have gone on under the saved sign-in before the server answered: its tab is not switched.
+  if (!get().project) await openLab();
 }
 
 // Sign-in by login and password. The session label replaces the saved key; "nobody's" browser projects
@@ -1389,7 +1390,7 @@ export async function init(): Promise<void> {
   followErasedProviderKey();
   watchErasedProviderKey(providerKeyErasedElsewhere);
   void refreshHealth();
-  const open = projectFromUrl();
+  const open = projectFromUrl() ?? (providerReturn(location.search) ? labVisit() : null);
   // The server did not answer at startup: the sign-in repeats by itself when the network returns and every 30 s, otherwise
   // the exchange would not start without the "Retry" button.
   window.addEventListener("online", () => {
@@ -1409,7 +1410,7 @@ export async function init(): Promise<void> {
   // The project from the address opens if it is visible under this sign-in.
   if (open && get().projects.some((p) => p.id === open)) {
     await openProject(open);
-    if (labVisited()) showLabTab();
+    if (labVisit() === open) showLabTab();
   } else if (open) history.replaceState(null, "", location.pathname + location.search);
   if (get().busyProject !== null) leaveLabPage(); // the asked project is open in another tab: the list says so
   await openLab();
@@ -1425,12 +1426,17 @@ async function openLab(): Promise<void> {
   try {
     if (!get().project) {
       // An account's example may be on the server only, in a browser it has just signed in to.
+      const visitor = client;
       if (sync) {
         await Promise.race([sync.syncAll(), new Promise((done) => setTimeout(done, LAB_LIST_WAIT_MS))]);
         await refreshProjects();
       }
-      // Meanwhile the user may have signed out or opened a project from the list.
-      if (get().authStatus !== "ok") return;
+      // Meanwhile the user may have signed out, or opened a project from the list: it stays as they opened it.
+      if (get().authStatus !== "ok" || client !== visitor) return;
+      if (get().project) {
+        leaveLabPage();
+        return;
+      }
     }
     leaveLabPage();
     if (!get().project) {
@@ -1441,7 +1447,7 @@ async function openLab(): Promise<void> {
   } finally {
     openingLab = false;
   }
-  rememberLabVisit(true);
+  rememberLabVisit(get().project?.id ?? null);
   showLabTab();
 }
 
@@ -1634,7 +1640,7 @@ export function setLayout(layout: Layout): void {
 
 export async function closeProject(): Promise<void> {
   openSeq += 1;
-  rememberLabVisit(false);
+  rememberLabVisit(null);
   resetConversation();
   stopFolder();
   await flushDrafts();
