@@ -311,8 +311,14 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   limit, which holds for ready builds too. The line was then removed (the file equals its copy), and a new guest
   build passes. The page as a guest in a browser (local interface pointed at staging, before this deployment):
   entry by the button, a build of `blink3`, no "Assistant" tab, the testbench tab refuses with its hint. The
-  warm-up found all 43 ready. Not checked on staging: sign-in by a key and an account in a browser, the bridge with
-  a real model, the form's assistant tab (staging has no site of its own).
+  warm-up found all 43 ready.
+- **2026-12-24. The page's sign-in changes on staging** (the author named the host and allowed the test records):
+  Chromium, the interface of `17f4457` run locally and pointed at staging, one page through five sign-ins. A guest
+  by the button: no "Assistant" tab. The test key by a `#key=` link over the guest: the key signs in, the tab is
+  there. Sign-out, then `stage-b` at the form: the tab is there with no reload (the change of this day). Sign-out,
+  then `stage-a` of `[assistant] refused` at the form: no tab, also 3 s later, no reload — the tab of the sign-in
+  before does not stay. Sign-out and a guest again. The projects the run put on the server are removed. Not
+  checked on staging: the bridge with a real model and the demo caller (they need the visitor's own provider key).
 
 ## Deployments
 
