@@ -300,7 +300,9 @@
   min-height: 0;
   overflow: auto;
 }
+/* The runtime cuts off what does not fit its chat; the open AI model settings are higher than the bottom panel. */
 #agent-app .ns-chat {
+  overflow-y: auto;
   background: var(--ns-bg);
 }
 #agent-app input[type="checkbox"],

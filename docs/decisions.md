@@ -5467,6 +5467,10 @@ press "Continue without signing in".
 - **Visits do not fill the project list**: a project named `blink3` is opened again, with the visitor's edits. For an
   account the page first waits for the server's list, up to 5 s; without the list by then it makes a new project. If the project is open in another tab, the page shows
   the list and says so. Two first visits at the same moment can still make two projects.
+- **Without a key the chat opens at the key field and scrolls** (the author's report of 2026-12-24: no way to reach the
+  field). The runtime's chat cuts off what does not fit, and its open AI model settings are about 560 px high, more than
+  the bottom panel; `web/src/styles.css` lets the chat scroll, the runtime is unchanged. The organizers' check had
+  passed: it moves the page by script, which works in a clipped area too. A test of a field's reach uses the wheel.
 - **Checked** by `e2e/tests/lab-page.spec.ts` and by the organizers' check on the local bench: PASS at both addresses,
   without a real model request (no OpenRouter key). The interface and `/v1/` must be on one address for it: with
   `--local-site` it lets the page reach its own origin only, and otherwise the page shows the form. P4 warns that
