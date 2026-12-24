@@ -202,6 +202,8 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   former Russian comments. On production since `20261224-2239-defd539`: the 16 files on the site equal the repository.
 - **2026-12-25.** The author's rule: after a deployment check what it changed, not the whole `make e2e-prod`
   (`CLAUDE.md`, "After a deployment").
+- **2026-12-25.** `make e2e-prod` masks keys in its output and reports (decision 256). The key `e2e-prod3` got into an agent
+  session transcript the same day; the author replaces it.
 
 ## Deployments
 

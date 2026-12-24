@@ -340,6 +340,7 @@ starts with a pointer to a later decision.
 - 253. The lab says whether an LED is lit, not only its pin's level
 - 254. The lab's own page /lab: an open example and the chat without the sign-in form
 - 255. The comments of the repository examples are in English; the lessons stay Russian
+- 256. `make e2e-prod` masks keys in its output and reports
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5494,3 +5495,22 @@ press "Continue without signing in".
   `ws2812_badtiming` the comment gave the color in GRB order (001000); now it gives 100000, as the simulator shows it,
   with the GRB value next to it.
 - A project already created from an example keeps its old text; `/lab` opens such a project again (decision 254).
+
+### 256. `make e2e-prod` masks keys in its output and reports
+
+2026-12-25. The author's decision, after a key got into an agent session transcript for the second time.
+
+- **The cause.** Playwright puts the failed request into the error with its headers. A run was stopped in the middle of
+  a build request; the main process died, the worker wrote `error-context.md` with `Authorization: Bearer <key>`, and
+  the agent printed the file. A guard that judges a command by the file name cannot know what is in a report.
+- **The mask works at the moment of writing** (`e2e/prod-mask/mask.ts`, called by `e2e/playwright.prod.config.ts`): it
+  wraps the writes to the output and to files in the main process and in every worker. A clean-up after the run would
+  not start when the run is killed. It is not a setting of Playwright: version 1.65.1 has none for headers.
+- **What is replaced by `***`:** the values of `FPGASIM_KEY` and `FPGASIM_USER_PASSWORD`, also in the form for a URL and
+  for JSON; any text after `Bearer`; the value of a JSON field `token` (the session of the account).
+- **Playwright's cache of compiled tests is left alone:** it is one folder for all runs on the machine, and a masked file
+  there broke the next run (found while testing with the key `x`).
+- **Not covered:** pictures and archives (`trace` is off in this configuration: do not turn it on with a real key), a key
+  that a colored comparison cuts with color codes, and `make e2e`, whose key is a local one.
+- **The check** is `e2e/tests/prod-mask.spec.ts`, a part of `make e2e`: it starts the production configuration with
+  made-up secrets, once with failing tests and once with the main process killed. Both fail without the mask.
