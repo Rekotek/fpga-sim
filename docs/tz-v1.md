@@ -1467,8 +1467,8 @@ End-to-end tests check behavior by this data, not by Canvas pixels.
 
 **`window.fpgasimLab`** (decision 217) is installed in every build, not only with `?debug=1`: the agent lab's site
 actions (`agentic/`) reach the page through it. `call(name, args)` runs one operation and resolves to
-`{ ok: true, … }` or `{ ok: false, reason, … }` with an English reason for the model; it never throws, and a refused
-call changes nothing. `check(args)` is the read-only check of `apply_edit`. Reads: `lab_state`, `list_files`,
+`{ ok: true, … }` or `{ ok: false, reason, … }` with an English reason for the model; it never throws, and a call
+refused by its checks changes nothing. A run that stops before its asked time is a refusal too, with `time_ps`. `check(args)` is the read-only check of `apply_edit`. Reads: `lab_state`, `list_files`,
 `read_file`, `get_messages`, `get_board`, `get_waveform` (the assistant's tools), `list_examples`, `list_signals`,
 `read_outputs`. Writes: `open_example`, `build`, `run` (`run`, `pause`, `reset`, `run_for` of simulated
 milliseconds), `press`, `uart_send`, `record`, `run_testbench`; irreversible: `apply_edit` (one exact replacement in a

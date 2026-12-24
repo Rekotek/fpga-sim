@@ -3,7 +3,7 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-24)
+## Where we are now (2026-12-25)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
@@ -11,7 +11,7 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–254. The development is done, merged and on production since
+the repository is public); decisions 210–221 and 243–255. The development is done, merged and on production since
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). Open: plan step 8, the submission texts, the video, and the organizers' Stage 1
@@ -186,15 +186,15 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   `reset` did not wait for the core, and its late `state` message ended the wait for the step; the step went on behind
   the answer, so a second `run_for` of 2000 ms showed 4000 ms. Measured on the local bench: the answer came after 23 ms
   at 0 ps. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of the
-  asked time or of `$finish`, or is a refusal; a speed change does not end it, a silent core does not hold the lab, and
-  `uart_send` sends nothing before its checks and the pause (`web/src/lab/live.ts`, `ops.ts`; review by codex).
+  asked time or of `$finish`, or is a refusal (`web/src/lab/live.ts`, `ops.ts`; review by codex).
   On production since `20261224-2227-d2f49f2`: three times build, reset and 2000 ms at `/lab.html` as a guest gave
-  2000 ms and 1, 2, 4 Hz. Not repeated with a real model.
+  2000 ms and 1, 2, 4 Hz. With a real model there (`claude-haiku-5-5` for all agents) the judges' first question passed
+  twice of two in 8 s: `run_for` came 23 ms after `reset`, one run, 2000 ms, no remark about a failed run.
 - **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
   255). The lessons stay Russian. On production since `20261224-2227-d2f49f2`. The help pictures
   `web/public/help/*-en.png` still show the Russian comments of `blink3`.
 - **2026-12-25.** Documents checked against the live server and the code: the server, its settings, the release list and
-  the R2 log match "Deployments"; the site still serves the Russian comments of the examples. Spec section 14 (an
+  the R2 log match "Deployments". Spec section 14 (an
   outdated copy of `CLAUDE.md`) is a pointer now, section 13 names the folders added since; the designs of decisions 168
   and 187 are out of the tree (the commands are in the decisions), the assistant's stays: the server code cites it.
 
@@ -202,7 +202,7 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
 
 Production now (checked 2026-12-25): build server `20261224-1639-f26ae37` and static files `20261224-2227-d2f49f2`
 (the label is UTC time). The containers `api` and `launcher` run on this release. `make e2e-prod`: 39 of 39 on the
-first run against the static files before these, `20261224-2018-85ad694`; not run against the current ones. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
+first run against the static files `20261224-2018-85ad694`; not run against the current ones. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
 refuses connections past Cloudflare (decision 252, installed 2026-12-24). The release before it in the list is
 `20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
