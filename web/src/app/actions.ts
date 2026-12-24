@@ -1011,13 +1011,15 @@ export async function signIn(name: string, password: string): Promise<boolean> {
     client = own;
     lastCredential = { kind: "session", token: response.token };
     // The sign-in answer does not say whether this account has the assistant: /v1/info does, as at a page start
-    // (checkCredential). The sign-in does not wait for it; no answer leaves the state unknown, and a sign-out or
-    // another sign-in meanwhile owns the state.
+    // (checkCredential). The sign-in does not wait for it. No answer makes the state unknown: the value of the
+    // sign-in before this one is not this account's. A sign-out or another sign-in meanwhile owns the state.
     void own.info().then(
       (info) => {
         if (client === own) set({ assistant: info.assistant ?? null });
       },
-      () => undefined,
+      () => {
+        if (client === own) set({ assistant: null });
+      },
     );
     const adopted = await (await db()).adoptProjects(response.user.login);
     // After a refused key or session the page is not reloaded (credentialRejected), and a chat that runs holds that
