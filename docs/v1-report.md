@@ -119,51 +119,9 @@ the pedestrian LEDs in `lesson07_ped` are checked since 2026-11-22: these lesson
 No behavior that version 1 parts cannot check at all was found in lessons 2–10: the cases with
 pins 73 and 74 and with bounce are covered by a part on the breadboard or a button setting.
 
-## 5. Keys
+## 5. Keys, open items
 
-As of 2026-11-20, the keys `taras` (the author), `e2e-prod2` and `e2e-prod3` (acceptance tests) are
-enabled; `agent-check` and `e2e-prod` are disabled (`e2e-prod` ended up in an agent session
-transcript). The author issues keys to students: the command and the link format are in
-`docs/deploy-web.md`. The agent does not issue keys: the permission mode rejects this command on the
-VPS. The key `e2e-prod3` is stored in the macOS keychain (service `fpgasim-e2e-prod`):
-`make e2e-prod` takes it from there. There is no copy of the key `e2e-prod2` anywhere; the author
-may disable it.
-
-## 6. For the author
-
-- Go through lessons 2–10 in the application at `https://fpga-sim.scriptorium.cc`.
-- Check operation on a student's laptop, including the speed ratio on `lesson07_ped` and
-  `lesson10_uart` at multiplier 1× in the default mode and after the button "Show internal signals
-  and rebuild" (section 3).
-- Check "Open folder" on the production URL with a real lesson folder: the end-to-end test checks
-  only that the button is enabled.
-- Review the text of the short help (the "Help" button).
-- Items from earlier stages that remain with the author: `docs/progress.md`.
-
-## 7. What is deferred
-
-The list in spec section 15.2 did not change. Beyond it, these items remain from the version 1
-stages:
-
-- selecting signals from the testbench VCD file beyond the first 100; X and Z states in the
-  waveform;
-- a limit on simultaneous jobs per key; done on 2026-11-21 with a fair queue (decision 165);
-- an assessment of embedding Surfer (an optional task of stage 8); done on 2026-12-06: not in place of our panel
-  (decision 204);
-- an end-to-end check of dragging files onto the projects screen; done on 2026-11-22
-  (`e2e/tests/stage10.spec.ts`);
-- the core test suite does not run the lessons (decision 103).
-- the note "the device will appear in version N" when binding a port to a pin from `devices`
-  (spec section 3.2) is not done: the binding is allowed silently, and the version is visible only
-  in the board's device list. The author's decision of 2026-11-19: do it. Done on 2026-11-20
-  (decision 110); showing it in the binding dialog is deferred;
-- a third visibility mode, "ports and selected signals" (the author's idea of 2026-11-19):
-  Verilator marks only the signals from the list as accessible (`public_flat_rw` in a `.vlt` file),
-  and the rest of the design is simplified. It requires a signal list without an `all` build, a
-  rebuild when the list changes, a change to the `fpgasim.json` format and to the cache key; the
-  speed loss was not measured;
-- for the design work (the author's decision of 2026-11-19): open the part dialog by clicking the
-  part on the drawing; now it opens only with the ✎ icon in the "Parts" list, and the author did
-  not find it;
-- for the design work: the WS2812 LED on the drawing is small, and the color change in
-  `lesson10_rainbow` is hard to notice.
+Keys are issued and disabled as `docs/deploy-server.md`, section "Keys", says; which key the acceptance tests use is in
+`docs/progress.md`, section "Deployments". The open items of version 1 are in the same file, sections "Open: for the
+author" and "Open: deferred". The lists of the acceptance day:
+`git show c615d49:docs/v1-report.md`.

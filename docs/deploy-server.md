@@ -122,8 +122,7 @@ image reads the file (decision 159); the service may be stopped meanwhile. Check
 ### Restoring the database from a copy
 
 You need a restore when the database is corrupted or something needed was deleted from it. Checked on
-the VPS on 2026-12-04 with these steps on the production database (`docs/progress.md`, entries of that
-day); the source was a copy of the database taken right after step 1, not a daily copy.
+the VPS on 2026-12-04 with these steps on the production database; the source was a copy of the database taken right after step 1, not a daily copy.
 
 1. Stop the service:
 
@@ -334,8 +333,8 @@ Where guests are on, set `checks_per_day = 500` (decision 246): the editor's che
 A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
 Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
 accounts spec section 3.6 are shared the same way). The visitor's address comes from
-the block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP`)
-includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range; make it with
+the `real_ip` block of `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP`). It includes
+`/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range, made by
 `deploy/cloudflare-real-ip.sh` (section "External address"). On a new host turn guests on after that block works and a load
 run is done (`tools/load/guests.mjs`; the head of the file says how). Staging has guests on since 2026-12-23,
 production since 2026-12-24.

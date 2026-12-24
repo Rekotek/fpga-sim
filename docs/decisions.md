@@ -2104,7 +2104,8 @@ Not fixed, accepted as is:
 
 ### 102. The `make e2e-prod` suite
 
-> **Changed later.** Since decision 108, `make e2e-prod` measures speed in `ports` mode.
+> **Changed later.** Since decision 108, `make e2e-prod` measures speed in `ports` mode. When to run it: `CLAUDE.md`,
+> "After a deployment" (the author's rule of 2026-12-25).
 
 - The tests of the production URLs lie in `e2e/prod/`, the settings in
   `e2e/playwright.prod.config.ts`. The suite of the local test bench does not run against the

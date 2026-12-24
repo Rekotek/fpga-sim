@@ -156,7 +156,7 @@ The part interface is uniform: connection to pins, a call on change or clock, ev
 - A watch list with live values.
 - Recording of selected signals: a window or a ring buffer, because continuous recording at 27 MHz is too large.
 - A built-in waveform panel for the recorded window and export to VCD or FST.
-- The option to embed the web version of Surfer instead of our own panel: verify.
+- The web version of Surfer does not replace our own panel (evaluated 2026-12-06, decision 204).
 - Testbench run: the user picks a file, the server runs it in Icarus, the interface shows the output and a waveform.
 
 ## 11. Version boundaries
