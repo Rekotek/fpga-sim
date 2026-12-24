@@ -317,8 +317,23 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   by the button: no "Assistant" tab. The test key by a `#key=` link over the guest: the key signs in, the tab is
   there. Sign-out, then `stage-b` at the form: the tab is there with no reload (the change of this day). Sign-out,
   then `stage-a` of `[assistant] refused` at the form: no tab, also 3 s later, no reload — the tab of the sign-in
-  before does not stay. Sign-out and a guest again. The projects the run put on the server are removed. Not
-  checked on staging: the bridge with a real model and the demo caller (they need the visitor's own provider key).
+  before does not stay. Sign-out and a guest again. The projects the run put on the server are removed.
+- **2026-12-24. The demo caller with a real model** (decision 245; the author ran it on the author's own Anthropic
+  key, model `claude-sonnet-5-6` typed into the settings). Local: the lab built from `c636c80` on `localhost:5173`,
+  pointed at staging, with the caller's address in `VITE_LAB_CALLERS`; the caller built by `build-caller.sh` on
+  `127.0.0.1:5180` under its own `_headers`. The tutor asked the lab after the card; the lab built the code as a
+  guest on staging (the service log: `auth: guest`, `op: build`, 561 bytes, not cached, then both build files) and
+  measured `led[0]` at 2 Hz, 8 toggles in 2000 ms, duty 50 %, the other LEDs off; the tutor compared it with the
+  task and gave a hint, not the answer. With `CLK_HZ / 2` in the editor the second check measured 1 Hz, 4 toggles,
+  and the tutor said the task is met. The first try failed on the bench, not in the program: `vite preview` was
+  started without `VITE_BUILD_URL`, its content policy named `localhost:8080`, the browser blocked the bridge's
+  request, and the lab answered that the build server did not answer; the tutor then reported no measurement and
+  read the code instead. Not checked: an OpenRouter key, the two sites on Pages, the second exercise.
+- **2026-12-24. The model for a visitor's own Anthropic key** (decision 251, the author's choice): the runtime's
+  settings panel filled in `claude-sonnet-4-6`; `tools/agentic/update.sh` now replaces the line with
+  `claude-sonnet-5-6` after the copy and lists the change in `UPSTREAM.md`. Checked in a browser on the built demo
+  caller: `providerForApiKey` of `/runtime/ui.js` answers `claude-sonnet-5-6` for an Anthropic key. It reaches the
+  sites after `make deploy-web` and `make deploy-caller`. Postponed: a report to upstream (the author's to send).
 
 ## Deployments
 
@@ -531,7 +546,7 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
   status. One full `make check` of 2026-12-23 failed on it; the cause is not found.
 - "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
   `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
-- The demo caller (decision 245): a real model has not run it, and it is not deployed.
+- The demo caller (decision 245) is not deployed; a real model ran it locally on 2026-12-24.
 - Not done: plan step 8 (the submission texts and the video).
 
 ## Working notes

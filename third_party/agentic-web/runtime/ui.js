@@ -97,7 +97,7 @@ export const API_KEY_PROVIDERS = [
     name: "Anthropic",
     keyUrl: "https://console.anthropic.com/settings/keys",
     router: "https://api.anthropic.com/v1",
-    model: "claude-sonnet-4-6",
+    model: "claude-sonnet-5-6",
     keyPrefixes: ["sk-ant-"],
     accessNote: "Billing may be required",
   },

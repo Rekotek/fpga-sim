@@ -335,6 +335,7 @@ starts with a pointer to a later decision.
 - 248. A key or account can be refused the assistant
 - 249. A day limit of a model counts the request's own estimate
 - 250. A ready build answers a guest whose builds of the day are used up
+- 251. Local changes of the vendored skill are made by its update script; the first: the Anthropic model
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -4249,6 +4250,8 @@ assistant's; the effort is passed and thinking is off (checked on the live key).
   tests (`templates/tests/`) check the actions, the dialogs and the page; they come with the actions in step 4.
 - The skill needs Node 22 or newer.
 
+> **Changed later.** Decision 251: the update script makes listed local changes after the copy.
+
 ### 216. `/v1/llm` translates to the native Messages API; its own key, counts and dollar limits; no Jev
 
 2026-12-07. Plan step 2. The plan proposed to forward the runtime's OpenAI requests to Anthropic's OpenAI
@@ -5388,3 +5391,20 @@ only afterwards, so a day could end over its limit by one whole call for each li
 - **The cost.** A guest past the day now has its project read and resolved before the refusal (before, the refusal
   came first). This work is bounded by the 3 builds a minute and the 1 MB of a guest's project.
 - The protocol and the error codes did not change.
+
+### 251. Local changes of the vendored skill are made by its update script; the first: the Anthropic model
+
+2026-12-24. The author's choice, after the demo caller ran on the author's own Anthropic key.
+
+- **The cause.** The runtime's settings panel fills in a model for a pasted key by its provider
+  (`third_party/agentic-web/runtime/ui.js`). For an Anthropic key it was `claude-sonnet-4-6`, also in upstream's
+  `main` on this day. A visitor with an OpenRouter key gets the network's own model (`anthropic/claude-sonnet-5.6`),
+  so only a visitor with an Anthropic key got the older one. Our files do not set this value.
+- **The rule of decision 215 changes in one point.** The copy is still not edited by hand. `tools/agentic/update.sh`
+  makes the local changes itself after the copy: `local_change <file> <old> <new>` replaces one line and stops the
+  script when the line is not there exactly once, so an upstream change of that line is looked at anew. The script
+  lists the changes in `third_party/agentic-web/UPSTREAM.md`, section "Local changes".
+- **The first change:** `model: "claude-sonnet-5-6"` for the provider "Anthropic". It reaches the lab's page after
+  `make deploy-web` and the demo caller after `make deploy-caller`.
+- **Not chosen:** a hint on the page instead of the change (the default would stay the older model); waiting for
+  upstream (the deadline). A report to upstream is the author's to send.
