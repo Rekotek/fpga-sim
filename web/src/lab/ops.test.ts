@@ -332,6 +332,27 @@ describe("лаборатория агентов", () => {
     expect(commands).toEqual(["step"]);
   });
 
+  test("смена скорости до первого такта прогона его не кончает", async () => {
+    const { lab, commands } = slowPage({
+      step: [
+        [5, { stepping: false, stateTime: at(0) }],
+        [9_000, { stateTime: at(250) }],
+        [9_050, { time: at(250) }],
+      ],
+    });
+    expect(await lab.call("run", RUN)).toMatchObject({ ok: true, time_ps: at(250) });
+    expect(commands).toEqual(["step"]);
+  });
+
+  test("прогон дошёл до конца раньше, чем ядро приняло паузу по сроку: выходы, а не отказ", async () => {
+    const { lab, commands } = slowPage({
+      step: [],
+      pause: [[40, { stepping: false, stateTime: at(250), time: at(250) }]],
+    });
+    expect(await lab.call("run", RUN)).toMatchObject({ ok: true, time_ps: at(250) });
+    expect(commands).toEqual(["step", "pause"]);
+  });
+
   test("прогон, остановленный посетителем на середине, — отказ, а не выходы", async () => {
     const { lab, commands, clock } = slowPage({
       step: [

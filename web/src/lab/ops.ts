@@ -186,12 +186,13 @@ async function advance(driver: LabDriver, ms: number): Promise<LabRefusal | null
   const started = await until(driver, () => driver.state().stepping || BigInt(driver.state().time) > before, 2_000);
   if (!started) return refuse("The simulation did not start the step");
   // Any state message of the core clears `stepping`, a speed change's too, and the frame comes after the state: only
-  // the time of the frame proves the end. A stopped step shows no step and a frame as late as the last state.
+  // the time of the frame proves the end. A stopped step shows no step and a frame later than the start, as late as the
+  // last state; a speed change before the first tick has the time of the start too, so that one waits for the limit.
   const reached = () => driver.state().run === "finished" || BigInt(driver.state().time) >= before + length;
   let moving = driver.now();
   const stopped = () => {
     const now = driver.state();
-    if (now.stepping || now.stateTime !== now.time) moving = driver.now();
+    if (now.stepping || now.stateTime !== now.time || BigInt(now.time) === before) moving = driver.now();
     return driver.now() - moving > STOPPED_MS;
   };
   await until(driver, () => reached() || stopped(), STEP_TIMEOUT_MS);
@@ -200,6 +201,7 @@ async function advance(driver: LabDriver, ms: number): Promise<LabRefusal | null
     driver.pause(); // no step may go on behind the answer
     const silent = await settled(driver);
     if (silent) return silent;
+    if (reached()) return null; // the core came to the end before it took the pause
     return refuse(
       late
         ? `The step did not finish in ${String(STEP_TIMEOUT_MS / 1000)} s; ask for fewer milliseconds`
