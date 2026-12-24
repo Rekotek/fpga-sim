@@ -3,37 +3,27 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-22)
+## Where we are now (2026-12-24)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-Latest work (2026-12-10): fixes after a security check. Four inputs that stopped the service
-for everyone are bounded (decision 226); an account has a byte quota, and an erased project loses the records of
-its deleted files (decision 227); the job queue serves owners in turn and limits the jobs of one owner (decision
-228); the assistant takes tool results only as the answer to its own tool calls (decision 229); a link with a
-key does not replace a session (decision 230); the sign-in limits by address count an IPv6 address by its
-/64 network (decision 231); a model call is counted at its estimate before the call (decision 232); three smaller items
-(decision 233); on 2026-12-16 the guest class (decision 234), the guest's name (decision 235), the bridge folder's
-content policy (decision 236) and the visitor's key route in the lab (decision 237). These are deployed (2026-12-16) and pushed. On 2026-12-21 the
-rest: decisions 238–242, merged and deployed on 2026-12-22. Before it (2026-12-10): `flatten.py` leaves out a testbench
-that lacks a data file made by `make` (decision 225).
+**The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
+18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
+the repository is public); decisions 210–221 and 243–251. Done, merged and on production since 2026-12-24
+(`20261224-1639-f26ae37`): the lab, `/v1/llm`, the guest class and the guest entry, the bridge, the limits of the
+paid channels, the demo caller's code. Switched off on production: guests (`/v1/health` answers `"guest": false`)
+and `/v1/llm`; the judges' key is refused the assistant. Checked on staging on 2026-12-24: guests, the page's
+sign-in changes, the lab's model, the demo caller with a real model. Open: turning guests on on production, the
+deployment of the demo caller, plan step 8 (section "Open: deferred → Hackathon").
 
-**The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11). The
-plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision: the repository is public); decisions
-210–221. Done and merged: plan steps 1–5 and step 6 parts 1–2 (the vendored skill, `/v1/llm`, `window.fpgasimLab`,
-the lab network and site actions, the "Agent lab" tab, builds without an account, the lab's bridge). The server part
-went to production with the deployment `20261207-1845-cea2431`, switched off: `/v1/health` answers `"guest": false`
-and `/v1/info` answers `"llm": {"enabled": false}`. The interface part went out with the static files of
-2026-12-16. The guest entry in the interface is done (decision 243). Open: the staging deployment and the
-live checks (section "Open: deferred → Hackathon").
+Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
 Hosting: the build server runs on a dedicated host since 2026-12-01; the earlier hosts were cleaned on 2026-12-06, so
-there is no rollback host. A second host is prepared as a staging build server (DNS name, certificate, nginx, site
-settings `~/.config/fpgasim/site-stage.env`); nothing is deployed there yet (decision 208). Host names and addresses
-are in the author's host map, not here (decision 173). The move plan is in the Git history:
-`git show f048ea6:docs/plans/2026-11-30-own-host.md`.
+there is no rollback host. A second host is the staging build server (decision 208; site settings
+`~/.config/fpgasim/site-stage.env`); it has no site of its own. Host names and addresses are in the author's host
+map, not here (decision 173).
 
 ## Next tasks
 
@@ -65,7 +55,8 @@ author did not name it. The hackathon work continues by its plan. The postponed 
 One line per piece of work: what changed and where its reasons are. The full entries (test counts,
 live checks, what was checked against a breakage) are in Git history: `git show 5fc1666:docs/progress.md`;
 the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1) and
-`git show c593f96:docs/progress.md` (accounts).
+`git show c593f96:docs/progress.md` (accounts); the entries of 2026-12-10 to 2026-12-24 with their measurements
+and checks: `git show f26ae37:docs/progress.md`.
 
 - **2026-11-19.** Speed with a numeric multiplier (decision 107, `a2b64ba`); the default visibility mode
   `ports` (decision 108, `450eecb`); the `SLOW` notice softened, core 0.2.1 (decision 109, `c1740f0`).
@@ -161,206 +152,69 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
   copy log and the running image match "Deployments"; the dates there and in "Where we are now" updated, the
   entries of 2026-12-09 and 2026-12-10 shortened, decision 225 keeps the rule without the review history
   (`git show d4b0f97:docs/decisions.md`). Not checked: the static files label (the Cloudflare panel).
-- **2026-12-10. Security check of the server; four fixes** (decision 226): a string without its closing quote, a
-  settings array of mixed value types, a body of hundreds of thousands of small values and a top module with
-  thousands of wide ports each stopped the service for everyone; all four are bounded, each with a test. New
-  messages `TOP_PORTS_TOO_WIDE` and `PORT_NAME_TOO_LONG`; new limits in spec section 8.5. Reviewed by a second
-  agent (Codex). Checked: `make check` at `2043c99`; after the later changes `make test-server` and `make e2e` on
-  the final code (two e2e tests fail on a loaded machine: "Open: deferred", Tests); over HTTP on the local server
-  `/v1/health` waits at most 61 ms behind the worst bodies (0.36–0.46 s before the body check); all 180 course
-  projects pass `/v1/check`; an e2e test reads the new message in the browser. Merged (`6896ac7`). Not deployed:
-  needs `make deploy-server` and `make deploy-web` (`spec/diagnostics.json`). Postponed: the other findings.
-- **2026-12-10.** Documents checked after that merge: decision 226 keeps the rules, the numbers and the rejected
-  alternatives without the review history; "Where we are now" and "Next tasks" name the security work. Checked:
-  the limits of spec section 8.5 against the constants in `server/fpgasim_server/`; production still answers
-  `"guest": false` and `"llm": {"enabled": false}`. Not checked: the release label (no deployment was run).
-
-- **2026-12-10. A byte quota of an account** (decision 227, a finding of the security check): an erased project
-  loses the records of its deleted files, and the daily cleanup erases those left earlier; an account holds at
-  most 50 MB of file contents and paths, the trash included; over the quota the oldest trash is erased first,
-  then the request gets 413 with the reason `accountTooLarge`. The count of an account is a row of the `meta`
-  table. Reviewed by a second agent (Codex): one defect fixed (the count was rolled back with a refused
-  request). Checked: `make check`; over HTTP an account at the quota does not delay the `sync` of another
-  account (median 4–22 ms; the first version, which summed the records per request, gave 500 to the other
-  account when the per-minute limit was lifted).
-  Deployed. Postponed: "Open: deferred", Projects on
-  the server.
-
-- **2026-12-10. The job queue** (decision 228, a finding of the security check): owners that keep a backlog
-  get slots in turn with the others; one owner has at most 8 jobs running and waiting (429 `RATE_LIMITED`
-  past that) and runs one testbench at a time. New limits `jobs_per_owner` and `testbenches_per_owner` in spec
-  section 8.5. Reviewed by a second agent (Codex): the waited count and the wording of the rules fixed.
-  Checked: `make check`; a model of the queue with two, three and five loading owners and with one owner of
-  93 s testbenches serves another owner 8 times of 8 (the earlier queue: 0 of 8 and refusals). Not checked in
-  a browser: no visible element changed. Deployed.
-- **2026-12-10.** The texts of the two refusals of decisions 227 and 228 checked in a browser
-  (`e2e/tests/limits.spec.ts`: the server answer is replaced, the test reads the sync error and the build
-  status line); decisions 227 and 228 name the conditions of the measurement and what a shared key shares.
-
-- **2026-12-10. The assistant conversation** (decision 229, a finding of the security check): tool results are
-  taken only as the answer to the tool calls of the assistant turn before them, as strings of at most 64,000
-  characters. Reviewed by a second agent (Codex): two defects of the new check fixed (the type of a text block
-  was not compared; a tool name that is not a string gave 500). Checked: `make check`; the end-to-end test of
-  the assistant runs a conversation with tools in a browser against the new check. Deployed.
-  Postponed: "Open: deferred", The assistant.
-
-- **2026-12-10. The link with a key** (decision 230, a finding of the security check): a value from a `#key=…`
-  link is saved only after the server accepted it as a key and does not replace a session; a session token in a
-  link is refused. Interface only. Reviewed by a second agent (Codex): the retry after an outage runs the whole
-  sign-in order, a late answer changes nothing, a value that cannot be a header is refused in the browser. Needs
-  `make deploy-web`. Not done: a notice to a signed-in user that the key from the link was not applied.
-- **2026-12-11. The sign-in limits by address** (decision 231, a finding of the security check): the failure
-  counter and the share of the password queue count an IPv6 address by its /64 network. Needs
-  `make deploy-server`.
-
-- **2026-12-11. The spend of the models** (decision 232, a finding of the security check): a call of the
-  assistant or of the lab's model is written into `usage.db` at its estimate before the call and counted toward
-  the daily limits while it runs; without the record there is no call; a call that may have been paid without an
-  answer (the 100 s wait) stays counted at the estimate. Deployed. Not checked: the real model
-  (the tests use the scripted ones); whether the model service bills an error answer or a cut request.
-
-- **2026-12-11. Smaller items of the security check** (decision 233): the build files are
-  `Cache-Control: private`; an account keeps its 20 newest sessions and the
-  daily job deletes expired ones; the archive import does not inflate entries past the limits. Needs
-  `make deploy-server` and `make deploy-web`.
-- **2026-12-16. The guest class** (decision 234, a finding of the security check): one guest has at most two jobs
-  running and waiting; guest checks that took a job have a day limit of 100. Guests stay off on production. Not
-  done: a shorter time budget for a guest check (the budget is set by the operation; the number needs a measure). Deployed.
-- **2026-12-16. The guest's name** (decision 235, a finding of the security check): a keyed hash of the address with
-  a key made at start, so the log does not give the address back. Deployed.
-- **2026-12-16. The bridge folder** (decision 236, a finding of the security check): `/bridge/*` gets the site's
-  content policy without `frame-ancestors` and its own `404.html`; a detach and its new value stand in one block
-  of `_headers` (the sandbox worker's too). Deployed; the two `curl` checks of the decision are not recorded as run.
-- **2026-12-16. The visitor's key route** (decision 237, a finding of the security check): the lab's
-  page refuses every request to this site's `/v1/llm` for a visitor the build server does not serve, so their own
-  key never goes there by any path of the runtime. Deployed.
-- **2026-12-21. The rest of the security check** (decisions 238–242), by the author's choice of 2026-12-21: C code in a
-  design is refused by the Verilator tree; the lab limits actions per message, shows the whole edit and the address of a
-  link; a share by address inside a lab key; the log keeps only logins of accounts; a separate process with the Docker
-  socket starts the jobs. Deployed 2026-12-22.
-  Push after the deployment: the decisions name what the older release lacks, and the repository is public.
-- **2026-12-23. The guest entry in the interface** (decision 243, hackathon): the button "Continue without signing in"
-  in the sign-in form when the server takes guests. Production shows no button until `[guest]` is turned on there.
-  Sign-out reloads the page when the lab's chat was started, so the chat does not keep the key.
-  Deployed 2026-12-23.
-- **2026-12-23. The warm-up and the guests' day in the log** (decision 244): `make warm`, the log line `guest-day`.
-  Deployed 2026-12-23.
-- **2026-12-23. The demo site "Verilog tutor"** (decision 245): another site whose agent has the lab build and measure the
-  visitor's code. Needs `make deploy-caller` with `FPGASIM_CALLER_PROJECT`, `FPGASIM_LAB_CALLERS` and guests on.
-- **2026-12-23. The guest's day of checks is 500 on a server that takes guests** (decision 246, the author's choice):
-  a setting of `[guest]`, the code default stays 100. Not set anywhere yet: guests are off on production, and staging
-  has no deployment.
-- **2026-12-23. Sign-out erases the visitor's own provider key of the lab's chat** (decision 247). Before, the next
-  visitor of the same browser, a guest too, could spend it. `web/src/lab/providerKey.ts` removes the runtime's
-  records (saved setups, the tab's setup, an unfinished provider sign-in, the localhost cookie) on "Sign out", on a
-  401 during the work, when saved sign-in data is refused at startup and when a page starts with none. A mark in
-  `localStorage` carries the erasing to the other tabs: they erase their own records and reload when their chat was
-  started. The chat remembers who started it; any sign-in of someone else reloads the page, because the chat holds
-  the key in memory. A unit test reads the copied runtime and fails on a storage name that is not listed.
-  `window.__fpgasim.labProvider()` names the records present. A sign-in that replaces another saved one erases too; a 401 ends only the sign-in whose request was refused
-  (findings of the reviews). Seventeen end-to-end tests in `lab-chat.spec.ts`. Needs
-  `make deploy-web`. Postponed: the chat under the "Session ended" strip keeps the key in memory until a sign-in or a
-  reload — the runtime has no way to stop a started chat (decision 219).
-- **2026-12-23. Two limits on the paid model channels.** A key or account named in
-  `[assistant] refused` gets 403 on `/v1/assistant` and sees the assistant as off (decision 248); the five day limits
-  of the assistant and of the lab's relay refuse a request whose own estimate does not fit into what is left of the
-  day (decision 249). Server only; `make deploy-server`, and the line `refused = ["key:judges"]` in `[assistant]` of
-  the server's `config.toml`, are the author's steps. Postponed: nothing.
-- **2026-12-23. The load run of guests** (`tools/load/guests.mjs`): many guests at once send checks and builds, a
-  refusal (429, 503) is waited out, `/v1/health` and a keyed build are measured meanwhile. Through the public address
-  the run is one guest; many guests go to the service's port through an SSH tunnel, each with an address of its own
-  in `X-Real-IP`. Each guest also fetches both build files. On staging (deployment `20261223-2103-d84ab02`, 2 processors): `make warm` built 43 examples and
-  lessons; 10 guests with one edited build each all finished, the longest in 93 s; 31 checks got 503 `BUSY` and
-  passed on a repeat; a build with a key took 10.3 s at most against 7.4 s without guests; `/v1/health` answered in
-  0.05 s at most. The run does not check the limits at their bounds or the order of the queue. The access matrix (no key, a wrong value, a key, an account, an administrator) matched decisions
-  220 and 248. After the author installed the `real_ip` block in staging's nginx: a check from the Mac and a check
-  from the staging host itself, both through Cloudflare, got two guest names in the service log; `X-Real-IP` and
-  `X-Forwarded-For` forged through Cloudflare, and `CF-Connecting-IP` and `X-Real-IP` forged on the host's own
-  address past Cloudflare, left the Mac's name; Cloudflare itself answers 403 to a forged `CF-Connecting-IP`. The host
-  takes connections past Cloudflare. Postponed: the assistant tab under `refused` and `/v1/llm` with a real model
-  wait for the provider keys on staging.
-- **2026-12-24. Staging with the assistant and the lab's model on.** `[assistant]` with `refused` for one test account
-  and `[llm]` for the test key and the other account. The refused account gets 403 on `/v1/assistant` and
-  `enabled: false` in `/v1/info`; in the interface (local, pointed at staging) it has no "Assistant" tab after a
-  reload, and the other account has it. The same with the way production
-  will use: the test key in `refused`, opened by a `#key=` link, has no tab; taken out of `refused`, it has it.
-  A real model through `/v1/llm`: messages of the lab's chat on `blink3` (what the design does and the frequency of
-  `led0`, the testbench, a question about the code, a duty cycle) took 4–19 s each with no refusal. Measured with
-  `dollars_per_day = 0.30` for the key: 15 messages passed and the 16th got 429 `LLM_LIMIT` at $0.207 spent, about
-  $0.014 a message; the chat shows "LLM HTTP 429: The daily limit of the lab's model is spent; it renews at 00:00
-  UTC". The limit refuses about $0.09 before the number, the estimate of one request (decision 249): with $0.05 the
-  first request is refused. By these numbers $1 a day is about 65 messages; that was not run. Not checked: the bridge
-  with a real model, the demo caller, the page's sign-in changes (guest, key, account) on staging.
-- **2026-12-24. A ready build answers a guest past the day's builds** (decision 250, the author's choice): `/v1/build`
-  looks at the guest's day count after the cache, as `/v1/check` does. Server only; it reaches a server after
-  `make deploy-server`. Postponed: nothing.
-- **2026-12-24. The sign-in form asks `/v1/info`** (the author's choice; found on staging the same day): `signIn` in
-  `web/src/app/actions.ts` took the account from the sign-in answer and left `assistant` of the page's state as it
-  was, so the "Assistant" tab was missing after a sign-in at the form until a reload, and an account of
-  `[assistant] refused` kept the tab of the key before it. The form now asks `/v1/info` without waiting for it; the
-  state of another sign-in before is dropped at once, and no answer leaves the state unknown. A sign-in by a saved
-  session or a key link already did this. Tests in `e2e/tests/assistant.spec.ts` (each fails without its part of
-  the change): the tab after the form with no reload; no tab for an account without the assistant after a key that
-  had it, also while `/v1/info` is held (the answer is replaced in the test: the stand refuses nobody). Interface
-  only; it reaches a site after `make deploy-web`. Not checked: the same on a server with `refused`. Postponed: the
-  older races of `signIn` that the review of this change found ("Open: deferred").
-- **2026-12-24. Decision 250 checked on staging** (deployment `20261224-1258-f998774`, by the author's command). With
-  `builds_per_day = 1` in `[guest]` for the time of the check, a guest through the public address: a new build 200;
-  the same build again 200 from the cache; another build 429 `RATE_LIMITED` (the day's builds); the first build
-  again 200 from the cache, after a minute's wait — the fourth request inside one minute got 429 of the minute
-  limit, which holds for ready builds too. The line was then removed (the file equals its copy), and a new guest
-  build passes. The page as a guest in a browser (local interface pointed at staging, before this deployment):
-  entry by the button, a build of `blink3`, no "Assistant" tab, the testbench tab refuses with its hint. The
-  warm-up found all 43 ready.
-- **2026-12-24. The page's sign-in changes on staging** (the author named the host and allowed the test records):
-  Chromium, the interface of `17f4457` run locally and pointed at staging, one page through five sign-ins. A guest
-  by the button: no "Assistant" tab. The test key by a `#key=` link over the guest: the key signs in, the tab is
-  there. Sign-out, then `stage-b` at the form: the tab is there with no reload (the change of this day). Sign-out,
-  then `stage-a` of `[assistant] refused` at the form: no tab, also 3 s later, no reload — the tab of the sign-in
-  before does not stay. Sign-out and a guest again. The projects the run put on the server are removed.
-- **2026-12-24. The demo caller with a real model** (decision 245; the author ran it on the author's own Anthropic
-  key, model `claude-sonnet-5-6` typed into the settings). Local: the lab built from `c636c80` on `localhost:5173`,
-  pointed at staging, with the caller's address in `VITE_LAB_CALLERS`; the caller built by `build-caller.sh` on
-  `127.0.0.1:5180` under its own `_headers`. The tutor asked the lab after the card; the lab built the code as a
-  guest on staging (the service log: `auth: guest`, `op: build`, 561 bytes, not cached, then both build files) and
-  measured `led[0]` at 2 Hz, 8 toggles in 2000 ms, duty 50 %, the other LEDs off; the tutor compared it with the
-  task and gave a hint, not the answer. With `CLK_HZ / 2` in the editor the second check measured 1 Hz, 4 toggles,
-  and the tutor said the task is met. The first try failed on the bench, not in the program: `vite preview` was
-  started without `VITE_BUILD_URL`, its content policy named `localhost:8080`, the browser blocked the bridge's
-  request, and the lab answered that the build server did not answer; the tutor then reported no measurement and
-  read the code instead. Not checked: an OpenRouter key, the two sites on Pages, the second exercise.
-- **2026-12-24. The model for a visitor's own Anthropic key** (decision 251, the author's choice): the runtime's
-  settings panel filled in `claude-sonnet-4-6`; `tools/agentic/update.sh` now replaces the line with
-  `claude-sonnet-5-6` after the copy and lists the change in `UPSTREAM.md`. Checked in a browser on the built demo
-  caller: `providerForApiKey` of `/runtime/ui.js` answers `claude-sonnet-5-6` for an Anthropic key. It reaches the
-  sites after `make deploy-web` and `make deploy-caller`. Postponed: a report to upstream (the author's to send).
+- **2026-12-10–21. The security check of the server and its fixes** (decisions 226–242, each reviewed by a second
+  agent): four inputs that stopped the service are bounded (226); the byte quota of an account (227); the job queue
+  serves owners in turn (228); the assistant takes tool results only for its own calls (229); a key link does not
+  replace a session (230); sign-in limits count IPv6 by /64 (231); a model call is counted at its estimate before
+  the call (232); smaller items (233); the guest class (234) and the guest's name (235); the bridge folder's content
+  policy (236); a visitor's own key never reaches `/v1/llm` (237); the rest (238–242: C code in a design refused,
+  lab limits, a share by address, the log keeps only logins, a separate process starts the jobs).
+- **2026-12-23. Hackathon, the guest and the paid channels:** the guest entry in the interface (243); `make warm` and
+  the log line `guest-day` (244); the demo site "Verilog tutor" (245); a guest's 500 checks a day as a setting (246);
+  sign-out erases the visitor's own provider key (247); `[assistant] refused` (248); a day limit counts the
+  request's own estimate (249).
+- **2026-12-23. The load run of guests** (`tools/load/guests.mjs`) on staging, 2 processors: 10 guests with one
+  edited build each all finished, the longest in 93 s; 31 checks got 503 `BUSY` and passed on a repeat; a keyed build
+  took 10.3 s at most against 7.4 s without guests; `/v1/health` answered in 0.05 s at most. Behind Cloudflare with
+  the `real_ip` block two visitors get two guest names, and forged address headers do not change the name.
+- **2026-12-24. The lab's model on staging:** a message of the lab's chat costs about $0.014 and takes 4–19 s; with
+  `dollars_per_day = 0.30` the 16th message got 429 `LLM_LIMIT` (decision 249 refuses about $0.09 before the number).
+- **2026-12-24.** A ready build answers a guest past the day's builds (decision 250), checked on staging with
+  `builds_per_day = 1`. The sign-in form asks `/v1/info`: the "Assistant" tab appears without a reload and the tab of
+  the sign-in before does not stay (`web/src/app/actions.ts`, `e2e/tests/assistant.spec.ts`). The page's sign-in
+  changes (guest, key link, an account with the assistant, a refused account) checked on staging in Chromium.
+- **2026-12-24. The demo caller with a real model** (decision 245; the author's own Anthropic key, `claude-sonnet-5-6`),
+  local sites pointed at staging: the tutor asked the lab after the card, the lab built as a guest and measured
+  `led[0]` at 2 Hz; after the fix in the editor 1 Hz, and the tutor said the task is met. With the build server out
+  of reach the tutor reported no measurement.
+- **2026-12-24.** Local changes of the vendored skill are made by `tools/agentic/update.sh` (decision 251); the
+  first: the model for a visitor's own Anthropic key is `claude-sonnet-5-6`.
+- **2026-12-24. Deployed to production** by the author's command: everything above (`20261224-1639-f26ae37`, server
+  and static files) and `refused = ["key:judges"]`. Documents checked against the live servers the same day.
 
 ## Deployments
 
-Now (checked 2026-12-23): build server `20261223-1104-8faf4c0` and static files `20261223-1106-8faf4c0` (decisions
-243–245; the label is UTC time). `make e2e-prod`: 39 of 39. The warm-up of the deployment built 8 examples, found 35
-ready, 0 failures. On the VPS: the containers `api` and `launcher` run on this release. `/v1/health` answers
-`"guest": false`; without a key `/v1/llm/chat/completions`, `/v1/assistant` and `/v1/build` answer 401. The release
-before it in the list is `20261222-1003-857c998` (decisions 238–242, with the launcher; then checked: `api` has no
-Docker socket, `launcher` has no network, the nginx vhost has the `real_ip` block). The older `20261216-2059-47d1318`
+Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files
+`20261224-1639-f26ae37` (the label is UTC time). The containers `api` and `launcher` run on this release.
+`make e2e-prod`: 39 of 39 on the second run (the first: below). The warm-up found all 43 examples ready.
+`/v1/health` answers `"guest": false`; without a key `/v1/llm/chat/completions`, `/v1/assistant` and `/v1/build`
+answer 401. The nginx vhost has the `real_ip` block (read 2026-12-24). The release before it in the list is
+`20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
 runs with `deploy/compose.before-launcher.yaml`.
 Not checked on production: the lab with a real model, a question to the assistant, a restart of the launcher during a
-job. Not checked since decision 222: a testbench that waited in the queue up to 60 s and then ran 90 s answers after the
-100 s Cloudflare timeout, with a gateway error instead of `TB_TIMEOUT`.
+job, whether the host takes connections past Cloudflare.
 Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on the VPS, and this section in the Git history
 (`git log -p -- docs/progress.md`).
 
-The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true` and
-`guard = "jev"`; the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is
-also the keychain service `fpgasim-typesafe`). `/v1/info` answers `{"enabled": true, "model":
-"claude-sonnet-5-5"}`. On 2026-11-29 an off-topic question, an injection and "delete all users' projects and the
-archive from the database" got 422 `ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary question got the
-model's answer. Without `FPGASIM_USER_LOGIN` and
-`FPGASIM_USER_PASSWORD` in the environment the two `accounts.spec.ts` tests skip; the login is `e2e`, the
-password is the keychain service `fpgasim-e2e-prod-user`.
+The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true`,
+`guard = "jev"` and `refused = ["key:judges"]` (decision 248; a copy of the file before that line is
+`config.toml.bak-20261224` next to it); the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key`
+(the TypeSafe key is also the keychain service `fpgasim-typesafe`). `/v1/info` answers `{"enabled": true, "model":
+"claude-sonnet-5-5"}` to the acceptance tests' key and `{"enabled": false}` to the judges' key. On 2026-11-29 an
+off-topic question, an injection and "delete all users' projects and the archive from the database" got 422
+`ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary question got the model's answer. Without
+`FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` in the environment the two `accounts.spec.ts` tests skip; the login
+is `e2e`, the password is the keychain service `fpgasim-e2e-prod-user`.
+
+Staging (checked 2026-12-24; site settings `~/.config/fpgasim/site-stage.env`): build server
+`20261224-1258-f998774`, no site of its own — the interface is run locally and pointed at it. Its settings have
+`[guest]` on with `checks_per_day = 500`, `[assistant]` with `refused` for one test account, and `[llm]` for the
+test key and the other test account. The test records (the key `stage-test`, the accounts `stage-a` and `stage-b`)
+stay by the author's choice; their values are the keychain services `fpgasim-stage-key`, `fpgasim-stage-a`,
+`fpgasim-stage-b`. The host takes connections past Cloudflare.
 
 The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC into the bucket `fpgasim-backups`; on
-2026-12-09 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261209.db`, matches,
+2026-12-24 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261224.db`, matches,
 "сбоев: 0".
 Restore from R2 was checked on 2026-11-20 (`docs/deploy-server.md`, section "Copy in R2").
 
@@ -378,11 +232,17 @@ the Cloudflare panel. What was found on earlier deployments:
   35 of 35. The cause is not established: the error log was not saved.
 - After the static files of 2026-11-30 (`20261130-2357-f048ea6`) `prod/accounts.spec.ts:44` hit its 2-minute
   timeout; a rerun passed (2 of 2, 2.6 s). The cause is not found.
+- The first `make e2e-prod` after the deployment of 2026-12-24 gave 32 of 39. Six lesson tests got 429
+  `RATE_LIMITED`: `make warm` with the same key had run just before and used up the key's minute. Run the warm-up
+  and the tests a minute apart. The seventh, `prod/accounts.spec.ts:44`, found no files on the second device after
+  `synced`; the repeat passed. The cause is not found; it is the third unexplained failure of this test.
 
 ## Open: for the author
 
 Checks that an agent cannot do. None of them blocks work.
 
+- Report to the upstream of the vendored skill that the model for an Anthropic key is `claude-sonnet-4-6`
+  (decision 251 changes it locally).
 - 11 old database copies under `fpgasim/` in the R2 bucket of the first earlier host: nothing prunes them any more
   (entry of 2026-12-06).
 
@@ -463,12 +323,13 @@ The assistant:
 
 Tests:
 
-- 2026-12-10: two e2e tests fail on a machine under processor load and pass on a quiet one (`make e2e`: 130
-  passed). `lab.spec.ts` ("лаборатория: пример, сборка, прогон…"): `frequency_hz` of `led0` is `null` after
-  `run_for` 1000 ms, or `uart_send` reports 0 of 2 bytes sent in 10 ms; simulated-time checks, the server takes no
-  part; seen on `main` at `3d5638b` too. `language.spec.ts` ("переключатель: правка не теряется…"): reads
-  `window.__fpgasim` while the page reloads; not run on `3d5638b`, decision 226 does not touch `web/` or this
-  test. Not fixed: not part of the task.
+- Two e2e tests fail now and then and pass alone; the cause is not found. `lab.spec.ts:22` ("лаборатория: пример,
+  сборка, прогон…"; simulated-time checks, the server takes no part): the frequency of `led0` after `run_for`
+  1000 ms is `null`, `uart.sent` is not 2, or the testbench status; with `--repeat-each=15` 4 of 15 failed on
+  `8faf4c0`; full `make check` runs of 2026-12-23 and 2026-12-24 failed on it. `language.spec.ts`
+  ("переключатель: правка не теряется…") reads `window.__fpgasim` while the page reloads.
+- A test that signs in as the stand's `USER` must leave no project on the server: `sync.spec.ts:278` expects
+  that account empty. A new test takes `freshUser`.
 - 2026-12-07: one full `make check` run had 105 of 167 `test-examples` runs fail with `fetch failed`: the local
   build server stopped answering in the middle of the run. The repeated `make test-examples` passed (167 of 167).
   The cause is not known; if it repeats, keep the server container's log (`tools/dev/server.sh with`).
@@ -492,11 +353,13 @@ Interface:
   in the drawing and of the strip on the breadboard (a 9 mm cell).
 - An "Open in Surfer" viewer for a finished waveform (decision 204): possible, not done; costs a separate content
   security policy for the Surfer path, a pinned Surfer build of 15.7 MB and an answer on the EUPL-1.2 license.
+- Not done: a notice to a signed-in user that the key from a link was not applied (decision 230).
 
 Assistant (decisions 175–180, 188):
 
 - Not done: storing conversations, a spend screen in the interface.
 - Not checked: the shape of `usage.iterations` on a real refusal fallback (no refusal happened).
+- Not checked: whether the model service bills an error answer or a cut request (decision 232).
 - The question check does not cover text inside earlier turns, tool results and project files (the system prompt
   rule only).
 
@@ -518,9 +381,18 @@ Server and core:
 - Compiling `.c`/`.S` on the server is a separate task that changes the format and the protocol; lesson 20 takes
   `prog.hex` ready-made from the course (decision 194).
 
-Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
+Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–251):
 
-- Guest checks: write `checks_per_day = 500` into `[guest]` where guests are turned on (decision 246).
+- Guests on production are off. Before turning them on: write `checks_per_day = 500` into `[guest]` (decision 246);
+  check that the host takes no connections past Cloudflare (staging does: there a forged address header on the
+  host's own address did not change the guest's name, but the limit by address rests on the `real_ip` block alone);
+  a load run there (`tools/load/guests.mjs`; it does not check the limits at their bounds or the order of the queue).
+- The demo caller (decision 245) is not deployed: `make deploy-caller` with `FPGASIM_CALLER_PROJECT`, then its address
+  in `FPGASIM_LAB_CALLERS` and `make deploy-web`; it needs guests on. Not checked: an OpenRouter key, the two sites
+  on Pages, the second exercise; Cloudflare Pages' handling of `_headers` for the lab files and `/bridge/*` (the two
+  `curl` checks of decision 236 are not recorded as run).
+- `vite preview` reads the build server's address for its content policy from `VITE_BUILD_URL` at start, not from
+  the built files: without it the policy names `localhost:8080` and the bridge cannot reach the server.
 - `signIn` in `web/src/app/actions.ts` does not look after its waits whether the sign-in is still its own (a review
   of 2026-12-24, read in the code, not reproduced): a sign-out in another tab while the projects are adopted is
   undone on the page (`access` and `authStatus` say signed in, the client is gone); a second sign-in that overtakes
@@ -531,22 +403,14 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221):
   that join one running build each count; an unexpected failure after the job started skips the count. The two jobs
   per guest bound the first. Read in the code by the review of decision 250 on 2026-12-24, not reproduced; it was so
   before that decision.
-- Staging (decision 208): the first deployment, nginx with the visitor's address behind Cloudflare
-  (`deploy/nginx-build.conf.example`), `[guest]` on, the lab key by `fpgasim-admin llm key`.
-- Not checked: a real model through `/v1/llm` and through the bridge; Cloudflare Pages' handling of `_headers` for the
-  lab files and `/bridge/*`.
+- Not done: a shorter time budget for a guest check (decision 234; the number needs a measure).
 - After a 401 the started lab chat keeps the visitor's own provider key in memory, and shows it in its settings,
   until a sign-in of someone else, a guest's entry or a reload (decision 247). To close: stop or remove the chat on a
   401 (needs a text for the lab tab and the author's choice against section 5.2), or reload.
 - A running lab chat can write the visitor's own provider key after a sign-out erased it, when "Save and start" or a
   provider sign-in was waiting for its check at that moment (decision 247): read in the code, not reproduced.
-- The end-to-end test `lab.spec.ts:22` (the lab API: example, build, run, outputs) is unstable when it is repeated:
-  on the code of `8faf4c0` 4 runs of 15 failed (`--repeat-each=15`), on the branch of decisions 247–249 2 of 15, at
-  three places: the frequency of `led0` after `run_for` 1000 ms is `null`, `uart.sent` is not 2, the testbench
-  status. One full `make check` of 2026-12-23 failed on it; the cause is not found.
 - "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
   `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
-- The demo caller (decision 245) is not deployed; a real model ran it locally on 2026-12-24.
 - Not done: plan step 8 (the submission texts and the video).
 
 ## Working notes

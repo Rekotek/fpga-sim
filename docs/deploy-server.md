@@ -293,7 +293,8 @@ question gets when Jev does not answer. The log line of each checked question ha
 
 The agent lab's model relay (decisions 211, 216) has its own key, from a separate Claude Console workspace with a
 monthly spend limit, in the macOS keychain, service `fpgasim-anthropic-lab`. Its counts are separate from the
-assistant's. Not yet switched on anywhere: staging first (plan step 6). The commands below were written, not run.
+assistant's. On on staging since 2026-12-24 (a real model answered the lab's chat there); off on production. The
+key command is the author's to run: an agent's secrets guard refuses a key piped into `ssh`.
 
 ```
 security find-generic-password -s fpgasim-anthropic-lab -w | ssh <host> '/opt/fpgasim/deploy/fpgasim-admin llm key'
@@ -327,7 +328,9 @@ accounts spec section 3.6 are shared the same way). Before turning guests on, gi
 the block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP`)
 includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range; make it with
 `deploy/cloudflare-real-ip.sh > cloudflare-real-ip.conf` and run it again when Cloudflare changes the ranges. Turn guests on first
-on the staging server, and on production only after the load run there.
+on the staging server, and on production only after the load run there. Staging has them on since 2026-12-23,
+and the load run there is done (`docs/progress.md`, "After acceptance"); production has the `real_ip` block and
+guests off.
 
 After a deployment build the examples once, so that a guest's first build of them takes no job (decision 244);
 `make deploy-server` does it itself when `FPGASIM_KEY` is set:
