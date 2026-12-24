@@ -86,7 +86,7 @@ a second time. If the entry is missing or the server answers 401, the author iss
 straight into the keychain (the key is not printed to the screen):
 
 ```
-security add-generic-password -U -a "$USER" -s fpgasim-e2e-prod -w "$(ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin key add <name>')"
+K="$(ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin key add <name>')" && [ -n "$K" ] && security add-generic-password -U -a "$USER" -s fpgasim-e2e-prod -w "$K"; unset K
 ```
 
 Besides the key, the tests need the `e2e` account on the production server. Its password is stored

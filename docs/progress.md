@@ -203,7 +203,7 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
 - **2026-12-25.** The author's rule: after a deployment check what it changed, not the whole `make e2e-prod`
   (`CLAUDE.md`, "After a deployment").
 - **2026-12-25.** `make e2e-prod` masks keys in its output and reports (decision 256). The key `e2e-prod3` got into an agent
-  session transcript the same day; the author replaces it.
+  session transcript the same day; the author disabled it and issued `e2e-prod4`.
 
 ## Deployments
 
@@ -243,7 +243,7 @@ Restore from R2 was checked on 2026-11-20 (`docs/deploy-server.md`, section "Cop
 Accounts on the production server: `taras` (administrator), `e2e` (acceptance tests) and user
 accounts. The passwords of `taras` and `e2e` are in the macOS keychain, services
 `fpgasim-admin-taras` and `fpgasim-e2e-prod-user`. The key of the acceptance tests is the service
-`fpgasim-e2e-prod` (the name on the server is `e2e-prod3`). The hackathon judges' key is the service
+`fpgasim-e2e-prod` (the name on the server is `e2e-prod4`). The hackathon judges' key is the service
 `fpgasim-judges` (the name on the server is `judges`, decision 171). The procedure is in
 `docs/deploy-web.md`.
 
