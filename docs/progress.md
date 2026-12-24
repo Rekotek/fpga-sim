@@ -11,7 +11,7 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–256. The development is done, merged and on production since
+the repository is public); decisions 210–221 and 243–257. The development is done, merged and on production since
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). Open: plan step 8, the submission texts, the video, and the organizers' Stage 1
@@ -201,18 +201,19 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
 - **2026-12-25. Three limits of the requests without a key** (decision 257, branch `server/guest-gates`): guests take
   turns to have a project read and resolved; a guest's check or build is `application/json` from the site's page or a
   program; build files have a request limit per minute. `make lint-py test-server test-tools test-examples e2e` passed.
-  Postponed: the deployment and a load run on staging before production, both on the author's command. The check of
-  what the hackathon opened that led to it is kept out of Git.
+  Deployed the same day (section "Deployments"). Not done: a load run of guests on this release, on staging or on
+  production. The check of what the hackathon opened that led to it is kept out of Git.
 
 ## Deployments
 
-Production now (checked 2026-12-25): build server `20261224-1639-f26ae37` and static files `20261224-2239-defd539`
-(the label is UTC time). The containers `api` and `launcher` run on this release. `make e2e-prod`: 39 of 39 on the
-first run against the static files `20261224-2018-85ad694`; no whole run against the
-current ones. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
+Production now (checked 2026-12-25): build server `20261224-2342-622b8ed` (commit `622b8ed`, decision 257) and
+static files `20261224-2239-defd539` (the label is UTC time). The containers `api` and `launcher` run on this
+release. `make e2e-prod`: 39 of 39 on the first run after this deployment. The warm-up built 8 examples and found 35
+ready. A guest request sent as `text/plain`, one with another site's `Origin` and a build file asked for in the
+`no-cors` mode are refused there (400, 403, 403). `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
 refuses connections past Cloudflare (decision 252, installed 2026-12-24). The release before it in the list is
-`20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
+`20261224-1639-f26ae37`; `20261223-1104-8faf4c0` does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
 runs with `deploy/compose.before-launcher.yaml`. Not checked on production: a question to the assistant on this
 release, a restart of the launcher during a job. Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on
 the VPS, and this section in the Git history (`git log -p -- docs/progress.md`).
