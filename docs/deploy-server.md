@@ -178,7 +178,7 @@ Expected response: `{"status":"ok"}`.
 
 The vhost includes `/etc/nginx/cloudflare-real-ip.conf` (Cloudflare's address ranges). Install that file first: with
 the vhost in place and the file missing, nginx does not start after a reboot, for any site of the host. Repeat this when
-Cloudflare changes the ranges:
+Cloudflare changes the ranges (with an old list visitors through a new range get 403, decision 252):
 
 ```
 deploy/cloudflare-real-ip.sh > /tmp/cloudflare-real-ip.conf && scp /tmp/cloudflare-real-ip.conf fpga-build:/tmp/ && ssh -t fpga-build 'sudo install -m 644 /tmp/cloudflare-real-ip.conf /etc/nginx/cloudflare-real-ip.conf && sudo nginx -t && sudo systemctl reload nginx'

@@ -336,6 +336,7 @@ starts with a pointer to a later decision.
 - 249. A day limit of a model counts the request's own estimate
 - 250. A ready build answers a guest whose builds of the day are used up
 - 251. Local changes of the vendored skill are made by its update script; the first: the Anthropic model
+- 252. The build server's nginx refuses connections past Cloudflare
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5408,3 +5409,21 @@ only afterwards, so a day could end over its limit by one whole call for each li
   `make deploy-web` and the demo caller after `make deploy-caller`.
 - **Not chosen:** a hint on the page instead of the change (the default would stay the older model); waiting for
   upstream (the deadline). A report to upstream is the author's to send.
+
+### 252. The build server's nginx refuses connections past Cloudflare
+
+2026-12-24. The author's choice before guests are turned on on production.
+
+- **What was found.** The production host answered `/v1/health` with 200 on its own address. The visitor's address could
+  not be forged by the configuration (nginx trusts `CF-Connecting-IP` only from Cloudflare's ranges, the service
+  listens on `127.0.0.1`), but Cloudflare's protection could be passed by.
+- **The rule** is one line of `deploy/nginx-build.conf.example` after the `real_ip` block:
+  `if ($remote_addr = $realip_remote_addr) { return 403; }`. The addresses are equal when the `real_ip` module replaced
+  nothing: the connection is not from Cloudflare or names no visitor. It needs no second list of ranges.
+- **The cost.** When Cloudflare adds a range and the file on the host is old, visitors through it get 403; before,
+  they only shared a guest counter. The file is made anew by `deploy/cloudflare-real-ip.sh`.
+- **What it does not close.** The connection still reaches nginx, so a flood of the host's address is not stopped; and
+  another Cloudflare customer's traffic comes from the same ranges. Cloudflare's Authenticated Origin Pulls with an own
+  certificate would close the second; not done.
+- **Checked** in an nginx container: a trusted connection with a visitor's address passes (IPv4 and IPv6), a direct one
+  gets 403, also with forged `CF-Connecting-IP` and `X-Real-IP`.
