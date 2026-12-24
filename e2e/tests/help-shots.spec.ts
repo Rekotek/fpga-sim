@@ -83,6 +83,13 @@ test("снимки экрана для справки", async ({ page }) => {
   mkdirSync(OUT, { recursive: true });
   await page.emulateMedia({ colorScheme: "light" });
   // The screenshots show login by account: the account button and the icons of saving to the server.
+  // The bench names its account in Russian; the English screenshots show an English name.
+  if (LANG === "en") {
+    await page.route("**/v1/auth/login", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replaceAll("Пользователь", "User") });
+    });
+  }
   if (USER.password) await openAs(page, USER);
   else await openWithKey(page);
 
