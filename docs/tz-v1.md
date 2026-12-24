@@ -1489,7 +1489,7 @@ file of the visitor's own project, then a save). Writes run one at a time; simul
 
 ### 10.2. Server
 
-- A Hetzner CX33 VPS, Ubuntu LTS, Docker with Compose.
+- A VPS with Ubuntu LTS and Docker with Compose (the author's host: `docs/deploy-server.md`).
 - DNS: an `A` record `fpga-build` pointing to the VPS address. TLS is held by the VPS system nginx (decision 31); the author chooses the certificate kind and the DNS record mode (`docs/deploy-server.md`).
 - Folders: `/opt/fpgasim` (a copy of the repository for building images), `/etc/fpgasim` (settings and keys), `/var/lib/fpgasim/cache`, `/var/lib/fpgasim/jobs`, `/var/lib/fpgasim/testbench`, `/var/lib/fpgasim/deploy`, `/var/lib/fpgasim/bench`, `/var/lib/fpgasim/accounts`, `/var/lib/fpgasim/backup` (the purpose is in `docs/deploy-server.md`).
 - Open ports: 22, 80, 443.

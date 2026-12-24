@@ -18,17 +18,19 @@ for another deployment, replace them with your own.
 |---|---|
 | `/opt/fpgasim` | Copy of the repository (the `HEAD` state of the last deployment) |
 | `/etc/fpgasim/keys.toml` | Keys: owner name → SHA-256 of the key. Written by `fpgasim-admin` |
-| `/etc/fpgasim/config.toml` | The limits from spec section 8.5. The file may be absent: defaults apply |
+| `/etc/fpgasim/config.toml` | Limits (spec section 8.5) and the sections `[assistant]`, `[guest]`, `[llm]`. The file may be absent: defaults apply |
+| `/etc/fpgasim/*.key` | Keys of the model services: `anthropic.key` (assistant), `typesafe.key` (question check), `anthropic-lab.key` (lab) |
 | `/var/lib/fpgasim/cache` | Build cache |
 | `/var/lib/fpgasim/jobs` | Job folders; removed after the job |
 | `/var/lib/fpgasim/deploy` | The `releases` deployment log, `compose.env`, `site.env` (CORS origins and backup bucket, written by `make deploy-server` from the site settings), image build logs |
 | `/var/lib/fpgasim/testbench` | Waveforms of testbench runs; kept for one hour |
-| `/var/lib/fpgasim/bench` | Working folder of the stage 0 measurement (`make bench-vps`); the service does not need it |
+| `/var/lib/fpgasim/assistant`, `/var/lib/fpgasim/llm` | The counts of the model calls of the assistant and of the lab (`fpgasim-admin assistant usage`, `llm usage`). They belong to root |
+| `/var/lib/fpgasim/bench` | Working folder of the stage 0 measurement (`make bench-vps`); absent unless it was run on this host |
 | `/var/lib/fpgasim/accounts/accounts.db` | SQLite database: accounts, sessions, "in browser" projects (`docs/tz-accounts.md`, section 2.1). The folder is 700, the file is 600: the database holds password hashes |
 | `/var/lib/fpgasim/backup` | Daily database copies `accounts-<YYYYMMDD>.db`, the last 14. The folder is 700 |
 
-The Compose project is called `fpgasim`. It has one container, `fpgasim-api-1`. It listens only on
-`127.0.0.1:8090`. Images: `fpgasim-tools:*`, `fpgasim-build:*`, `fpgasim-api:*`.
+The Compose project is called `fpgasim`. It has two containers: `fpgasim-api-1` listens only on
+`127.0.0.1:8090`, `fpgasim-launcher-1` starts the jobs (decision 242). Images: `fpgasim-tools:*`, `fpgasim-build:*`, `fpgasim-api:*`.
 
 ## Deployment
 
@@ -51,6 +53,8 @@ deploy/rollback.sh
 
 The rollback starts the previous image with the current `/etc/fpgasim/config.toml` (`deploy/remote.sh rollback`).
 If that image does not answer `/v1/health`, the script starts the current one again and fails. A deployment
+does not start with a setting of `config.toml` that it does not know. `20261223-1104-8faf4c0` and older do not know
+`refused` (decision 248): remove that line from `[assistant]` first; the judges' key then gets the assistant. A deployment
 older than `20261129-2126-6505b39` does not start with `guard = "jev"` (decision 188): before rolling back to
 one, remove the `guard` line (section "Question check"). The build image tag stays the same when only
 `server/job/job.py` changes, so a rollback keeps the new `job.py`; without the `vStandard` field it builds
@@ -164,7 +168,7 @@ Before the restore, put a copy from the Mac (`.fpgasim/backup/`) on the VPS in
 
 The system nginx holds ports 80 and 443 on the VPS. The vhost source is the example
 `deploy/nginx-build.conf.example`: replace `build.example.org` with the build server host. In the author's
-deployment the vhost is `fpga-build.scriptorium.cc` (on 2026-12-06 it matched the example exactly), with a
+deployment the vhost is `fpga-build.scriptorium.cc` (installed from the example on 2026-12-24), with a
 Cloudflare Origin certificate in `/etc/ssl/cloudflare/fpga-build.scriptorium.cc.pem` (the key is next to it,
 `.key`; issued 2026-11-30, valid until 2041-11-26) and the DNS record in Proxied mode.
 
@@ -174,7 +178,8 @@ Check:
 curl https://fpga-build.scriptorium.cc/v1/health
 ```
 
-Expected response: `{"status":"ok"}`.
+Expected response: `{"status":"ok","guest":true}` (`false` where guests are off). The host's own address answers 403
+(decision 252).
 
 The vhost includes `/etc/nginx/cloudflare-real-ip.conf` (Cloudflare's address ranges). Install that file first: with
 the vhost in place and the file missing, nginx does not start after a reboot, for any site of the host. Repeat this when
@@ -184,11 +189,13 @@ Cloudflare changes the ranges (with an old list visitors through a new range get
 deploy/cloudflare-real-ip.sh > /tmp/cloudflare-real-ip.conf && scp /tmp/cloudflare-real-ip.conf fpga-build:/tmp/ && ssh -t fpga-build 'sudo install -m 644 /tmp/cloudflare-real-ip.conf /etc/nginx/cloudflare-real-ip.conf && sudo nginx -t && sudo systemctl reload nginx'
 ```
 
-Deployment does not update the vhost on the VPS. If the file in the repository changed, install it
-(root is required):
+Deployment does not update the vhost on the VPS. If the example changed, install it from the Mac, from the repository
+root on `main` (root on the host is required). Do not take it from `/opt/fpgasim`: that copy is as old as the last
+server deployment (on 2026-12-24 it lacked the rule of decision 252). The command keeps the file before it as `….bak`
+and puts it back when the check fails:
 
 ```
-ssh -t fpga-build 'sed s/build.example.org/fpga-build.scriptorium.cc/g /opt/fpgasim/deploy/nginx-build.conf.example | sudo tee /etc/nginx/sites-available/fpga-build.scriptorium.cc > /dev/null && sudo nginx -t && sudo systemctl reload nginx'
+sed s/build.example.org/fpga-build.scriptorium.cc/g deploy/nginx-build.conf.example | ssh -T fpga-build 'F=/etc/nginx/sites-available/fpga-build.scriptorium.cc; sudo cp -p $F $F.bak && sudo tee $F > /dev/null && if sudo nginx -t; then sudo systemctl reload nginx && echo installed; else sudo cp -p $F.bak $F; echo failed: the old file is back; fi'
 ```
 
 `nginx -t` is required before reloading the configuration: on an error the `reload` does not run,
@@ -204,7 +211,8 @@ from outside: the client receives the Cloudflare edge certificate.
 ## Keys
 
 A key is what the interface and scripts send to the server in the header
-`Authorization: Bearer <key>`. Without a key, only `/v1/health` responds. The key is printed once;
+`Authorization: Bearer <key>`. Without a key or a session only `/v1/health`, the sign-in and, where guests are on, the
+builds of guests respond. The key is printed once;
 the server stores only its SHA-256. You cannot recover a key, only issue a new one with a different
 name. `key list` shows which keys are issued and enabled.
 
@@ -226,7 +234,8 @@ creates accounts on the "Users" page (`docs/deploy-web.md`, section "Users").
 The key `judges` gives hackathon judges access without an account (decision 171). It was issued on
 2026-11-22 and is stored in the macOS keychain, service `fpgasim-judges`. Link for the submission
 form: `https://fpga-sim.scriptorium.cc/?lang=en#key=<key>`. After the judging ends (Cognizant:
-2027-01-18), disable the key: `key disable judges`.
+2027-01-18, 17:00 PT), disable the key: `key disable judges`. Until then guests and `/v1/llm` stay on: the judges and
+the demo site need them.
 
 ## Assistant
 
@@ -239,7 +248,9 @@ security find-generic-password -s fpgasim-anthropic -w | ssh fpga-build '/opt/fp
 ```
 
 `/etc/fpgasim` belongs to root. `config.toml` is written from inside the service container, so the commands do not
-depend on `sudo` on the host (on the first host it asked for a password). Creating the file with the assistant on:
+depend on `sudo` on the host. Look at the file first (`ssh fpga-build 'cat /etc/fpgasim/config.toml'`; it holds no keys).
+**On a new host only**, creating the file with the assistant on; on an existing one this command erases `[guest]` and
+`[llm]`:
 
 ```
 ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml exec -T api sh -c "printf \"[assistant]\nenabled = true\n\" > /etc/fpgasim/config.toml"'
@@ -253,8 +264,8 @@ The model and the effort are the keys `model` and `effort` of the same section (
 `refused` of the same section lists the keys and accounts that do not get the assistant (decision 248), by
 `Principal.limit_id`: `refused = ["key:judges"]`. A key given to many people would otherwise open a second paid
 channel that the lab's dollar limits do not cover. A listed principal gets 403 on `/v1/assistant`, and `/v1/info`
-tells it `enabled: false`, so the tab does not show. Write the line inside `[assistant]` with an editor: appended to the
-end of the file it lands in the last section. The server does not start with a value that is not a list of
+tells it `enabled: false`, so the tab does not show. Insert the line after `[assistant]` as `guard` below: appended to
+the end of the file it lands in the last section, and the server does not start. The server does not start with a value that is not a list of
 `key:<name>` and `session:<login>`.
 
 The spend for the last seven days:
@@ -272,7 +283,7 @@ restart):
 
 ```
 security find-generic-password -s fpgasim-typesafe -w | ssh fpga-build '/opt/fpgasim/deploy/fpgasim-admin assistant guard-key'
-ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml exec -T api sh -c "printf \"guard = \\\"jev\\\"\n\" >> /etc/fpgasim/config.toml"'
+ssh fpga-build 'cd /opt/fpgasim && docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml exec -T api sh -c "sed -i \"/^\[assistant\]/a guard = \\\"jev\\\"\" /etc/fpgasim/config.toml"'
 ssh fpga-build 'cd /opt/fpgasim && deploy/remote.sh restart'
 ```
 
@@ -284,8 +295,8 @@ step before a rollback to a deployment without the check; used on 2026-11-29):
 ssh fpga-build 'cd /opt/fpgasim && C="docker compose --env-file /var/lib/fpgasim/deploy/compose.env -f deploy/compose.yaml"; $C run --rm --no-deps -T api sh -c "sed -i \"/^guard = /d\" /etc/fpgasim/config.toml" && deploy/remote.sh restart'
 ```
 
-The `printf` appends `guard = "jev"` to the end of the file: the `[assistant]` section must be the last one
-there (on 2026-11-29 it was the only one). Check the file before the restart. With `guard = "jev"` and no key the
+The `sed` inserts `guard = "jev"` right after the line `[assistant]`. Look at the file before the restart: a second
+`guard` line keeps the server from starting. With `guard = "jev"` and no key the
 assistant is off (`/v1/info` says `enabled: false`), not unguarded. `guard_on_failure` (`block` by default) decides what a
 question gets when Jev does not answer. The log line of each checked question has `guard` and `guardScores`.
 
@@ -293,8 +304,7 @@ question gets when Jev does not answer. The log line of each checked question ha
 
 The agent lab's model relay (decisions 211, 216) has its own key, from a separate Claude Console workspace with a
 monthly spend limit, in the macOS keychain, service `fpgasim-anthropic-lab`. Its counts are separate from the
-assistant's. On on staging since 2026-12-24 (a real model answered the lab's chat there) and on production for `key:judges`. The
-key command is the author's to run: an agent's secrets guard refuses a key piped into `ssh`.
+assistant's. On since 2026-12-24: on production for `key:judges`, on staging for test records. The key command is the author's to run: an agent's secrets guard refuses a key piped into `ssh`.
 
 ```
 security find-generic-password -s fpgasim-anthropic-lab -w | ssh <host> '/opt/fpgasim/deploy/fpgasim-admin llm key'
@@ -302,8 +312,7 @@ security find-generic-password -s fpgasim-anthropic-lab -w | ssh <host> '/opt/fp
 
 The settings are a `[llm]` section of `/etc/fpgasim/config.toml`: `enabled = true` and `principals`, the
 `Principal.limit_id` values allowed to use it (`"key:judges"` and `"session:<the author's login>"`); everyone else gets
-403 and uses their own provider key in the lab. Write the section with an editor or append it as the last section:
-a later `printf … >>` of an `[assistant]` key (as for Jev above) would then land in `[llm]`. Optional keys:
+403 and uses their own provider key in the lab. Append the section to the end of the file, once. Optional keys:
 `models`, `effort`, `max_tokens`, `dollars_per_day` (one principal, $3 by default), `dollars_per_day_per_address` (one
 visitor address inside a key, $1), `dollars_per_day_total` ($10). The share by address needs the visitor's address
 from nginx (the `real_ip` block of `deploy/nginx-build.conf.example`).
@@ -324,13 +333,12 @@ Where guests are on, set `checks_per_day = 500` (decision 246): the editor's che
 
 A guest is counted by the address in `X-Real-IP`. Behind Cloudflare in Proxied mode nginx's `$remote_addr` is a
 Cloudflare address, so all guests would share a few counters (and the login failure counters per address of
-accounts spec section 3.6 are shared the same way). Before turning guests on, give nginx the visitor's address:
+accounts spec section 3.6 are shared the same way). The visitor's address comes from
 the block in `deploy/nginx-build.conf.example` (`real_ip_header CF-Connecting-IP`)
 includes `/etc/nginx/cloudflare-real-ip.conf`, one `set_real_ip_from` line for each Cloudflare range; make it with
-`deploy/cloudflare-real-ip.sh > cloudflare-real-ip.conf` and run it again when Cloudflare changes the ranges. Turn guests on first
-on the staging server, and on production only after the load run there. Staging has them on since 2026-12-23,
-and the load run there is done (`docs/progress.md`, "After acceptance"); production has them on since
-2026-12-24.
+`deploy/cloudflare-real-ip.sh` (section "External address"). On a new host turn guests on after that block works and a load
+run is done (`tools/load/guests.mjs`; the head of the file says how). Staging has guests on since 2026-12-23,
+production since 2026-12-24.
 
 After a deployment build the examples once, so that a guest's first build of them takes no job (decision 244);
 `make deploy-server` does it itself when `FPGASIM_KEY` is set:

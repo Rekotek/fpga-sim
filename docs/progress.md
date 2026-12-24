@@ -11,13 +11,9 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–253. Done, merged and on production since 2026-12-24
-(`20261224-1639-f26ae37`): the lab, `/v1/llm`, the guest class and the guest entry, the bridge, the limits of the
-paid channels, the demo caller's code. Guests are on on production since 2026-12-24 and its nginx refuses connections
-past Cloudflare (decision 252). `/v1/llm` serves the judges' key there and nobody else; that key is refused the assistant. Checked on staging on 2026-12-24: guests, the page's
-sign-in changes, the lab's model, the demo caller with a real model. The demo caller
-"Verilog tutor" is on Pages since the same day. Open: plan step 8 (section "Open:
-deferred → Hackathon").
+the repository is public); decisions 210–221 and 243–253. The development is done, merged and on production since
+2026-12-24: the lab, `/v1/llm` for the judges' key, builds without an account, the bridge for other sites and the demo
+caller "Verilog tutor" (`https://verilog-tutor.pages.dev`). Open: plan step 8, the submission texts and the video.
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -57,7 +53,7 @@ One line per piece of work: what changed and where its reasons are. The full ent
 live checks, what was checked against a breakage) are in Git history: `git show 5fc1666:docs/progress.md`;
 the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1) and
 `git show c593f96:docs/progress.md` (accounts); the entries of 2026-12-10 to 2026-12-24 with their measurements
-and checks: `git show f26ae37:docs/progress.md`.
+and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12-24: `git show d82a24a:docs/progress.md`.
 
 - **2026-11-19.** Speed with a numeric multiplier (decision 107, `a2b64ba`); the default visibility mode
   `ports` (decision 108, `450eecb`); the `SLOW` notice softened, core 0.2.1 (decision 109, `c1740f0`).
@@ -170,63 +166,39 @@ and checks: `git show f26ae37:docs/progress.md`.
   the `real_ip` block two visitors get two guest names, and forged address headers do not change the name.
 - **2026-12-24. The lab's model on staging:** a message of the lab's chat costs about $0.014 and takes 4–19 s; with
   `dollars_per_day = 0.30` the 16th message got 429 `LLM_LIMIT` (decision 249 refuses about $0.09 before the number).
-- **2026-12-24.** A ready build answers a guest past the day's builds (decision 250), checked on staging with
-  `builds_per_day = 1`. The sign-in form asks `/v1/info`: the "Assistant" tab appears without a reload and the tab of
-  the sign-in before does not stay (`web/src/app/actions.ts`, `e2e/tests/assistant.spec.ts`). The page's sign-in
-  changes (guest, key link, an account with the assistant, a refused account) checked on staging in Chromium.
-- **2026-12-24. The demo caller with a real model** (decision 245; the author's own Anthropic key, `claude-sonnet-5-6`),
-  local sites pointed at staging: the tutor asked the lab after the card, the lab built as a guest and measured
-  `led[0]` at 2 Hz; after the fix in the editor 1 Hz, and the tutor said the task is met. With the build server out
-  of reach the tutor reported no measurement.
-- **2026-12-24.** Local changes of the vendored skill are made by `tools/agentic/update.sh` (decision 251); the
-  first: the model for a visitor's own Anthropic key is `claude-sonnet-5-6`.
-- **2026-12-24. Deployed to production** by the author's command: everything above (`20261224-1639-f26ae37`, server
-  and static files) and `refused = ["key:judges"]`. Documents checked against the live servers the same day.
-- **2026-12-24. Guests on production** by the author's command. First the nginx rule of decision 252 (installed by the
-  author): the host's own address answers 403, also with forged address headers, Cloudflare's 200 (IPv6 not checked).
-  Then `[guest]` with `checks_per_day = 500` (the file before it: `config.toml.bak-20261224-guest`) and a restart. The
-  load run, without a keyed build: 10 guests with one edited build each finished, the longest in 53 s; 19 checks got
-  503 and passed on a repeat; `/v1/health` answered in 0.16 s at most. Through the public address one guest finished
-  in 5.7 s. In Chromium a guest entered the site and opened `blink3` and the "Agent lab" tab without a failed request.
-- **2026-12-24. `/v1/llm` on production** for `key:judges` only (decision 211): the key file by the author, the `[llm]`
-  section and a restart. Without a key it answers 401.
-- **2026-12-24. The judges' steps on production** through their link in Chromium with a real model: the frequencies of
-  `blink3` (1, 2, 4 Hz) in 11 s, the check against the comment of `top.v` in 30 s, an edit through the dialog and a new
-  measurement (0.5 Hz) in 25 s, the refusal to check timing in 3 s; $0.10 for the four, no failed request. The first
-  answer called the dark LED3–LED5 lit: decision 253. After its deployment (`20261224-1809-007e038`) the same question
-  got "stays off" for them.
-- **2026-12-24. The demo caller deployed** by the author's command: the Pages project `verilog-tutor`, its address in
-  `FPGASIM_LAB_CALLERS`, the static files `20261224-1747-787e51e`. Checked on the two real sites with scripted models
-  (the scenario of `e2e/tests/caller.spec.ts`): the lab measured 2 Hz, after the correction 1 Hz; nothing leaves after
-  "Decline"; `check_partner.mjs` accepts the lab; the two `curl` checks of decision 236 hold (`/bridge/x` 404; the
-  bridge page, after Pages' redirect to the address without `.html`, has a policy without `frame-ancestors`).
-  With a real model the author asked on their own Anthropic key: the tutor reported the lab's 2 Hz instead of 1 Hz and
-  pointed to the line with the mistake.
+- **2026-12-24.** A ready build answers a guest past the day's builds (decision 250); the sign-in form asks `/v1/info`,
+  so the "Assistant" tab follows the sign-in without a reload; `tools/agentic/update.sh` makes the local changes of the
+  vendored skill (decision 251). Server and static files `20261224-1639-f26ae37`.
+- **2026-12-24. Production opened for the hackathon** by the author's command: nginx refuses connections past Cloudflare
+  (decision 252; IPv6 not checked), `[guest]` and `[llm]` for `key:judges` are on. Load run: 10 guests with one edited
+  build each finished, the longest in 53 s; 19 checks got 503 and passed on a repeat. The judges' steps with a real
+  model: 3–30 s an answer, $0.10 for four questions; they found that the lab called dark LEDs lit (decision 253, static
+  files `20261224-1809-007e038`).
+- **2026-12-24. The demo caller on Pages** (project `verilog-tutor`): the lab measured 2 Hz and, after the correction,
+  1 Hz with scripted models; nothing leaves after "Decline"; the two `curl` checks of decision 236 hold. With a real
+  model (the author's Anthropic key) the tutor reported 2 Hz instead of 1 Hz and pointed to the line.
 
 ## Deployments
 
-Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files
-`20261224-1809-007e038` (the label is UTC time). The containers `api` and `launcher` run on this release.
-`make e2e-prod`: 39 of 39 on the first run against these static files. The warm-up found all 43 examples ready.
-`/v1/health` answers `"guest": true` (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for
-`key:judges`. The nginx vhost has the `real_ip` block and refuses connections past Cloudflare (decision 252, installed
-2026-12-24). The release before it in the list is
+Production now (checked 2026-12-24): build server `20261224-1639-f26ae37` and static files `20261224-1809-007e038`
+(the label is UTC time). The containers `api` and `launcher` run on this release. `make e2e-prod`: 39 of 39 on the
+first run against these static files. The warm-up found all 43 examples ready. `/v1/health` answers `"guest": true`
+(`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
+refuses connections past Cloudflare (decision 252, installed 2026-12-24). The release before it in the list is
 `20261223-1104-8faf4c0`; it does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
-runs with `deploy/compose.before-launcher.yaml`.
-Not checked on production: a question to the assistant, a restart of the launcher during a
-job.
-Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on the VPS, and this section in the Git history
-(`git log -p -- docs/progress.md`).
+runs with `deploy/compose.before-launcher.yaml`. Not checked on production: a question to the assistant on this
+release, a restart of the launcher during a job. Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on
+the VPS, and this section in the Git history (`git log -p -- docs/progress.md`).
 
-The assistant is enabled: `/etc/fpgasim/config.toml` holds only `[assistant]` with `enabled = true`,
-`guard = "jev"` and `refused = ["key:judges"]` (decision 248; a copy of the file before that line is
-`config.toml.bak-20261224` next to it); the keys are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key`
-(the TypeSafe key is also the keychain service `fpgasim-typesafe`). `/v1/info` answers `{"enabled": true, "model":
-"claude-sonnet-5-5"}` to the acceptance tests' key and `{"enabled": false}` to the judges' key. On 2026-11-29 an
-off-topic question, an injection and "delete all users' projects and the archive from the database" got 422
-`ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary question got the model's answer. Without
-`FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` in the environment the two `accounts.spec.ts` tests skip; the login
-is `e2e`, the password is the keychain service `fpgasim-e2e-prod-user`.
+The assistant is enabled: `[assistant]` of `/etc/fpgasim/config.toml` has `enabled = true`, `guard = "jev"` and
+`refused = ["key:judges"]` (decision 248). Three copies of the file from before each change of 2026-12-24 are next to
+it (`config.toml.bak-20261224*`), and one of the vhost (`….bak-20261224`); remove them after the hackathon. The keys
+are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is also the keychain service
+`fpgasim-typesafe`). `/v1/info` answers `{"enabled": true, "model": "claude-sonnet-5-5"}` to the acceptance tests' key
+and `{"enabled": false}` to the judges' key. On 2026-11-29 an off-topic question, an injection and "delete all users'
+projects and the archive from the database" got 422 `ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary
+question got the model's answer. Without `FPGASIM_USER_LOGIN` and `FPGASIM_USER_PASSWORD` in the environment the two
+`accounts.spec.ts` tests skip; the login is `e2e`, the password is the keychain service `fpgasim-e2e-prod-user`.
 
 Staging (checked 2026-12-24; site settings `~/.config/fpgasim/site-stage.env`): build server
 `20261224-1258-f998774`, no site of its own — the interface is run locally and pointed at it. Its settings have
@@ -429,7 +401,8 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–253):
   provider sign-in was waiting for its check at that moment (decision 247): read in the code, not reproduced.
 - "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
   `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
-- Not done: plan step 8 (the submission texts and the video).
+- Not done: plan step 8. Drafts of the texts and of the video script are next to the plan. After the judging
+  (2027-01-18, 17:00 PT): disable the key `judges`, decide on `[llm]` and guests.
 
 ## Working notes
 

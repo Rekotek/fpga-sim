@@ -48,6 +48,9 @@ lessons (32 designs, lessons 2 to 10) are the acceptance tests of the simulator.
   rebuilds on change. Projects import and export as ZIP archives.
 - **Teacher account.** The administrator creates user accounts, resets passwords and opens the
   projects of each user. There is no self-registration.
+- **Agent lab.** A network of four AI agents in the browser builds the open project, runs it, presses buttons, records
+  signals and checks the behavior on the same board. It uses the visitor's own model key. Another agentic website can
+  ask the lab to check a design; the demo is <https://verilog-tutor.pages.dev>.
 - **Two languages.** The interface is in English and Russian, with light and dark themes.
 
 ![Board with parts on the breadboard](web/public/help/board-light-en.png)
@@ -99,8 +102,9 @@ Formats (`fpgasim.json`, board file, part file, protocol) have JSON schemas in `
 ## Try it
 
 The application runs at <https://fpga-sim.scriptorium.cc> (English interface:
-<https://fpga-sim.scriptorium.cc/?lang=en>). Sign-in requires an account from the administrator.
-For access, contact the author.
+<https://fpga-sim.scriptorium.cc/?lang=en>). "Continue without signing in" opens it to everyone: build, simulation and
+examples, with a limit of builds per day; projects stay in that browser. The testbench, the assistant and projects on the
+server need an account from the administrator.
 
 Hackathon judges get a link with an access key in the testing instructions of the submission. The link
 opens the application without sign-in: build, simulation, testbench and all examples work. Projects

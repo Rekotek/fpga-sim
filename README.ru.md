@@ -34,7 +34,7 @@
 Нужны Node, `uv` и Docker; Verilator и Emscripten на машину
 не ставятся, они есть в образах (`make image`).
 
-Приложение открыто по адресу `https://fpga-sim.scriptorium.cc` (статика, выкладка — `make deploy-web`,
+Приложение открыто по адресу `https://fpga-sim.scriptorium.cc`, в том числе без входа (статика, выкладка — `make deploy-web`,
 порядок — `docs/deploy-web.md`). Сервер сборки работает на `https://fpga-build.scriptorium.cc`
 (выкладка — `make deploy-server`, порядок — `docs/deploy-server.md`). Приёмочные тесты против
 рабочих адресов — `make e2e-prod`. Итог версии 1 — `docs/v1-report.md`.

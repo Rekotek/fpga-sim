@@ -33,7 +33,8 @@ Rollback to this deployment.
 ## The demo site "Verilog tutor" (decision 245)
 
 A second Pages project calls the lab from another origin. The order matters: the site's address is known only after its
-first deployment. Done on 2026-12-24 (`docs/progress.md`, "After acceptance").
+first deployment. In the author's deployment: `verilog-tutor`, `https://verilog-tutor.pages.dev`, since 2026-12-24. After
+a change in `agentic/caller-demo/` or in the runtime only step 2 is repeated.
 
 1. Turn guests on (`docs/deploy-server.md`, "Builds without an account").
 2. Name the project in `FPGASIM_CALLER_PROJECT` of the site settings and run `make deploy-caller`; it calls the lab at
@@ -52,9 +53,9 @@ first deployment. Done on 2026-12-24 (`docs/progress.md`, "After acceptance").
 
 ## Headers
 
-The file `web/public/_headers` sets the content security policy. When the build server address
-changes, edit both `VITE_BUILD_URL` and the `connect-src` line in this file: the deployment script
-compares them and stops on a mismatch.
+The file `web/public/_headers` sets the content security policy. It holds the mark `__BUILD_URL__`; the build puts the
+build server address there, and the deployment script stops when it is not in `connect-src`. A new build server address
+is changed only in the site settings (`FPGASIM_BUILD_URL`).
 
 ## Users
 
@@ -108,6 +109,8 @@ FPGASIM_USER_LOGIN=e2e \
 FPGASIM_USER_PASSWORD="$(security find-generic-password -s fpgasim-e2e-prod-user -w)" \
 make e2e-prod
 ```
+
+Run it at least a minute after `make warm` with the same key: together they pass the key's 30 builds a minute.
 
 The account test signs in as `e2e` in two browser contexts, creates a project, checks it in the
 second context, edits it and deletes it. It first moves projects left over from an interrupted run
