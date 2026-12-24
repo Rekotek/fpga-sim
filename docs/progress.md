@@ -134,11 +134,6 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   `flatten.py` copies the memory files among the prerequisites of `sim` (decision 223). On production
   `lesson25_dance` and `lesson25_remote` pass; the five practices of lesson 26 stop with `TB_TIMEOUT` (they need
   140–255 s). The author refreshed `~/fpga/sim`.
-- **2026-12-07.** Documents checked against the live server and the course: `docs/progress.md` compressed (the full
-  entries: `git show 0954073:docs/progress.md`), the closed items of "Open" removed (lesson 20 `prog.hex` is in all
-  six folders; the `accounts-before-restore-…` file is gone from the VPS), `CLAUDE.md` rule 6 and the READMEs name
-  `agentic/` and `third_party/`. Checked live: `/v1/health`, `/v1/info`, the release list, the R2 copy log. Not
-  checked: the static files label (the Cloudflare panel). `make check` not run: it reads no Markdown.
 - **2026-12-07.** `docs/submission.md` and `docs/video-script.md` leave Git by the author's command (decision 224);
   the author's copies are in `docs/plans/first-hackathon/` (ignored).
 - **2026-12-09.** `flatten.py` no longer reports a file the practice's own testbench writes (`$fopen` with a write
@@ -147,10 +142,6 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   course when the design does not name it (decision 225): 14 testbenches leave 13 folders (`tb_dormann.v` of
   lessons 34–35, `tb_ottens.v`, `tb_top.v` of `lesson24_dive`), the other 167 folders are identical. `make check`
   not run for either change: they touch only `tools/lessons`. The author refreshed `~/fpga/sim`.
-- **2026-12-10.** Documents checked against the live server: `/v1/health`, `/v1/info`, the release list, the R2
-  copy log and the running image match "Deployments"; the dates there and in "Where we are now" updated, the
-  entries of 2026-12-09 and 2026-12-10 shortened, decision 225 keeps the rule without the review history
-  (`git show d4b0f97:docs/decisions.md`). Not checked: the static files label (the Cloudflare panel).
 - **2026-12-10–21. The security check of the server and its fixes** (decisions 226–242, each reviewed by a second
   agent): four inputs that stopped the service are bounded (226); the byte quota of an account (227); the job queue
   serves owners in turn (228); the assistant takes tool results only for its own calls (229); a key link does not
@@ -190,6 +181,10 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
 - **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
   255). The lessons stay Russian. Not deployed yet: needs `make deploy-web`. The help pictures
   `web/public/help/*-en.png` still show the Russian comments of `blink3`.
+- **2026-12-25.** Documents checked against the live server and the code: the server, its settings, the release list and
+  the R2 log match "Deployments"; the site still serves the Russian comments of the examples. Spec section 14 (an
+  outdated copy of `CLAUDE.md`) is a pointer now, section 13 names the folders added since; the designs of decisions 168
+  and 187 are out of the tree (the commands are in the decisions), the assistant's stays: the server code cites it.
 
 ## Deployments
 
@@ -252,7 +247,6 @@ Checks that an agent cannot do. None of them blocks work.
   (decision 251 changes it locally).
 - 11 old database copies under `fpgasim/` in the R2 bucket of the first earlier host: nothing prunes them any more
   (entry of 2026-12-06).
-
 - Go through the remaining lessons 2–10 in the application (on 2026-11-19 the author went through
   some lessons, including `lesson07_ped` and `lesson10_rainbow`).
 - Check operation on a student's laptop: the speed of `lesson07_ped` and `lesson10_uart` at
@@ -270,8 +264,8 @@ Checks that an agent cannot do. None of them blocks work.
   and the Sipeed schematic, not checked on a board). It is fixed in `boards/tang-nano-9k.json`.
 - Check `uart_hello` and `ws2812_rainbow` on a real board: a line in the PC terminal at 115,200
   baud, the strip on pin 76.
-- Proofread the explanations of messages: the `explain` field in `spec/diagnostics.json` (68 shown
-  codes as of 2026-11-22, including six `TB_*`, `DEVICE_NOT_MODELED` and `CST_IO_TYPE`).
+- Proofread the explanations of messages: the `explain` field in `spec/diagnostics.json` (70 shown
+  codes as of 2026-12-25, including six `TB_*`, `DEVICE_NOT_MODELED` and `CST_IO_TYPE`).
 - Check that with a lesson folder open, the build output for the board (`top.json`, `top.fs`) does
   not get into the project, and that an edit of `top.v` in an outside editor triggers a rebuild. The
   author checked writing from the browser into the folder on 2026-11-19.
@@ -342,11 +336,6 @@ Tests:
   The cause is not known; if it repeats, keep the server container's log (`tools/dev/server.sh with`).
 - The core's test set does not run the lessons (decision 103); `make test-examples` runs their testbenches since
   2026-12-06 (decision 207).
-
-English language (decision 168):
-
-- The code and comments of examples and lessons are in Russian (the author's choice: only the
-  interface).
 
 The 9K board:
 

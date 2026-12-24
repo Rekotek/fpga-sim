@@ -3085,8 +3085,9 @@ settings.
 
 2026-11-22. The author is preparing a submission to international hackathons: the judges read
 English. The spec named Latvian as the second language. English is added first, by the same path
-(spec section 9.1). The design is `docs/superpowers/specs/2026-11-22-i18n-en-design.md`; the plan
-was removed after the work: `git show 5fc1666:docs/superpowers/plans/2026-11-22-i18n-en.md`.
+(spec section 9.1). The design and the plan were removed after the work:
+`git show 60e034a:docs/superpowers/specs/2026-11-22-i18n-en-design.md`,
+`git show 5fc1666:docs/superpowers/plans/2026-11-22-i18n-en.md`.
 
 - The languages are `ru` and `en`. The dictionary `web/src/i18n/en.json` has the same keys and
   substitutions as `ru.json`. If a key is missing in the dictionary of a language, the string is
@@ -3476,7 +3477,8 @@ did not learn that the pin leads nowhere in the simulator.
 2026-11-29. The author's tasks 14 and 15 of "Open: deferred → Interface": parts could not be moved with
 the mouse, because dragging a part drew its wire (decision 67), and a part with several pins (UART) could
 not be wired by dragging. The author chose the gesture from three variants (pin terminals; a "Wiring" mode
-switch; Option + drag); the design is in `docs/superpowers/specs/2026-11-29-part-move-design.md`.
+switch, rejected for an extra click and a hidden state; Option + drag, rejected as a hidden gesture). The design was
+removed after the work: `git show 60e034a:docs/superpowers/specs/2026-11-29-part-move-design.md`.
 
 - The text line with pin numbers under a breadboard part became a row of terminals: a dot and the pin
   number (a dash for an unconnected pin), in the order of the part description. The line of a pin starts

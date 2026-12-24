@@ -1749,7 +1749,7 @@ General rules:
 fpga-sim/
 ├── CLAUDE.md
 ├── AGENTS.md                     pointer to CLAUDE.md for other agents
-├── README.md
+├── README.md  README.ru.md
 ├── Makefile
 ├── ruff.toml
 ├── bench/                        results.json: the result of the stage 0 measurements
@@ -1762,7 +1762,8 @@ fpga-sim/
 │   ├── stage0-report.md
 │   ├── v1-report.md              final report of version 1
 │   ├── deploy-server.md          deploying the build server, the database and its copies
-│   └── deploy-web.md             deploying the static files, users, acceptance tests
+│   ├── deploy-web.md             deploying the static files, users, acceptance tests
+│   └── superpowers/specs/        design of the assistant
 ├── spec/
 │   ├── fpgasim.schema.json
 │   ├── board.schema.json
@@ -1793,7 +1794,8 @@ fpga-sim/
 ├── server/
 │   ├── pyproject.toml
 │   ├── fpgasim_server/           api, resolve, cst, cache, keys, jobs, diagnostics, config, admin,
-│   │                             accounts (records, sessions), projects (projects, trash, database copies)
+│   │                             accounts (records, sessions), projects (projects, trash, database copies),
+│   │                             assistant, guard (question check), llm (the lab's model), usage, launcher
 │   ├── job/                      the job script inside the container
 │   ├── templates/shim.cpp.j2
 │   ├── docker/                   Dockerfile.tools, Dockerfile.build, Dockerfile.api, versions.env
@@ -1810,16 +1812,23 @@ fpga-sim/
 │       ├── board/                drawing the board and the breadboard
 │       ├── parts/                part widgets
 │       ├── wave/                 waveforms, VCD
-│       ├── i18n/                 ru.json
+│       ├── assistant/            the "Assistant" tab and its tools
+│       ├── lab/                  the agent lab's operations on the page and without a page
+│       ├── components/ui/        shadcn components
+│       ├── i18n/                 ru.json, en.json
 │       └── debug/                window.__fpgasim
 ├── examples/
 │   ├── blink3/  buttons/  buttons_nopull/  shift_chain/  pwm_fade/  debounce/
-│   ├── uart_hello/  uart_echo/  ws2812_rainbow/  ws2812_badtiming/
+│   ├── uart_hello/  uart_echo/  ws2812_rainbow/  ws2812_badtiming/  buttons_9k/
 │   └── lessons/                  copies of lessons 2–10 (stage 11)
+├── agentic/                      the agent lab: site/ (network, site actions, bridge), caller-demo/, tests/
+├── third_party/agentic-web/      the vendored agentify-website skill and its runtime
 ├── tools/
+│   ├── agentic/                  updating the vendored skill, building the demo caller
 │   ├── bench/
 │   ├── dev/                      the local build server and `make dev`
 │   ├── headless/
+│   ├── load/                     the load run of guests
 │   ├── lessons/                  moving the author's lessons into `examples/lessons/`
 │   ├── wave/                     reading VCD for end-to-end tests
 │   ├── native/                   running examples in the native build (stage 2)
@@ -1834,98 +1843,17 @@ fpga-sim/
     ├── backup-accounts.sh        make backup-accounts: the last database copy from the VPS to .fpgasim/backup/
     ├── deploy.sh
     ├── deploy-web.sh
+    ├── deploy-caller.sh          the demo site "Verilog tutor"
+    ├── offsite-r2.sh             the daily database copy to R2
+    ├── cloudflare-real-ip.sh     the Cloudflare address ranges for nginx
+    ├── site.sh, site.env.example the site settings
     └── rollback.sh
 ```
 
 ## 14. Contents of `CLAUDE.md`
 
-The file is placed in the repository root verbatim.
-
-```markdown
-# FPGA SIM
-
-A web simulator for Verilog projects for the Sipeed Tang Nano 20K and Tang Nano 9K boards.
-The build runs on the server (Verilator → WebAssembly), the computation runs in the browser.
-
-## Main documents
-
-- `docs/tz-v1.md` — the specification. This is the source of truth.
-- `docs/tz-accounts.md` — an addendum to the spec: accounts and projects on the server.
-- `docs/vision.md` — the vision and architecture. The decisions there are not revisited.
-- `docs/decisions.md` — decisions made along the way. Read it before starting work.
-- `docs/progress.md` — the stage log. The first section says where we are now.
-
-## How to work
-
-Version 1 is complete: the stages of section 12 of the spec are done. Further work follows the author's tasks.
-
-1. Read the first sections of `docs/progress.md`: where we are now, the next tasks, what is open.
-2. Do only the task the author named. Record what you find along the way in the "Open" section
-   of the same file, not in the change.
-3. A task is complete when `make check` passes and the visible behavior is checked in the browser.
-4. At the end, add an entry to the "After acceptance" section of `docs/progress.md`: what was done,
-   what was deferred and why.
-5. Record every decision that is not in the spec in `docs/decisions.md`
-   with a date and a reason.
-6. A change to `web/`, `examples/`, `boards/`, `parts/` or `spec/` takes effect at the production URL after
-   `make deploy-web`; a change to `core/` or `server/` takes effect after `make deploy-server`. A change to `boards/`
-   needs both deployments: both the interface and the server read the board file (it is part of the image). A change to
-   `core/` requires changing `core/VERSION`: otherwise the server serves from the build cache with the old core.
-   After deployment, run `make e2e-prod`. Deployment, merge and push only on the author's command.
-
-## What not to do
-
-- Change the formats (`fpgasim.json`, the board file, the part description, the protocol)
-  without editing the schemas in `spec/` and the spec section in `docs/tz-v1.md`.
-- Weaken or delete a test to make it pass. If an acceptance criterion
-  cannot be met, stop and describe the reason in `docs/progress.md`.
-- Reach into Verilog parsing from the interface: everything about the design comes from the server and the core.
-- Call the engine or another part from a part: only through nets.
-- Write interface strings in component code: only through `web/src/i18n/ru.json`.
-- Keep keys, addresses with keys and the contents of `/etc/fpgasim` in the repository.
-- Touch anything on the VPS except `/opt/fpgasim`, `/etc/fpgasim`,
-  `/var/lib/fpgasim`, your own Compose project and your own images.
-- Ask the author for lesson texts. The lesson code is in `~/fpga/lessonNN/code/<practice>/`,
-  and the expected behavior is described in the comment at the start of `top.v`.
-
-## The "verify" items
-
-Section 15 of the spec lists the assumptions. If an assumption of your task
-is not confirmed, do not bypass it silently: describe the discrepancy in `docs/decisions.md`,
-propose a replacement and continue only if the replacement does not change the formats and the protocol.
-Otherwise stop and tell the author.
-
-## Commands
-
-- `make dev` — the server on localhost:8080 and the interface on localhost:5173
-- `make check` — style, types and all tests; run it before finishing
-- `make test-core` / `test-server` / `test-web` / `test-examples` / `e2e`
-- `make bench` — measuring speed and build time
-- `make deploy-server` / `deploy-web` — deployment (hosts from the site settings, `deploy/site.env.example`)
-
-Do not install Verilator, Emscripten and Icarus on the Mac: all of them are in the build
-image (`make image`), and the core and server tests run in the container.
-
-## Style
-
-- C++20, clang-format, no exceptions in the simulation loop, no memory
-  allocation in the simulation loop.
-- Python 3.12, ruff, type annotations, pytest.
-- TypeScript in strict mode, ESLint, Prettier. Core frames are not put
-  into React state.
-- Interface look: Tailwind and shadcn components (`web/src/components/ui/`), shared elements are in
-  `web/src/app/kit.tsx`. Colors are only theme variables from `web/src/styles.css` (in Canvas,
-  `themeColor()`): a color literal breaks the dark theme. A choice list is `Choice`, not `<select>`
-  (decision 111).
-- Names in code are English. Comments, commit messages and documents are in Russian.
-- Commit message: "area: what was done", for example "interface: …", "server: …",
-  "documents: …". The commits of the version 1 stages were named "stage N: …".
-
-## Checking in the browser
-
-End-to-end tests read the state through `window.__fpgasim`, not by pixels.
-A new visible element of behavior gets a method or a field in this object.
-```
+The rules for agents are in `CLAUDE.md` at the repository root; that file is the only copy. The text this section
+held until 2026-12-25 is in Git history: `git show 60e034a:docs/tz-v1.md`.
 
 ## 15. Open items and deferred work
 
