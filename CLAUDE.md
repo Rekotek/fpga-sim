@@ -96,8 +96,8 @@ the core and server tests run in the container.
   `themeColor()`): a color literal breaks the dark theme. A selection list is `Choice`, not `<select>`
   (decision 111).
 - Names in code, comments, docstrings, commit and merge messages, and `docs/` are in English (decision
-  172). Russian stays in: test names, messages printed by scripts, code and comments of `examples/` and
-  the lessons, the `ru.json` dictionary, `README.ru.md`.
+  172), the comments of `examples/` too (decision 255). Russian stays in: test names, messages printed by
+  scripts, code and comments of the lessons (`examples/lessons/`), the `ru.json` dictionary, `README.ru.md`.
 - Commit message: "area: what was done", for example "web: …", "server: …", "core: …", "docs: …".
 
 ## Checking in a browser

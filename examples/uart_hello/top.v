@@ -1,7 +1,7 @@
-// Ожидаемое поведение: раз в секунду вывод 69 (uart_tx) передаёт строку "Hello, FPGA SIM!"
-// с возвратом каретки и переводом строки (18 байтов). Скорость 115 200 бод: делитель 234 даёт
-// 115 385 бод, кадр 8N1. Первая строка начинается с первым тактом, между строками линия в покое.
-// Проверочное число: за 2,1 с времени симуляции терминал получает строку три раза.
+// Expected behavior: once a second pin 69 (uart_tx) sends the string "Hello, FPGA SIM!"
+// with a carriage return and a line feed (18 bytes). The speed is 115,200 baud: divider 234 gives
+// 115,385 baud, the frame is 8N1. The first string starts at the first clock cycle; the line is idle between strings.
+// Check number: in 2.1 s of simulated time the terminal gets the string three times.
 module top (
     input  wire clk,
     output wire uart_tx
@@ -19,7 +19,7 @@ module top (
     reg        busy     = 0;
     reg        tx       = 1;
 
-    // Первый знак строки лежит в старших разрядах.
+    // The first character of the string is in the most significant bits.
     wire [7:0] data = TEXT[8*(LEN - 1 - char_idx) +: 8];
 
     always @(posedge clk) begin

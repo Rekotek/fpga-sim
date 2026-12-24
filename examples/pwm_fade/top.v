@@ -1,18 +1,18 @@
-// Ожидаемое поведение: led[0] плавно разгорается и плавно гаснет, полный круг — 2,476 с.
-// led[1] горит постоянно на 1/8 яркости, led[2..5] погашены. Светодиоды горят при нуле.
+// Expected behavior: led[0] fades in and out smoothly; a full cycle takes 2.476 s.
+// led[1] is always lit at 1/8 brightness, led[2..5] stay off. An LED is lit when its output is 0.
 //
-// Яркость задаёт ШИМ: счётчик pwm считает от 0 до 255 (период 256 тактов, 105 469 Гц),
-// светодиод включён, пока pwm меньше уровня level. Уровень меняется на единицу раз
-// в 131 072 такта: от 0 до 255 и обратно до 0, всего 510 ступеней на круг.
+// PWM sets the brightness: the counter pwm counts from 0 to 255 (a period of 256 clock cycles, 105,469 Hz),
+// and the LED is on while pwm is below level. The level changes by one every
+// 131,072 clock cycles: from 0 to 255 and back to 0, 510 steps in a full cycle.
 //
-// Проверочные числа. После n тактов уровень равен tri(floor(n / 131072) mod 510),
-// где tri(m) = m при m <= 255 и 510 - m иначе; яркость led[0] равна level / 256:
-//   такт  4 259 840 (ступень  32,5): яркость  32/256 = 0,125
-//   такт 16 842 752 (ступень 128,5): яркость 128/256 = 0,500
-//   такт 29 425 664 (ступень 224,5): яркость 224/256 = 0,875
-//   такт 50 135 040 (ступень 382,5): яркость 128/256 = 0,500 (уровень уже убывает)
-// За 2,5 с времени симуляции вывод 16 (led[1]) переключается 527 343 раза и проводит
-// в единице 7/8 времени; вывод 15 (led[0]) проводит в единице около половины времени.
+// Check numbers. After n clock cycles the level is tri(floor(n / 131072) mod 510),
+// where tri(m) = m for m <= 255 and 510 - m otherwise; the brightness of led[0] is level / 256:
+//   cycle  4,259,840 (step  32.5): brightness  32/256 = 0.125
+//   cycle 16,842,752 (step 128.5): brightness 128/256 = 0.500
+//   cycle 29,425,664 (step 224.5): brightness 224/256 = 0.875
+//   cycle 50,135,040 (step 382.5): brightness 128/256 = 0.500 (the level is already falling)
+// In 2.5 s of simulated time pin 16 (led[1]) toggles 527,343 times and is at 1
+// for 7/8 of the time; pin 15 (led[0]) is at 1 for about half of the time.
 module top (
     input  wire       clk,
     output wire [5:0] led

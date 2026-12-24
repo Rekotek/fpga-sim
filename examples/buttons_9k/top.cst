@@ -1,4 +1,4 @@
-// Tang Nano 9K: такт на выводе 52, кнопки и светодиоды в банке 1,8 В.
+// Tang Nano 9K: the clock is on pin 52, the buttons and LEDs are in the 1.8 V bank.
 IO_LOC  "clk" 52;
 IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
 IO_LOC  "btn_s1" 3;

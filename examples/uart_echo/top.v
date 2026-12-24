@@ -1,8 +1,8 @@
-// Ожидаемое поведение: каждый байт, принятый на выводе 70 (uart_rx), возвращается на вывод 69
-// (uart_tx). Скорость 115 200 бод (делитель 234), кадр 8N1. Приёмник читает бит в его середине.
-// Принятый байт ждёт передатчик в одном регистре: передача бита (234 такта) короче бита
-// терминала (234,4 такта), поэтому при непрерывном вводе байты не теряются.
-// Проверочное число: 256 разных байтов (0…255) возвращаются без потерь и в том же порядке.
+// Expected behavior: every byte received on pin 70 (uart_rx) is sent back on pin 69
+// (uart_tx). The speed is 115,200 baud (divider 234), the frame is 8N1. The receiver samples a bit in its middle.
+// A received byte waits for the transmitter in a single register: a transmitted bit (234 cycles) is shorter than
+// a bit of the terminal (234.4 cycles), so no bytes are lost during continuous input.
+// Check number: 256 different bytes (0..255) come back without losses and in the same order.
 module top (
     input  wire clk,
     input  wire uart_rx,
@@ -14,12 +14,12 @@ module top (
     localparam [31:0]  HALF    = BIT_DIV / 2;
     localparam [31:0]  LAST    = BIT_DIV - 1;
 
-    // Синхронизатор входа.
+    // Input synchronizer.
     reg [1:0] sync = 2'b11;
     wire      rx   = sync[1];
     always @(posedge clk) sync <= {sync[0], uart_rx};
 
-    // Приёмник.
+    // Receiver.
     reg       rx_busy = 0;
     reg [7:0] rx_div  = 0;
     reg [3:0] rx_idx  = 0;
@@ -39,7 +39,7 @@ module top (
         end else begin
             rx_div <= LAST[7:0];
             if (rx_idx == 0) begin
-                // Середина стартового бита: помеха короче половины бита приём не начинает.
+                // The middle of the start bit: a glitch shorter than half a bit does not start reception.
                 if (rx) rx_busy <= 1'b0;
                 else rx_idx <= 4'd1;
             end else if (rx_idx == 9) begin
@@ -52,11 +52,11 @@ module top (
         end
     end
 
-    // Байт, который ждёт передатчик.
+    // The byte that waits for the transmitter.
     reg       hold_full = 0;
     reg [7:0] hold_data = 0;
 
-    // Передатчик.
+    // Transmitter.
     reg       tx_busy = 0;
     reg [7:0] tx_div  = 0;
     reg [3:0] tx_idx  = 0;
