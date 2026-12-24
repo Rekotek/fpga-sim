@@ -178,7 +178,9 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   1 Hz with scripted models; nothing leaves after "Decline"; the two `curl` checks of decision 236 hold. With a real
   model (the author's Anthropic key) the tutor reported 2 Hz instead of 1 Hz and pointed to the line.
 - **2026-12-24.** The lab's own page `/lab`: the example and the chat without the sign-in form, for the Stage 1 check of
-  the hackathon (decision 254, branch `web/lab-page`). Not deployed; the check with a real OpenRouter key is not done.
+  the hackathon (decision 254, branch `web/lab-page`). On production since
+  `20261224-2018-85ad694`: the check gives PASS at `/lab.html`, `make e2e-prod` 39 of 39. The check with a real
+  OpenRouter key and a real "Connect with OpenRouter" sign-in are not done.
 
 ## Deployments
 
