@@ -198,6 +198,11 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   session transcript the same day; the author disabled it and issued `e2e-prod4`.
 - **2026-12-25.** Documents checked against the live server and the code. The keys and the open items of the version 1
   report are out of it: they were a second, older copy of this file.
+- **2026-12-25. Three limits of the requests without a key** (decision 257, branch `server/guest-gates`): guests take
+  turns to have a project read and resolved; a guest's check or build is `application/json` from the site's page or a
+  program; build files have a request limit per minute. `make lint-py test-server test-tools test-examples e2e` passed.
+  Postponed: the deployment and a load run on staging before production, both on the author's command. The check of
+  what the hackathon opened that led to it is kept out of Git.
 
 ## Deployments
 

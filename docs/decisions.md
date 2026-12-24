@@ -341,6 +341,7 @@ starts with a pointer to a later decision.
 - 254. The lab's own page /lab: an open example and the chat without the sign-in form
 - 255. The comments of the repository examples are in English; the lessons stay Russian
 - 256. `make e2e-prod` masks keys in its output and reports
+- 257. Guests take turns to be read; a guest request is JSON from the site's page; a limit of build files
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5515,3 +5516,36 @@ press "Continue without signing in".
   that a colored comparison cuts with color codes, and `make e2e`, whose key is a local one.
 - **The check** is `e2e/tests/prod-mask.spec.ts`, a part of `make e2e`: it starts the production configuration with
   made-up secrets, once with failing tests and once with the main process killed. Both fail without the mask.
+
+### 257. Guests take turns to be read; a guest request is JSON from the site's page; a limit of build files
+
+2026-12-25. The author's task after the check of what the hackathon opened: three limits were missing on the requests
+that need no key.
+
+- **Guests take turns to have a project read and resolved** (`Service.read_resolved`): `requests_at_once = 1` at a
+  time, `requests_waiting = 8` more wait, the next one gets 503 `BUSY`; one guest has `requests_per_guest = 2` places
+  there (the page sends a check and a build together), the next one gets 429 `RATE_LIMITED`. The three are keys of
+  `[guest]`. Reading and resolving run in the one service process and take no job, so the limits of jobs (decision 234)
+  did not bound them, and a request refused while it is resolved is not counted in a guest's day.
+  - One at a time, because two bodies are read at a time for everyone (decision 226): a key or an account always finds a
+    place.
+  - The turn ends before the cache is asked and before a job is taken: a guest whose job runs does not hold the ready
+    build of another (decisions 244 and 250).
+  - It is given back when the work ends, not when the request does: the thread of a dropped request still resolves.
+  - A waiting guest waits, it is not refused: the organizers' check and a first visit build `blink3` as a guest.
+- **A guest's check or build is `application/json`, and a guest's request comes from the site's page or from a
+  program** (`Service.guest_request`). A browser sends `text/plain` to another site without asking the server; for
+  `application/json` it asks first and gets only the site's name (CORS). An `Origin` that is neither in
+  `cors_origins` nor the server's own address is refused with 403, and so is a `Sec-Fetch-Mode` other than `cors` (a
+  picture, a script, a link). A program sends neither header and is served as before. The check runs before the
+  request is counted: a refused one does not use up the visitor's minute. Keys and sessions are unchanged: a browser
+  does not add the `Authorization` header by itself.
+- **Build files have a request limit**: `artifacts_per_minute = 240` for a key or an account (`[limits]`), 60 for a
+  guest (`[guest]`); the next request gets 429 `RATE_LIMITED`. A build asks for two files, and the browser keeps
+  them, so the numbers stop a loop, not a visitor.
+- **Not covered.** One guest thread still shares the processor with everyone: under a flood of guest requests keys
+  and accounts get slower, they do not stop. Guests behind one address share its places. The cache is one for all.
+  A load run on staging (`tools/load/guests.mjs`) is to be made before production.
+- **Checked** by `server/tests/test_guest.py`. On the code before the change the tests of the turn, of the request's
+  kind and origin and of the file limit fail; the test that a second build of a minute gets both files passes there
+  too, it guards the number of the limit.
