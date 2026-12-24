@@ -19,7 +19,8 @@ Version 1 is complete: the stages of spec section 12 are done. Work now follows 
 1. Read the first sections of `docs/progress.md`: where we are, next tasks, what is open.
 2. Do only the task the author named. Write what you find along the way into the "Open: …" sections
    of the same file, not into the change.
-3. A task is done when `make check` passes and the visible behavior is checked in a browser.
+3. A task is done when the checks of what it changed pass (section "Which checks to run") and the visible behavior
+   is checked in a browser.
 4. At the end, add an entry to the "After acceptance" section of `docs/progress.md`: what was done,
    what was postponed and why.
 5. Record every decision that is not in the spec in `docs/decisions.md`, with the date and the reason,
@@ -32,6 +33,22 @@ Version 1 is complete: the stages of spec section 12 are done. Work now follows 
    the old core. The demo site that calls the lab, `agentic/caller-demo/`, has its own `make deploy-caller` (decision 245).
    After a deployment run `make e2e-prod`. Deployment, merge and push happen only on the
    author's command.
+
+## Which checks to run
+
+The author's rule of 2026-12-24: run what the change can break, not everything.
+
+| Changed | Run |
+|---|---|
+| Documents, comments | nothing |
+| Look or markup, one panel of `web/` | `make lint-web lint-scripts test-web`, `e2e/run.sh tests/<the specs of that panel>`, a look in a browser |
+| Shared logic of `web/` (`app/actions.ts`, state, storage, sync, the build client) | the same, with the whole `make e2e` |
+| `server/` | `make lint-py test-server test-tools test-examples e2e` |
+| `examples/`, `boards/`, `parts/`, `spec/` | `make check-spec test-web test-examples e2e` |
+| `agentic/site/`, `third_party/agentic-web/` | `make check-agentic`, the `lab*`, `bridge` and `caller` specs |
+| `core/`, the build image, several of these areas | `make check` |
+
+Code that has passed is not checked again: not after a merge that brought nothing new, not after an edit of documents.
 
 ## Do not
 
@@ -60,7 +77,7 @@ replacement does not change the formats or the protocol. Otherwise stop and tell
 ## Commands
 
 - `make dev` — server on localhost:8080 and interface on localhost:5173
-- `make check` — style, types and all tests; run it before finishing
+- `make check` — style, types and all tests (about 15 minutes); when it is needed: "Which checks to run"
 - `make test-core` / `test-server` / `test-web` / `test-examples` / `e2e`
 - `make bench` — speed and build time measurement
 - `make deploy-server` / `deploy-web` — deployment; addresses and the SSH host are in the site settings
