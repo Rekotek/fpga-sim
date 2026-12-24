@@ -338,6 +338,7 @@ starts with a pointer to a later decision.
 - 251. Local changes of the vendored skill are made by its update script; the first: the Anthropic model
 - 252. The build server's nginx refuses connections past Cloudflare
 - 253. The lab says whether an LED is lit, not only its pin's level
+- 254. The lab's own page /lab: an open example and the chat without the sign-in form
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5443,3 +5444,30 @@ only afterwards, so a day could end over its limit by one whole call for each li
 - **Not chosen:** a rule in the agents' instructions: every agent of a calling site would need it too.
 - **Checked** by `web/src/lab/ops.test.ts` and `e2e/tests/bridge.spec.ts`. After the deployment of
   2026-12-24 a real model said "stays off" for LED3–LED5 on production.
+
+### 254. The lab's own page /lab: an open example and the chat without the sign-in form
+
+2026-12-24. The author's choice. The Stage 1 check of the Open Agentic Web Challenge (`conformance/check_site.mjs` of
+its repository) opened the site root and stopped with FAIL P1 `page.runs`: it stops at a sign-in form and does not
+press "Continue without signing in".
+
+- **`/lab` opens the example `blink3` with the "Agent lab" tab.** `/lab/` and `/lab.html` are the same page. The
+  application is served at any path, so there is no new HTML entry. `/lab.html` is the address for the submission:
+  the check reads a file name as a page of the site root; `/lab` gives a `site.url` warning, as it could be the name of
+  a network.
+- **A visitor with nothing saved enters as a guest here**: opening this address is the choice that decision 243 asks
+  for. The site root is unchanged. The order of decision 230 stays: a session, a key from the link and a saved key come
+  first, so the judges' `#key=` link works at `/lab` too. The choice is stored as after the button, so the root opens
+  without the form afterwards in the same browser.
+- **The address works once.** With the lab open it becomes the project's ordinary address: a reload, "Sign in" of the
+  guest's menu, or a sign-out in another tab would otherwise make the visitor a guest again, against decision 243. A
+  reload keeps the project and the "Agent lab" tab until the project is closed (a mark in `sessionStorage`):
+  "Save and start" of the chat's AI model settings reloads the page, and the organizers' check presses it. "Connect
+  with OpenRouter" and "Connect with Otari" come back without the project's address; the mark opens it. A server without guests gives the sign-in form, one that does not answer gives "Retry"; both lead to the lab afterwards.
+- **Visits do not fill the project list**: a project named `blink3` is opened again, with the visitor's edits. For an
+  account the page first waits for the server's list, up to 5 s; without the list by then it makes a new project. If the project is open in another tab, the page shows
+  the list and says so. Two first visits at the same moment can still make two projects.
+- **Checked** by `e2e/tests/lab-page.spec.ts` and by the organizers' check on the local bench: PASS at both addresses,
+  without a real model request (no OpenRouter key). The interface and `/v1/` must be on one address for it: with
+  `--local-site` it lets the page reach its own origin only, and otherwise the page shows the form. P4 warns that
+  `build` runs without a question: a build changes nothing that has to be undone, so it stays as it is.

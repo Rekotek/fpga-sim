@@ -641,7 +641,8 @@ key form:
   screen (not the dialog of section 5.2) has the button "Continue without signing in". The browser stores the
   choice; a key, a session and "Sign in" of the guest's menu erase it. A guest's projects are unowned, as with
   a key: they stay in the browser, and a sign-in by login takes them (section 4.2). A server that no longer
-  takes guests gives the sign-in form.
+  takes guests gives the sign-in form. The address `/lab` (also `/lab.html`)
+  makes this choice by itself for a visitor with nothing saved and opens the agent lab (decision 254).
 - Other tabs of the same browser (decision 247): "Sign out" in one tab ends the sign-in of the others at
   once; a tab with an open project of an account gets the bar of section 5.2, and a tab whose agent lab chat was
   started reloads instead (the chat holds the provider key in memory). A sign-in of someone else
