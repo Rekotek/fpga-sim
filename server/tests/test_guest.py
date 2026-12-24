@@ -3,13 +3,20 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+import threading
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import Env, load_project
+from fpgasim_server import api
+from fpgasim_server.api import ApiError, Service
 from fpgasim_server.config import GuestSettings, Limits
 
 PROJECT = "blink3"
@@ -187,3 +194,187 @@ def test_проект_гостя_меньше(test_root: Path) -> None:
     assert response.status_code == 413 and response.json()["error"]["code"] == "PROJECT_TOO_LARGE"
     ok = env.client.post("/v1/check", json={**project, "files": [*project["files"], big]}, headers=env.auth)
     assert ok.status_code == 200, ok.text
+
+
+# --- The file limit, the request's kind and origin, the guests' turn (decision 256) ---------------------
+
+
+def test_файлы_сборки_гость_берёт_не_чаще_своего_лимита(test_root: Path) -> None:
+    env = guest_env(test_root, artifacts_per_minute=3, builds_per_minute=10)
+    url = as_guest(env, "build").json()["artifacts"]["wasm"]
+    address = {"X-Real-IP": "203.0.113.7"}
+    assert [env.client.get(url, headers=address).status_code for _ in range(4)] == [200, 200, 200, 429]
+    refused = env.client.get(url, headers=address)
+    assert refused.json()["error"]["code"] == "RATE_LIMITED"
+    assert env.client.get(url, headers={"X-Real-IP": "203.0.113.8"}).status_code == 200  # another guest
+    assert env.client.get(url, headers=env.auth).status_code == 200  # a key has its own count
+
+
+def test_вторая_сборка_гостя_за_минуту_получает_оба_файла(test_root: Path) -> None:
+    """The file limit is not the limit of builds: two files of each of three builds a minute are served."""
+    env = guest_env(test_root)
+    for _ in range(GuestSettings().builds_per_minute):
+        files = as_guest(env, "build").json()["artifacts"]
+        assert [env.client.get(u, headers={"X-Real-IP": "203.0.113.7"}).status_code for u in files.values()] == [
+            200,
+            200,
+        ]
+
+
+def test_файлы_сборки_ключ_берёт_не_чаще_своего_лимита(test_root: Path) -> None:
+    env = Env(test_root / uuid.uuid4().hex[:12], Limits(artifacts_per_minute=2))
+    body = env.client.post("/v1/build", json=load_project(PROJECT), headers=env.auth).json()
+    url = body["artifacts"]["wasm"]
+    assert [env.client.get(url, headers=env.auth).status_code for _ in range(3)] == [200, 200, 429]
+
+
+@pytest.mark.parametrize("op", ["check", "build"])
+def test_запрос_гостя_только_json(test_root: Path, op: str) -> None:
+    """A page of another site can send text/plain without asking the server first; JSON it cannot."""
+    env = guest_env(test_root, builds_per_minute=20)  # the minute limit counts the refused requests too
+    body = json.dumps(load_project(PROJECT))
+    address = {"X-Real-IP": "203.0.113.7"}
+    for kind in ("text/plain", "application/x-www-form-urlencoded", "application/jsonx", ""):
+        response = env.client.post(f"/v1/{op}", content=body, headers={**address, "Content-Type": kind})
+        assert response.status_code == 400, kind
+        assert response.json()["error"]["code"] == "BAD_REQUEST"
+    for kind in ("application/json", "Application/JSON; charset=utf-8"):
+        response = env.client.post(f"/v1/{op}", content=body, headers={**address, "Content-Type": kind})
+        assert response.status_code == 200, (kind, response.text)
+    # A key is not sent by another site's page without the server's consent: its requests are as before.
+    keyed = env.client.post(f"/v1/{op}", content=body, headers={**env.auth, "Content-Type": "text/plain"})
+    assert keyed.status_code == 200, keyed.text
+
+
+def test_запрос_гостя_не_читается_до_проверки_вида(test_root: Path) -> None:
+    env = guest_env(test_root)
+    response = env.client.post("/v1/check", content="{" * 100, headers={"Content-Type": "text/plain"})
+    assert response.status_code == 400 and "JSON" in response.json()["error"]["text"]
+    assert [r["projectBytes"] for r in env.log if r["op"] == "check"] == [None]
+
+
+def test_запрос_гостя_со_страницы_другого_сайта_отклонён(test_root: Path) -> None:
+    env = guest_env(test_root)
+    site = env.settings.cors_origins[0]
+    assert as_guest_from(env, "https://other.example").status_code == 403
+    assert as_guest_from(env, "null").status_code == 403
+    assert as_guest_from(env, site).status_code == 200
+    assert as_guest(env, "check").status_code == 200  # a program sends no Origin
+    keyed = env.client.post(
+        "/v1/check", json=load_project(PROJECT), headers={**env.auth, "Origin": "https://other.example"}
+    )
+    assert keyed.status_code == 200  # a key from elsewhere is the key holder's choice, as before
+
+
+def as_guest_from(env: Env, origin: str) -> Any:  # noqa: ANN401
+    return env.client.post("/v1/check", json=load_project(PROJECT), headers={"Origin": origin})
+
+
+class Held:
+    """`resolve` that waits for `release` in the requests of the project with the file `held.v`."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.release = threading.Event()
+        self.entered = threading.Semaphore(0)
+        real = api.resolve
+
+        def resolve(files: dict[str, str], *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+            if "held.v" in files:
+                self.entered.release()
+                assert self.release.wait(20)
+            return real(files, *args, **kwargs)
+
+        monkeypatch.setattr(api, "resolve", resolve)
+
+    def project(self) -> dict[str, Any]:
+        project = load_project(PROJECT)
+        return {**project, "files": [*project["files"], {"path": "held.v", "content": "// held\n"}]}
+
+
+def test_гости_разбирают_проекты_по_одному_а_ключ_не_ждёт(test_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = guest_env(test_root, requests_waiting=1)
+    ready = as_guest(env, "build").json()  # a ready build of the plain project
+    held = Held(monkeypatch)
+    # One event loop for the requests of the test: they meet in the turn.
+    with env.client, ThreadPoolExecutor(4) as pool:
+        first = pool.submit(as_guest, env, "check", "203.0.113.1", **held.project())
+        assert held.entered.acquire(timeout=10)
+        # A key and an account do not stand in the guests' turn.
+        assert env.client.post("/v1/check", json=load_project(PROJECT), headers=env.auth).status_code == 200
+        # The next guest waits, also for a ready build; the one after it is refused at once.
+        second = pool.submit(as_guest, env, "build", "203.0.113.2")
+        deadline = time.monotonic() + 10
+        while env.service.guest_turns_waiting < 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert env.service.guest_turns_waiting == 1 and not second.done()
+        third = as_guest(env, "check", "203.0.113.3")
+        assert third.status_code == 503 and third.json()["error"]["code"] == "BUSY"
+        held.release.set()
+        assert first.result(20).status_code == 200
+        answer = second.result(20)
+        assert answer.status_code == 200 and answer.json()["cached"] is True
+        assert answer.json()["buildId"] == ready["buildId"]
+    assert env.service.guest_turns_waiting == 0
+    assert as_guest(env, "check", "203.0.113.3").status_code == 200  # the turn is free again
+
+
+def test_очередь_гостей_не_держит_ожидание_задания(test_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The turn covers reading and resolving the project, not the job: a guest whose job runs does not stop the
+    ready build of another."""
+    env = guest_env(test_root, requests_waiting=0)
+    ready = as_guest(env, "build").json()
+    entered, release = threading.Event(), threading.Event()
+    real = env.service.build_meta
+
+    async def slow(res: Any, owner: str) -> Any:  # noqa: ANN401
+        if res.build_id != ready["buildId"]:
+            entered.set()
+            while not release.is_set():
+                await asyncio.sleep(0.01)
+        return await real(res, owner)
+
+    monkeypatch.setattr(env.service, "build_meta", slow)
+    other = [*load_project(PROJECT)["files"], {"path": "note.v", "content": "// другой проект\n"}]
+    with env.client, ThreadPoolExecutor(2) as pool:
+        building = pool.submit(as_guest, env, "build", "203.0.113.1", files=other)
+        assert entered.wait(10)
+        answer = as_guest(env, "build", "203.0.113.2")
+        assert answer.status_code == 200 and answer.json()["cached"] is True
+        release.set()
+        assert building.result(60).status_code == 200
+
+
+def test_оборванный_запрос_гостя_держит_очередь_до_конца_разбора(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dropped request: its thread still resolves, so the turn stays taken until the thread ends, and then it is
+    given back."""
+    service = Service(replace(env.settings, guest=GuestSettings(enabled=True)))
+    held = Held(monkeypatch)
+    body = json.dumps(held.project()).encode()
+
+    class FakeRequest:
+        headers = {"content-type": "application/json"}
+
+        async def stream(self) -> Any:  # noqa: ANN401
+            yield body
+
+    async def run() -> None:
+        dropped = asyncio.create_task(service.read_resolved(FakeRequest(), guest=True))  # type: ignore[arg-type]
+        assert await asyncio.to_thread(held.entered.acquire, True, 10)
+        dropped.cancel()
+        await asyncio.sleep(0.1)
+        assert service.guest_turns.locked()
+        waiting = asyncio.create_task(service.read_resolved(FakeRequest(), guest=True))  # type: ignore[arg-type]
+        await asyncio.sleep(0.1)
+        assert not waiting.done()
+        held.release.set()
+        assert (await asyncio.wait_for(waiting, 20))[3].build_id
+        assert not service.guest_turns.locked() and service.guest_turns_waiting == 0
+        # A request refused while it holds the turn gives it back.
+        class Large(FakeRequest):
+            headers = {"content-type": "application/json", "content-length": str(10**9)}
+
+        with pytest.raises(ApiError):
+            await service.read_resolved(Large(), guest=True)  # type: ignore[arg-type]
+        assert not service.guest_turns.locked()
+
+    asyncio.run(run())

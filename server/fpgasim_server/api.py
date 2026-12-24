@@ -371,6 +371,10 @@ class Service:
         }
         self.parses = asyncio.Semaphore(PARSES_AT_ONCE)
         self.parse_pool = ThreadPoolExecutor(PARSES_AT_ONCE, "parse")
+        # The guests' turn (decision 256): their projects are read and resolved fewer at a time than the bodies of
+        # everyone, so a key or an account always finds a place to be read.
+        self.guest_turns = asyncio.Semaphore(max(1, settings.guest.requests_at_once))
+        self.guest_turns_waiting = 0
         # Model calls wait on the network for up to 100 s: their own threads keep the shared pool free for
         # logins and builds. Owners with a call in flight: one call each, the daily check sees its result.
         self.assistant_pool = ThreadPoolExecutor(settings.limits.assistant_calls_at_once, "assistant")
@@ -436,9 +440,12 @@ class Service:
             "sync": limits.sync_requests_per_minute,
             "assistant": limits.assistant_requests_per_minute,
             "llm": limits.llm_requests_per_minute,
+            "artifacts": limits.artifacts_per_minute,
         }.get(op, limits.builds_per_minute)
         if owner.startswith("guest:"):
-            limit = guests.checks_per_minute if op == "check" else guests.builds_per_minute
+            limit = {"check": guests.checks_per_minute, "artifacts": guests.artifacts_per_minute}.get(
+                op, guests.builds_per_minute
+            )
         now = time.monotonic()
         if now - self._swept >= 60:
             # Counters of owners idle for a minute go: guests are many and come once (decision 220).
@@ -842,6 +849,57 @@ class Service:
                 megabytes=limits.max_project_bytes // (1024 * 1024),
             )
         return req, files, total
+
+    def guest_request(self, request: Request) -> None:
+        """What a guest's check or build must look like (decision 256), checked before the body is read.
+
+        A page of another site can make its visitor's browser send a request without the Authorization header, and
+        the visitor's address would pay for it. The browser sends text/plain there without asking the server; for
+        application/json it asks first, and the answer names only the site (CORS). A program sends no Origin, and a
+        page always does: one from another site is refused.
+        """
+        kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if kind != "application/json":
+            raise ApiError(400, "BAD_REQUEST", "Запрос гостя должен быть JSON: заголовок Content-Type: application/json")
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in self.settings.cors_origins:
+            raise ApiError(403, "FORBIDDEN", "Запросы гостя с этой страницы не принимаются")
+
+    async def read_resolved(
+        self, request: Request, guest: bool = False
+    ) -> tuple[BuildRequest, dict[str, str], int, Resolution]:
+        """The project of a check or a build, read and resolved.
+
+        Guests take turns for it (decision 256): requests_at_once at a time, requests_waiting more wait, the next
+        one gets 503 BUSY. Reading and resolving cost the processor of the one service process and take no job, so
+        the limits of jobs do not bound them. The turn ends before the cache is asked and a job is taken: a guest
+        whose job runs does not hold a ready build of another. It is given back when the work ends, not when the
+        request does: the thread of a dropped request still resolves.
+        """
+
+        async def work() -> tuple[BuildRequest, dict[str, str], int, Resolution]:
+            req, files, size = await self.read_project(request, guest=guest)
+            return req, files, size, await self.resolve(req, files)
+
+        if not guest:
+            return await work()
+        self.guest_request(request)
+        if self.guest_turns.locked() and self.guest_turns_waiting >= self.settings.guest.requests_waiting:
+            raise Busy
+        self.guest_turns_waiting += 1
+        try:
+            await self.guest_turns.acquire()
+        finally:
+            self.guest_turns_waiting -= 1
+        task = asyncio.ensure_future(work())
+
+        def ended(task: asyncio.Future[Any]) -> None:
+            self.guest_turns.release()
+            if not task.cancelled():
+                task.exception()  # read here: the request that waited for it may be gone
+
+        task.add_done_callback(ended)
+        return await asyncio.shield(task)
 
     async def resolve(self, req: BuildRequest, files: dict[str, str]) -> Resolution:
         """The project is parsed in a separate thread: a large project does not stop other requests."""
@@ -1467,8 +1525,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         async def handler(record: dict[str, Any], principal: Principal | None) -> dict[str, Any]:
             assert principal is not None
             service.rate_limit(principal.limit_id, "check")
-            req, files, record["projectBytes"] = await service.read_project(request, guest=principal.auth == "guest")
-            res = await service.resolve(req, files)
+            guest = principal.auth == "guest"
+            req, files, record["projectBytes"], res = await service.read_resolved(request, guest)
             record["buildId"] = res.build_id
             meta = None if res.failed else await service.check_meta(res, principal.limit_id)
             return service.response(res, meta)
@@ -1697,8 +1755,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
             service.rate_limit(principal.limit_id, "build")
             guest = principal.auth == "guest"
             note_build(principal, record)
-            req, files, record["projectBytes"] = await service.read_project(request, guest=guest)
-            res = await service.resolve(req, files)
+            req, files, record["projectBytes"], res = await service.read_resolved(request, guest)
             record["buildId"] = res.build_id
             meta: dict[str, Any] | None = None
             cached = False
@@ -1736,6 +1793,8 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
         try:
             principal = service.principal(request, record, guest=True)
             record["owner"], record["auth"] = principal.owner, principal.auth
+            # A file is up to 16 MB and is asked for twice a build: a loop on one is stopped here (decision 256).
+            service.rate_limit(principal.limit_id, "artifacts")
             if build_id.startswith("tb-") and principal.auth == "guest":
                 # A guest runs no testbench; build files are named by the input hash, which a guest knows only
                 # from its own build (decision 220).

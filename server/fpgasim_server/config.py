@@ -54,6 +54,7 @@ class Limits:
     testbenches_per_owner: int = 1  # testbenches of one key or account running at a time (decision 228)
     builds_per_minute: int = 30
     checks_per_minute: int = 240
+    artifacts_per_minute: int = 240  # build and waveform files fetched by one key or account (decision 256)
     cache_bytes: int = 2 * 1024 * 1024 * 1024
     # Testbench (spec section 8.5). 90 s: the course video and game testbenches need up to about 250 s on the
     # production host, and a response over 100 s is cut by Cloudflare (decision 222).
@@ -153,16 +154,22 @@ class GuestSettings:
     slot: at most jobs_at_once guest jobs run, at most jobs_waiting wait, the next one gets 503 BUSY. One guest has
     at most jobs_per_guest jobs running and waiting, the next one gets 429 (decision 234).
     builds_per_day and checks_per_day count the requests that took a job; one served from the cache is not counted.
+    Guests' projects are read and resolved requests_at_once at a time, fewer than the two bodies the server reads at
+    a time, so that a key or an account always finds a place; requests_waiting more wait for the turn, the next one
+    gets 503 BUSY (decision 256).
     """
 
     enabled: bool = False
     builds_per_minute: int = 3
     checks_per_minute: int = 30
+    artifacts_per_minute: int = 60  # build files fetched by one guest (decision 256)
     builds_per_day: int = 40
     checks_per_day: int = 100
     jobs_at_once: int = 1
     jobs_waiting: int = 4
     jobs_per_guest: int = 2
+    requests_at_once: int = 1
+    requests_waiting: int = 8
     max_project_bytes: int = 1024 * 1024
 
 
