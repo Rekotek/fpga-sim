@@ -1,8 +1,8 @@
-// Тестбенч примера blink3. Ожидаемый вывод: «PASS: 8 checks», код завершения 0.
+// Testbench of the blink3 example. Expected output: "PASS: 8 checks", exit code 0.
 //
-// Счётчики схемы считают до миллионов тактов, поэтому тестбенч ставит каждый счётчик
-// за два такта до границы и проверяет: на границе счётчик обнуляется, а его светодиод
-// переключается. Светодиоды led[3..5] погашены всегда (единица на выводе).
+// The counters of the design count to millions of clock cycles, so the testbench sets each counter
+// two cycles before its limit and checks that at the limit the counter wraps to zero and its LED
+// toggles. LEDs led[3..5] are always off (their outputs are 1).
 `timescale 1ns / 1ps
 module tb_top;
     localparam integer CLK_HZ = 27_000_000;
@@ -14,7 +14,7 @@ module tb_top;
 
     top dut (.clk(clk), .led(led));
 
-    always #18.519 clk = ~clk;  // 27 МГц
+    always #18.519 clk = ~clk;  // 27 MHz
 
     task check(input ok, input [255:0] name);
         begin
@@ -30,11 +30,11 @@ module tb_top;
         $dumpfile("dump.vcd");
         $dumpvars(0, tb_top);
 
-        // После включения все светодиоды погашены (единица на выводе).
+        // After power-on all LEDs are off (the outputs are 1).
         @(negedge clk);
         check(led === 6'b111_111, "led after power-on");
 
-        // Каждый счётчик — за два такта до своей границы.
+        // Set each counter two cycles before its limit.
         dut.cnt_a = CLK_HZ / 2 - 2;
         dut.cnt_b = CLK_HZ / 4 - 2;
         dut.cnt_c = CLK_HZ / 8 - 2;
@@ -46,7 +46,7 @@ module tb_top;
         check(dut.cnt_b == 0, "cnt_b wraps to zero");
         check(dut.cnt_c == 0, "cnt_c wraps to zero");
 
-        // Следующая граница самого быстрого счётчика: led[2] гаснет, остальные горят.
+        // The next limit of the fastest counter: led[2] goes off, the other two stay lit.
         dut.cnt_c = CLK_HZ / 8 - 1;
         @(negedge clk);
         check(led === 6'b111_100, "only led[2] toggles on its own period");

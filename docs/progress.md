@@ -187,6 +187,9 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
   cut off below the panel and could not be reached (decision 254). On production since `20261224-2135-d2208e6`:
   the key field is in view at once and the wheel scrolls the chat in WebKit; the Stage 1 check gives PASS at `/lab.html`
   (without a real model key).
+- **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
+  255). The lessons stay Russian. Not deployed yet: needs `make deploy-web`. The help pictures
+  `web/public/help/*-en.png` still show the Russian comments of `blink3`.
 
 ## Deployments
 

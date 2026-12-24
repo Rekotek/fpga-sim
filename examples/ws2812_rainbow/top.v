@@ -1,10 +1,10 @@
-// Ожидаемое поведение: лента из восьми светодиодов WS2812 на выводе 76 показывает восемь цветов:
-// красный, оранжевый, жёлтый, зелёный, голубой, синий, фиолетовый, пурпурный. Каждые 0,1 с цвета
-// сдвигаются на один светодиод: светодиод i показывает цвет с номером (i + фаза) mod 8.
-// Длительности при такте 27 МГц: ноль — единица 10 тактов (370 нс), единица — 20 тактов (741 нс),
-// период бита 34 такта (1259 нс), пауза между кадрами 300 мкс. Порядок байтов — GRB.
-// Проверочное число: в момент 0,25 с фаза равна 2, светодиод 0 жёлтый (ffff00),
-// дальше 00ff00, 00ffff, 0000ff, 8000ff, ff00ff, ff0000, ff8000.
+// Expected behavior: a strip of eight WS2812 LEDs on pin 76 shows eight colors:
+// red, orange, yellow, green, cyan, blue, violet, magenta. Every 0.1 s the colors
+// shift by one LED: LED i shows the color with the number (i + phase) mod 8.
+// Durations at the 27 MHz clock: a 0 bit is high for 10 cycles (370 ns), a 1 bit for 20 cycles (741 ns),
+// the bit period is 34 cycles (1259 ns), the pause between frames is 300 µs. The byte order is GRB.
+// Check number: at 0.25 s the phase is 2, LED 0 is yellow (ffff00),
+// then 00ff00, 00ffff, 0000ff, 8000ff, ff00ff, ff0000, ff8000.
 module top (
     input  wire clk,
     output wire din
@@ -27,17 +27,17 @@ module top (
         end
     end
 
-    // Цвет по номеру в порядке передачи: зелёный, красный, синий.
+    // The color by its number, in the order of transmission: green, red, blue.
     function [23:0] grb(input [2:0] n);
         case (n)
-            3'd0: grb = 24'h00_ff_00;  // красный
-            3'd1: grb = 24'h80_ff_00;  // оранжевый
-            3'd2: grb = 24'hff_ff_00;  // жёлтый
-            3'd3: grb = 24'hff_00_00;  // зелёный
-            3'd4: grb = 24'hff_00_ff;  // голубой
-            3'd5: grb = 24'h00_00_ff;  // синий
-            3'd6: grb = 24'h00_80_ff;  // фиолетовый
-            default: grb = 24'h00_ff_ff;  // пурпурный
+            3'd0: grb = 24'h00_ff_00;  // red
+            3'd1: grb = 24'h80_ff_00;  // orange
+            3'd2: grb = 24'hff_ff_00;  // yellow
+            3'd3: grb = 24'hff_00_00;  // green
+            3'd4: grb = 24'hff_00_ff;  // cyan
+            3'd5: grb = 24'h00_00_ff;  // blue
+            3'd6: grb = 24'h00_80_ff;  // violet
+            default: grb = 24'h00_ff_ff;  // magenta
         endcase
     endfunction
 
@@ -45,7 +45,7 @@ module top (
     reg [12:0] tcnt        = 0;
     reg [2:0]  led_idx     = 0;
     reg [4:0]  bit_idx     = 0;
-    reg [2:0]  frame_phase = 0;  // фаза не меняется внутри кадра
+    reg [2:0]  frame_phase = 0;  // the phase does not change within a frame
     reg        out         = 0;
 
     wire [23:0] color   = grb(led_idx + frame_phase);

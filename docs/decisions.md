@@ -339,6 +339,7 @@ starts with a pointer to a later decision.
 - 252. The build server's nginx refuses connections past Cloudflare
 - 253. The lab says whether an LED is lit, not only its pin's level
 - 254. The lab's own page /lab: an open example and the chat without the sign-in form
+- 255. The comments of the repository examples are in English; the lessons stay Russian
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3115,7 +3116,7 @@ was removed after the work: `git show 5fc1666:docs/superpowers/plans/2026-11-22-
   Russian, as before.
 - Not translated: the text of server and core errors (the interface shows its own text by code, and
   the Russian text is visible only for codes without a dictionary string), the code and the comments
-  of the examples and lessons.
+  of the examples and lessons. *Changed on 2026-12-24: the examples are in English, decision 255.*
 - The help screenshots are taken in two languages: `web/public/help/<name>-<theme>-en.png`, the
   sizes are in `web/src/app/helpShots.en.json` (`HELP_LANG=en` for
   `e2e/tests/help-shots.spec.ts`).
@@ -3187,7 +3188,8 @@ comments, docstrings and all of `docs/` are in English. The author chose the sco
   `e2e/`, `deploy/` and the `Makefile`. Comments that only restated the code were deleted.
 - Stay Russian: test names, messages printed by scripts, server and core error texts without a
   dictionary entry, code and comments of `examples/` and the lessons, `web/src/i18n/ru.json`,
-  `README.ru.md`. Earlier commit messages stay as they are.
+  `README.ru.md`. Earlier commit messages stay as they are. *Changed on 2026-12-24: the comments of the
+  examples are in English, the lessons stay Russian, decision 255.*
 - Not translated: `server/templates/**` (their comments go into the generated shim, which a test
   compares with stored output) and test data under `server/tests/`.
 - The code change is checked mechanically: the sources with comments and docstrings removed are
@@ -5475,3 +5477,18 @@ press "Continue without signing in".
   without a real model request (no OpenRouter key). The interface and `/v1/` must be on one address for it: with
   `--local-site` it lets the page reach its own origin only, and otherwise the page shows the form. P4 warns that
   `build` runs without a question: a build changes nothing that has to be undone, so it stays as it is.
+
+### 255. The comments of the repository examples are in English; the lessons stay Russian
+
+2026-12-24. The author's task: the judges of the hackathon read English, and the submission uses the examples.
+
+- **All 11 examples of `examples/`, not only `blink3` and `buttons`** that the submission names: the "Examples" menu
+  shows all of them, and `list_examples` gives other sites the comment at the top of each `top.v` as its description.
+- **One language for both interface languages.** An example is a project file, not an interface string; a second copy
+  per language would have to be kept equal.
+- **The lessons (`examples/lessons/`) stay Russian**: they are copies of the author's course, and
+  `tools/lessons/import_lessons.py` replaces their files at every import.
+- Only comments changed, line for line: with the comments removed, the files are the same as before. In
+  `ws2812_badtiming` the comment gave the color in GRB order (001000); now it gives 100000, as the simulator shows it,
+  with the GRB value next to it.
+- A project already created from an example keeps its old text; `/lab` opens such a project again (decision 254).
