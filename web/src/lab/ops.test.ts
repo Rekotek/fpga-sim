@@ -61,6 +61,7 @@ function page(over: Partial<LabDriver> = {}) {
       run,
       loaded: state.loaded,
       time: time.toString(),
+      stateTime: time.toString(),
       stepping,
       stale: state.stale,
       build: { status: state.build, errorCode: null },
@@ -78,14 +79,16 @@ function page(over: Partial<LabDriver> = {}) {
     pause: () => {
       run = "paused";
     },
-    // As on the page: the state message of the reset clears `stepping`, the frame with time 0 comes after it, and the
-    // promise ends once both are in.
-    reset: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 3));
-      stepping = false;
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      time = 0n;
+    // As on the page: the state message of the reset clears `stepping`, the frame with time 0 comes after it.
+    reset: () => {
+      setTimeout(() => {
+        stepping = false;
+        setTimeout(() => {
+          time = 0n;
+        }, 1);
+      }, 3);
     },
+    settle: () => new Promise((resolve) => setTimeout(resolve, 8)),
     step: (ps) => {
       stepping = true;
       setTimeout(() => {
@@ -121,11 +124,55 @@ function page(over: Partial<LabDriver> = {}) {
     now: () => performance.now(),
     ...over,
   };
-  // A state message that is not the end of the step (a speed change), or the visitor's pause in the middle of it.
-  const stateMessage = () => {
-    stepping = false;
+  return { lab: new Lab(driver), state, sent, written, time: () => time };
+}
+
+// A page whose messages of the core arrive one by one, as the test says: at `at` ms of its own clock, after the command
+// that caused them. A state message and the frame after it are separate, as in the browser.
+function slowPage(
+  script: Partial<Record<"step" | "pause" | "reset", [at: number, change: Partial<Shown>][]>>,
+  start: Partial<Shown> = {},
+) {
+  const shown: Shown = { run: "paused", time: "0", stateTime: "0", stepping: false, ...start };
+  const commands: string[] = [];
+  let clock = 0;
+  let coming: { at: number; change: Partial<Shown> }[] = [];
+  const send = (name: "step" | "pause" | "reset") => () => {
+    commands.push(name);
+    if (name === "step") shown.stepping = true;
+    coming.push(...(script[name] ?? []).map(([at, change]) => ({ at: clock + at, change })));
   };
-  return { lab: new Lab(driver), state, sent, written, time: () => time, stateMessage };
+  const { lab, sent } = page({
+    state: () => ({ ...shown, loaded: true, stale: false, build: { status: "ok", errorCode: null } }),
+    step: send("step"),
+    pause: send("pause"),
+    reset: send("reset"),
+    // Answered after everything that a pause or a reset sends.
+    settle: async () => {
+      const end = clock + 100;
+      while (clock < end) await Promise.resolve();
+    },
+    wait: (ms) => {
+      clock += ms;
+      for (const m of coming.filter((c) => c.at <= clock)) Object.assign(shown, m.change);
+      coming = coming.filter((c) => c.at > clock);
+      return Promise.resolve();
+    },
+    now: () => clock,
+  });
+  return { lab, sent, commands, clock: () => clock };
+}
+interface Shown {
+  run: string;
+  time: string;
+  stateTime: string;
+  stepping: boolean;
+}
+
+// A clock that runs a second at every look.
+function fast(): () => number {
+  let clock = 0;
+  return () => (clock += 1_000);
 }
 
 describe("лаборатория агентов", () => {
@@ -252,43 +299,80 @@ describe("лаборатория агентов", () => {
     expect(time()).toBe(2_000_000_000_000n);
   });
 
-  test("прогон не кончается на постороннем состоянии, а прерванный — отказ, а не выходы", async () => {
-    const early = page();
-    const answer = early.lab.call("run", { action: "run_for", ms: 250 });
-    await new Promise((resolve) => setTimeout(resolve, 1)); // the step has started
-    early.stateMessage();
-    expect(await answer).toMatchObject({ ok: true, time_ps: "1250000000000" });
+  const MS = 1_000_000_000;
+  const at = (ms: number) => String(ms * MS);
+  const RUN = { action: "run_for", ms: 250 };
 
-    // Paused in the middle: `stepping` clears and the time never reaches the end. The page's clock runs fast here.
-    let clock = 0;
-    let pauses = 0;
-    let stepping = false;
-    const cut = page({
-      state: () => ({
-        run: "paused",
-        loaded: true,
-        time: "7",
-        stepping,
-        stale: false,
-        build: { status: "ok", errorCode: null },
-      }),
-      step: () => {
-        stepping = true;
-      },
-      pause: () => {
-        pauses += 1;
-      },
-      wait: (ms) => {
-        clock += ms;
-        if (clock > 100) stepping = false;
-        return Promise.resolve();
-      },
-      now: () => clock,
+  test("конец прогона — кадр после состояния, в том числе при $finish", async () => {
+    const end = slowPage({
+      step: [
+        [30, { stepping: false, stateTime: at(250) }],
+        [90, { time: at(250) }],
+      ],
     });
-    const refused = await cut.lab.call("run", { action: "run_for", ms: 250 });
-    expect(refused).toMatchObject({ ok: false, time_ps: "7" });
+    expect(await end.lab.call("run", RUN)).toMatchObject({ ok: true, time_ps: at(250) });
+    const finish = slowPage({
+      step: [
+        [30, { stepping: false, run: "finished", stateTime: at(50) }],
+        [90, { time: at(50) }],
+      ],
+    });
+    expect(await finish.lab.call("run", RUN)).toMatchObject({ ok: true, run: "finished", time_ps: at(50) });
+  });
+
+  test("смена скорости во время долгого прогона его не кончает", async () => {
+    const { lab, commands } = slowPage({
+      step: [
+        [30, { stepping: false, stateTime: at(10) }],
+        [9_000, { stateTime: at(250) }],
+        [9_050, { time: at(250) }],
+      ],
+    });
+    expect(await lab.call("run", RUN)).toMatchObject({ ok: true, time_ps: at(250) });
+    expect(commands).toEqual(["step"]);
+  });
+
+  test("прогон, остановленный посетителем на середине, — отказ, а не выходы", async () => {
+    const { lab, commands, clock } = slowPage({
+      step: [
+        [30, { stepping: false, stateTime: at(10) }],
+        [50, { time: at(10) }],
+      ],
+    });
+    const refused = await lab.call("run", RUN);
+    expect(refused).toMatchObject({ ok: false, time_ps: at(10) });
     expect(refused.reason).toContain("stopped before the end");
-    expect(pauses).toBe(1);
+    expect(commands).toEqual(["step", "pause"]);
+    expect(clock()).toBeLessThan(5_000);
+  });
+
+  test("прогон из хода считает время от кадра паузы, а не от прежнего кадра", async () => {
+    const { lab } = slowPage(
+      {
+        pause: [
+          [30, { run: "paused", stateTime: at(1000) }],
+          [70, { time: at(1000) }],
+        ],
+        step: [
+          [200, { stepping: false, stateTime: at(1250) }],
+          [240, { time: at(1250) }],
+        ],
+      },
+      { run: "running", time: at(100) },
+    );
+    expect(await lab.call("run", RUN)).toMatchObject({ ok: true, time_ps: at(1250) });
+  });
+
+  test("ядро не отвечает на сброс: отказ, лаборатория не занята навсегда", async () => {
+    const { lab } = page({ settle: () => new Promise(() => undefined), now: fast() });
+    expect(await lab.call("run", { action: "reset" })).toMatchObject({ ok: false });
+    expect(await lab.call("build")).toMatchObject({ ok: true });
+  });
+
+  test("UART: неверное время — отказ до отправки", async () => {
+    const { lab, sent } = page();
+    expect(await lab.call("uart_send", { text: "hi", ms: MAX_RUN_MS + 1 })).toMatchObject({ ok: false });
+    expect(sent).toEqual([]);
   });
 
   test("нажатие кнопки: нажать, подержать, отпустить; чужая кнопка — отказ", async () => {

@@ -194,8 +194,9 @@ and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12
 - **2026-12-25. `run_for` right after `reset` answered with the outputs at 0 ps.** The simulation is already paused, so
   `reset` did not wait for the core, and its late `state` message ended the wait for the step; the step went on behind
   the answer, so a second `run_for` of 2000 ms showed 4000 ms. Measured on the local bench: the answer came after 23 ms
-  at 0 ps. Now `reset` ends when the page has its frame, and a run ends at the asked time or is a refusal
-  (`web/src/lab/live.ts`, `ops.ts`). Not deployed, not repeated with a real model.
+  at 0 ps. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of the
+  asked time or of `$finish`, or is a refusal; a speed change does not end it, a silent core does not hold the lab, and
+  `uart_send` sends nothing before its checks and the pause (`web/src/lab/live.ts`, `ops.ts`; review by codex). Not deployed, not repeated with a real model.
 
 ## Deployments
 
@@ -426,6 +427,9 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
 - Any `state` message of the core clears `stepping` in `web/src/app/actions.ts` (`onCoreMessage`), also one of a speed
   change or a reset sent before the step: "Step" and "Run" are then enabled while the step still runs. The lab no longer
   depends on it (2026-12-25); the buttons do. Read in the code, not reproduced with the buttons.
+- The lab's `record` may answer with the changes known before the last fetch: it waits for any waveform, not for the
+  fetch of its own recording, and ignores both timeouts. A `press` whose hold meets `$finish` is a refusal, not the
+  outputs. Found by the review of 2026-12-25, read in the code, not reproduced.
 - Not done: plan step 8. Drafts of the texts and of the video script are next to the plan. After the judging
   (2027-01-18, 17:00 PT): disable the key `judges`, decide on `[llm]` and guests.
 

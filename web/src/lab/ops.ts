@@ -8,7 +8,8 @@ import { ledLevel } from "../parts/led";
 export const MAX_RESULT_BYTES = 60_000; // the runtime takes at most 64 KB of an action result
 export const MAX_RUN_MS = 5_000; // simulated time of one run_for, record or press: a turn must fit 90 s
 export const STEP_TIMEOUT_MS = 30_000; // wall time a step of the simulation may take
-const STEP_END_MS = 2_000; // wall time from the end of `stepping` to the frame with the end time
+const STOPPED_MS = 2_000; // wall time without a step after which a run short of its end counts as stopped
+const ANSWER_MS = 5_000; // wall time for the core to answer
 export const MAX_RECORD_SIGNALS = 16;
 export const MAX_EDIT_BYTES = 256_000;
 // Calls of an operation in one turn (one message of the visitor), decision 239. The runtime runs these without a
@@ -34,7 +35,8 @@ export interface LabDriver {
   state(): {
     run: string;
     loaded: boolean;
-    time: string;
+    time: string; // of the last frame: the outputs belong to this moment
+    stateTime: string; // of the last state message; the frame comes after it
     stepping: boolean;
     stale: boolean;
     build: { status: string; errorCode: string | null };
@@ -44,7 +46,8 @@ export interface LabDriver {
   build(): Promise<void>;
   run(): void;
   pause(): void;
-  reset(): Promise<void>; // ends when the page shows the simulation from the start
+  reset(): void;
+  settle(): Promise<void>; // ends when the page has all that the core sent for the commands before it
   step(ps: bigint): void;
   partState(id: string): {
     brightness?: number;
@@ -147,38 +150,64 @@ function runMs(args: Args, fallback: number): number | LabRefusal {
   return ms;
 }
 
+// The state and the frame of a pause, a reset or a finish are on the page.
+async function settled(driver: LabDriver): Promise<LabRefusal | null> {
+  const answer: { ok: boolean | null } = { ok: null };
+  driver.settle().then(
+    () => (answer.ok = true),
+    () => (answer.ok = false),
+  );
+  await until(driver, () => answer.ok !== null, ANSWER_MS);
+  return answer.ok ? null : refuse("The simulation does not answer; call build to start it again");
+}
+
+const FINISHED = "The simulation finished ($finish); call run with action reset";
+
 async function paused(driver: LabDriver): Promise<LabRefusal | null> {
   const state = driver.state();
-  if (state.run === "finished") return refuse("The simulation finished ($finish); call run with action reset");
-  if (state.run === "running") driver.pause();
+  if (state.run === "finished") return refuse(FINISHED);
+  if (state.run === "running") {
+    driver.pause();
+    const silent = await settled(driver);
+    if (silent) return silent;
+  }
   const ok = await until(driver, () => driver.state().run !== "running" && !driver.state().stepping, 5_000);
-  return ok ? null : refuse("The simulation did not pause");
+  if (!ok) return refuse("The simulation did not pause");
+  return driver.state().run === "finished" ? refuse(FINISHED) : null;
 }
 
 // Advance simulated time on pause and wait for the end of the step.
 async function advance(driver: LabDriver, ms: number): Promise<LabRefusal | null> {
-  const stopped = await paused(driver);
-  if (stopped) return stopped;
+  const refused = await paused(driver);
+  if (refused) return refused;
   const before = BigInt(driver.state().time);
   const length = BigInt(Math.round(ms * 1_000)) * 1_000_000n;
   driver.step(length);
   const started = await until(driver, () => driver.state().stepping || BigInt(driver.state().time) > before, 2_000);
   if (!started) return refuse("The simulation did not start the step");
-  const ended = await until(driver, () => !driver.state().stepping, STEP_TIMEOUT_MS);
-  if (!ended) {
-    driver.pause();
-    return refuse(`The step did not finish in ${String(STEP_TIMEOUT_MS / 1000)} s; ask for fewer milliseconds`);
-  }
-  // Any state message of the core clears `stepping`, and the frame comes after it: only the time proves the end.
-  const reached = await until(
-    driver,
-    () => driver.state().run === "finished" || BigInt(driver.state().time) >= before + length,
-    STEP_END_MS,
-  );
-  if (!reached) {
+  // Any state message of the core clears `stepping`, a speed change's too, and the frame comes after the state: only
+  // the time of the frame proves the end. A stopped step shows no step and a frame as late as the last state.
+  const reached = () => driver.state().run === "finished" || BigInt(driver.state().time) >= before + length;
+  let moving = driver.now();
+  const stopped = () => {
+    const now = driver.state();
+    if (now.stepping || now.stateTime !== now.time) moving = driver.now();
+    return driver.now() - moving > STOPPED_MS;
+  };
+  await until(driver, () => reached() || stopped(), STEP_TIMEOUT_MS);
+  if (!reached()) {
+    const late = !stopped();
     driver.pause(); // no step may go on behind the answer
-    return refuse("The step stopped before the end of the asked time", { time_ps: driver.state().time });
+    const silent = await settled(driver);
+    if (silent) return silent;
+    return refuse(
+      late
+        ? `The step did not finish in ${String(STEP_TIMEOUT_MS / 1000)} s; ask for fewer milliseconds`
+        : "The step stopped before the end of the asked time",
+      { time_ps: driver.state().time },
+    );
   }
+  if (driver.state().run === "finished") return settled(driver);
   return null;
 }
 
@@ -281,7 +310,7 @@ async function run(args: Args, driver: LabDriver): Promise<LabAnswer> {
   if (missing) return missing;
   if (action === "run") driver.run();
   else if (action === "pause") driver.pause();
-  else if (action === "reset") await driver.reset();
+  else if (action === "reset") driver.reset();
   else if (action === "run_for") {
     const ms = runMs(args, 1_000);
     if (typeof ms !== "number") return ms;
@@ -289,6 +318,10 @@ async function run(args: Args, driver: LabDriver): Promise<LabAnswer> {
     if (failed) return failed;
     return readOutputs(driver);
   } else return refuse("action must be run, pause, reset or run_for");
+  if (action !== "run") {
+    const silent = await settled(driver);
+    if (silent) return silent;
+  }
   const want = action === "run" ? "running" : "paused";
   await until(driver, () => driver.state().run === want || driver.state().run === "finished", 2_000);
   return done({ run: driver.state().run, time_ps: driver.state().time });
@@ -332,9 +365,11 @@ async function uartSend(args: Args, driver: LabDriver): Promise<LabAnswer> {
   if (data.length > MAX_UART_SEND) return refuse(`At most ${String(MAX_UART_SEND)} bytes at a time`);
   const uart = driver.tools.parts().find((p) => p.enabled && p.type === "uart");
   if (!uart) return refuse("The board has no UART part enabled");
-  driver.partCommand(uart.id, "send", { bytes: [...data] });
   const ms = runMs(args, 50);
   if (typeof ms !== "number") return ms;
+  const stopped = await paused(driver);
+  if (stopped) return stopped;
+  driver.partCommand(uart.id, "send", { bytes: [...data] });
   const failed = await advance(driver, ms);
   return failed ?? readOutputs(driver);
 }
