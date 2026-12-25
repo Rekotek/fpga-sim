@@ -15,8 +15,8 @@ the repository is public); decisions 210–221 and 243–258. The development is
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
-2026-12-25 (decision 258). Open: plan step 8, the submission texts, the video, and the same check on the submission
-day.
+2026-12-25 (decision 258). Open: the submission texts, the voice and the edit of the video, the form, and the same
+check on the submission day. The list of what is left is `docs/plans/hackathon/todo.md` (not in Git).
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -221,6 +221,12 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   Deployed the same day (static files `20261225-0921-5f17509`, and the demo caller): the runtime files on both sites
   are those of the repository; the organizers' check with a real OpenRouter key gives PASS on `/lab.html` and on the
   demo caller, the model answered 200 to its real request; the short run of `make e2e-prod` passed, 3 of 3.
+- **2026-12-25. The submission materials** (out of Git, next to the plan): the author read the submission text and
+  the video script; the screen clips of the video are recorded on production without sound, the numbers are those of
+  the script (1, 2, 4 Hz; 2 Hz, then 1 Hz on the demo caller); the judges get a separate OpenRouter key with a credit
+  limit for the demo caller, and its two questions passed with it. The author's decisions: the demo caller stays at
+  `verilog-tutor.pages.dev`; it does not take the judges' link. No code changed. Postponed to the author: the voice
+  and the edit of the video, the form.
 
 ## Deployments
 
@@ -265,7 +271,9 @@ Accounts on the production server: `taras` (administrator), `e2e` (acceptance te
 accounts. The passwords of `taras` and `e2e` are in the macOS keychain, services
 `fpgasim-admin-taras` and `fpgasim-e2e-prod-user`. The key of the acceptance tests is the service
 `fpgasim-e2e-prod` (the name on the server is `e2e-prod4`). The hackathon judges' key is the service
-`fpgasim-judges` (the name on the server is `judges`, decision 171). The procedure is in
+`fpgasim-judges` (the name on the server is `judges`, decision 171). The judges' OpenRouter key for the demo caller is
+the service `fpgasim-openrouter-judges` (made by the author on 2026-12-25, with a credit limit; revoke it after the
+judging). The procedure is in
 `docs/deploy-web.md`.
 
 The list of server deployments is `/var/lib/fpgasim/deploy/releases` on the VPS; of static files,
@@ -459,8 +467,11 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–258):
 - The lab's `record` may answer with the changes known before the last fetch: it waits for any waveform, not for the
   fetch of its own recording, and ignores both timeouts. A `press` whose hold meets `$finish` is a refusal, not the
   outputs. Found by the review of 2026-12-25, read in the code, not reproduced.
-- Not done: plan step 8. Drafts of the texts and of the video script are next to the plan. After the judging
-  (2027-01-18, 17:00 PT): disable the key `judges`, decide on `[llm]` and guests.
+- The status line showed a negative count, "Building... -15.4 s", in one take of the video recording on production
+  (2026-12-25, `/lab.html`, a build started from the lab's chat). Seen once in a frame, not reproduced.
+- Not done: the submission. The list is `docs/plans/hackathon/todo.md`; the texts, the video script and the screen
+  clips of the video are next to the plan. After the judging (2027-01-18, 17:00 PT): disable the key `judges`,
+  revoke the judges' OpenRouter key, decide on `[llm]` and guests.
 
 ## Working notes
 
