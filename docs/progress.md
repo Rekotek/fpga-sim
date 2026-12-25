@@ -201,8 +201,11 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
 - **2026-12-25. Three limits of the requests without a key** (decision 257, branch `server/guest-gates`): guests take
   turns to have a project read and resolved; a guest's check or build is `application/json` from the site's page or a
   program; build files have a request limit per minute. `make lint-py test-server test-tools test-examples e2e` passed.
-  Deployed the same day (section "Deployments"). Not done: a load run of guests on this release, on staging or on
-  production. The check of what the hackathon opened that led to it is kept out of Git.
+  Deployed the same day (section "Deployments"). The load run of guests on staging after it
+  (`tools/load/guests.mjs`, 2 processors): 10 guests with one edited build each finished, the longest in 81 s (93 s
+  on 2026-12-23), 28 checks got 503 and passed on a repeat; 30 guests finished, the longest in 274 s, and a keyed
+  build took 10.7 s at most against 7.5 s without guests (10.3 s against 7.4 s before); `/v1/health` answered in
+  0.06 s at most. Not done: a load run on production, and a run with projects of the largest size. The check of what the hackathon opened that led to it is kept out of Git.
 
 ## Deployments
 
@@ -228,8 +231,8 @@ and `{"enabled": false}` to the judges' key. On 2026-11-29 an off-topic question
 projects and the archive from the database" got 422 `ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary
 question got the model's answer.
 
-Staging (checked 2026-12-24; site settings `~/.config/fpgasim/site-stage.env`): build server
-`20261224-1258-f998774`, no site of its own — the interface is run locally and pointed at it. Its settings have
+Staging (checked 2026-12-25; site settings `~/.config/fpgasim/site-stage.env`): build server
+`20261224-2359-e2a26ff` (decision 257 is there), no site of its own — the interface is run locally and pointed at it. Its settings have
 `[guest]` on with `checks_per_day = 500`, `[assistant]` with `refused` for one test account, and `[llm]` for the
 test key and the other test account. The test records (the key `stage-test`, the accounts `stage-a` and `stage-b`)
 stay by the author's choice; their values are the keychain services `fpgasim-stage-key`, `fpgasim-stage-a`,
