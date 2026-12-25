@@ -139,6 +139,22 @@ def test_success_resets_login_counter(acc: Env) -> None:
         assert login_response(acc, "misha", "wrong-password").status_code == 401
 
 
+def test_stranger_does_not_lock_the_owner_out(acc: Env) -> None:
+    """Decision 259: failures lock a login for the address they come from, not for its owner elsewhere."""
+    password = acc.add_user("misha")
+    stranger = {"X-Real-IP": "203.0.113.5"}
+    owner = {"X-Real-IP": "203.0.113.6"}
+    mine = {**acc.login("misha", password), **owner}
+    statuses = [login_response(acc, "misha", "wrong-password", **stranger).status_code for _ in range(11)]
+    assert statuses == [401] * 10 + [429]
+    assert login_response(acc, "misha", password, **stranger).status_code == 429
+    assert login_response(acc, "misha", password, **owner).status_code == 200
+    # The owner's sign-in does not open the login for the stranger's address.
+    assert login_response(acc, "misha", password, **stranger).status_code == 429
+    change = {"current": password, "new": "new-password-1"}
+    assert acc.client.post("/v1/auth/password", json=change, headers=mine).status_code == 200
+
+
 def test_failures_from_one_address_lock_it(make_env: Any) -> None:  # noqa: ANN401
     env = make_env(login_failures_per_address=3)
     password = env.add_user("misha")
