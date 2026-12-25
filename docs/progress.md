@@ -217,12 +217,15 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   organizers' Stage 1 check with a real OpenRouter key failed nothing on `/lab.html` and on the demo caller, but its one
   real model request was not made: the runtime's free model answered 429. The model is now
   `openai/gpt-oss-120b`. `make check-agentic lint-scripts` and the `lab*`, `bridge` and `caller` specs passed. Not
-  deployed: it needs `make deploy-web` and `make deploy-caller`, then the check again on both sites.
+  deployed the same day (static files `20261225-0921-5f17509`, and the demo caller): the runtime files on both sites
+  are those of the repository; the organizers' check with a real OpenRouter key gives PASS on `/lab.html` and on the
+  demo caller, the model answered 200 to its real request; the short run of `make e2e-prod` passed, 3 of 3.
 
 ## Deployments
 
 Production now (checked 2026-12-25): build server `20261224-2342-622b8ed` (commit `622b8ed`, decision 257) and
-static files `20261224-2239-defd539` (the label is UTC time). The containers `api` and `launcher` run on this
+static files `20261225-0921-5f17509` (the label is UTC time; decision 258; the demo caller was deployed the same
+minute; before it `20261224-2239-defd539`). The containers `api` and `launcher` run on this
 release. `make e2e-prod`: 39 of 39 on the first run after this deployment. The warm-up built 8 examples and found 35
 ready. A guest request sent as `text/plain`, one with another site's `Origin` and a build file asked for in the
 `no-cors` mode are refused there (400, 403, 403). `/v1/health` answers `"guest": true`
@@ -417,9 +420,8 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
 
 - Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
   run does not check the guest limits at their bounds or the order of the queue.
-- The organizers' Stage 1 check has not finished with a real OpenRouter key on production (429 of the free model,
-  2026-12-24 and 25): run it again on `/lab.html` and the demo caller after decision 258 is deployed, and on the
-  submission day. Its WARN P4 says that `website_build` is not irreversible and sends a POST to `/v1/build`. "Connect
+- The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html` and on the demo caller since
+  decision 258 (2026-12-25, the check at `2775370`): run it again on the submission day, the script may change. Its WARN P4 says that `website_build` is not irreversible and sends a POST to `/v1/build`. "Connect
   with OpenRouter" was not tried with a real sign-in: the test sends the browser back with a stand-in code. Two first
   visits to `/lab` at the same moment can make two `blink3` projects.
 - The demo caller on Pages (decision 245): its first question ran with a real OpenRouter key on 2026-12-25 (decision
