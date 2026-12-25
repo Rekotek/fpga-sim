@@ -34,6 +34,37 @@ test("ссылка с ключом записывает ключ и убирае
   expect(page.url()).not.toContain(KEY);
 });
 
+test("счётчик сборки в строке состояния начинается с нуля, а не с отрицательного числа", async ({ page }) => {
+  await openWithKey(page);
+  await createFromExample(page, "blink3");
+  // The answer is held, so the counter has time to tick.
+  await page.route(/\/v1\/build$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  for (const attempt of ["первая сборка", "повторная сборка"]) {
+    // The idle time before a build is what the counter used to show with a minus.
+    await page.waitForTimeout(1000);
+    // Every text of the status, the first one of the build included: polling from the test would miss it.
+    await page.getByTestId("build-status").evaluate((status) => {
+      const texts: string[] = [];
+      const observer = new MutationObserver(() => texts.push(status.textContent));
+      observer.observe(status, { childList: true, characterData: true, subtree: true });
+      Object.assign(window, { buildTexts: texts });
+    });
+    expect(await build(page)).toBe("ok");
+    const texts = await page.evaluate(() => (window as unknown as { buildTexts: string[] }).buildTexts);
+    const seconds = texts
+      .map((text) => /^Сборка… (\S+) с$/.exec(text)?.[1])
+      .filter((value) => value !== undefined)
+      .map((value) => Number(value.replace(",", ".").replace("\u2212", "-")));
+    expect(seconds.length, `${attempt}: ${texts.join(" | ")}`).toBeGreaterThan(1);
+    expect(seconds[0], `${attempt}: ${texts.join(" | ")}`).toBeGreaterThanOrEqual(0);
+    expect(seconds[0], `${attempt}: ${texts.join(" | ")}`).toBeLessThan(0.5);
+    expect(seconds, attempt).toEqual([...seconds].sort((a, b) => a - b));
+  }
+});
+
 test("blink3 из примера собирается и запускается, уровни меняются со скоростью не ниже принятой", async ({ page }) => {
   await openWithKey(page);
   await createFromExample(page, "blink3");
