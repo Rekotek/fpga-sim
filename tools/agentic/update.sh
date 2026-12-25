@@ -38,6 +38,12 @@ local_change() {  # local_change <file in DEST> <old text> <new text>
 }
 # The model the settings panel fills in for a visitor's own Anthropic key.
 local_change runtime/ui.js 'model: "claude-sonnet-4-6",' 'model: "claude-sonnet-5-6",'
+# The model for a visitor's OpenRouter key, pasted or connected (decision 258), and the three texts that call it free.
+local_change runtime/openrouter-connect.js 'static MODEL = "google/gemma-4-31b-it:free";' 'static MODEL = "openai/gpt-oss-120b";'
+local_change runtime/openrouter-connect.js 'It uses the free model ' 'It uses the model '
+local_change runtime/openrouter-connect.js ', which allows a limited number of ' ', which your OpenRouter account pays for. '
+local_change runtime/openrouter-connect.js '"requests a day. To see or revoke' '"To see or revoke'
+local_change runtime/ui.js 'It uses a free model, which has a daily limit.' 'It uses a low-cost model, which your OpenRouter account pays for.'
 
 cat > "${DEST}/UPSTREAM.md" << EOF
 # Upstream
@@ -51,10 +57,14 @@ Copied by \`tools/agentic/update.sh\`; do not edit these files by hand (decision
 
 ## Local changes
 
-Made by the script after the copy (decision 251); each replaces one line.
+Made by the script after the copy (decisions 251, 258); each replaces one line.
 
 - \`runtime/ui.js\`: the model for a visitor's own Anthropic key is \`claude-sonnet-5-6\` (upstream:
   \`claude-sonnet-4-6\`).
+- \`runtime/openrouter-connect.js\`: the model for a visitor's OpenRouter key, pasted or connected, is
+  \`openai/gpt-oss-120b\` (upstream: \`google/gemma-4-31b-it:free\`); the message after a connection says that the
+  visitor's OpenRouter account pays for it. The comment above \`MODEL\` still describes upstream's free model.
+- \`runtime/ui.js\`: the hint under "Connect with OpenRouter" says the same.
 EOF
 echo "скопирован ${FULL} в ${DEST}"
 if [ "${COMMIT}" != "${PIN}" ]; then

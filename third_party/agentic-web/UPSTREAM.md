@@ -9,7 +9,11 @@ Copied by `tools/agentic/update.sh`; do not edit these files by hand (decision 2
 
 ## Local changes
 
-Made by the script after the copy (decision 251); each replaces one line.
+Made by the script after the copy (decisions 251, 258); each replaces one line.
 
 - `runtime/ui.js`: the model for a visitor's own Anthropic key is `claude-sonnet-5-6` (upstream:
   `claude-sonnet-4-6`).
+- `runtime/openrouter-connect.js`: the model for a visitor's OpenRouter key, pasted or connected, is
+  `openai/gpt-oss-120b` (upstream: `google/gemma-4-31b-it:free`); the message after a connection says that the
+  visitor's OpenRouter account pays for it. The comment above `MODEL` still describes upstream's free model.
+- `runtime/ui.js`: the hint under "Connect with OpenRouter" says the same.

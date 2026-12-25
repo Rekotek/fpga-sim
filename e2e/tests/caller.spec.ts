@@ -118,7 +118,7 @@ async function openCaller(page: Page): Promise<{ problems: string[]; toLab: stri
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     if (!route.request().url().endsWith("/chat/completions")) {
       return route.fulfill({
-        json: { data: [{ id: "anthropic/claude-sonnet-5.6" }, { id: "google/gemma-4-31b-it:free" }] },
+        json: { data: [{ id: "anthropic/claude-sonnet-5.6" }, { id: "openai/gpt-oss-120b" }] },
         headers: cors,
       });
     }
