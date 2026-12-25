@@ -83,7 +83,7 @@ export const API_KEY_PROVIDERS = [
     router: OpenRouterConnect.ROUTER,
     model: OpenRouterConnect.MODEL,
     keyPrefixes: [OpenRouterConnect.KEY_PREFIX],
-    accessNote: "Free tier",
+    accessNote: "Paid model",
   },
   {
     name: "OpenAI",
@@ -392,7 +392,7 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
         <button id="ns-connect-openrouter" type="button">Connect with OpenRouter</button>` : ""}
       </div>
       ${canConnectOtari ? `<div class="ns-hint">Connect with Otari: sign in to otari.ai and approve a key for this site, with nothing to copy. You choose its spending limit and when it expires.</div>` : ""}
-      ${canConnect ? `<div class="ns-hint">Connect with OpenRouter: sign in and approve a key for this site, with nothing to copy. It uses a free model, which has a daily limit.</div>` : ""}
+      ${canConnect ? `<div class="ns-hint">Connect with OpenRouter: sign in and approve a key for this site, with nothing to copy. It uses a low-cost model, which your OpenRouter account pays for.</div>` : ""}
       <details class="ns-settings-advanced">
         <summary>Advanced settings (optional)</summary>
         <div class="ns-settings-advanced-body">

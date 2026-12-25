@@ -29,10 +29,10 @@ export class OpenRouterConnect {
   static ROUTER = "https://openrouter.ai/api/v1";
 
   /**
-   * The model a connected setup uses. It is free and makes tool calls, and its free
-   * provider does not train on prompts. The visitor can pick another one in the panel.
+   * The model a connected setup uses. It makes tool calls, and the visitor's OpenRouter account
+   * pays for it. The visitor can pick another one in the panel.
    */
-  static MODEL = "google/gemma-4-31b-it:free";
+  static MODEL = "openai/gpt-oss-120b";
 
   /**
    * Every OpenRouter API key starts with this.
@@ -212,8 +212,8 @@ export class OpenRouterConnect {
     return {
       status: "connected",
       message: "Connected to OpenRouter. Your new key is saved in this browser for this site. "
-        + `It uses the free model ${OpenRouterConnect.MODEL}, which allows a limited number of `
-        + "requests a day. To see or revoke the key, use Manage this key on OpenRouter in "
+        + `It uses the model ${OpenRouterConnect.MODEL}, which your OpenRouter account pays for. `
+        + "To see or revoke the key, use Manage this key on OpenRouter in "
         + "⚙ AI model settings.",
     };
   }

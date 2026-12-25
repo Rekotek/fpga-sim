@@ -149,3 +149,26 @@ test("каждый ход рантайма сообщает странице о 
   await engine.runTurn("again");
   assert.equal(turns, 2);
 });
+
+// Decision 258. Both manifests name OpenRouter as `byok_router`, so the organizers' Stage 1 check
+// (`conformance/check_site.mjs` of cognizant-ai-labs/agentic-web) types an OpenRouter key into the settings panel,
+// and the panel fills in this model. The check answers the panel's `/models` request with the site's network model
+// names and the models below (`panelModel` in its `key_vault.mjs`, read at `2775370`); "Save and start" refuses a
+// model that is not in that answer, and the page then does not run.
+test("модель для ключа OpenRouter есть в списке моделей проверки организаторов", () => {
+  const listed = [
+    "alibaba/qwen3.8-flash",
+    "gpt-5.5",
+    "google/gemma-4-31b-it:free",
+    "models/gemini-3.8-flash",
+    "claude-sonnet-4-6",
+    "openai/gpt-oss-120b",
+  ];
+  const source = readFileSync(
+    new URL("../../third_party/agentic-web/runtime/openrouter-connect.js", import.meta.url),
+    "utf8",
+  );
+  const [, model] = /static MODEL = "([^"]+)";/.exec(source) ?? [];
+  assert.ok(listed.includes(model), `модели «${model}» нет в списке проверки`);
+  assert.doesNotMatch(model, /:free$/, "бесплатная модель OpenRouter отвечает 429 из общего лимита");
+});

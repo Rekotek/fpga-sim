@@ -96,10 +96,13 @@ function stream(reply: Reply): string {
 }
 
 // The caller's page and the visitor's router; returns the page errors and the requests that left for the lab.
-async function openCaller(page: Page): Promise<{ problems: string[]; toLab: string[]; signed: string[] }> {
+async function openCaller(
+  page: Page,
+): Promise<{ problems: string[]; toLab: string[]; signed: string[]; models: string[] }> {
   const problems: string[] = [];
   const toLab: string[] = [];
   const signed: string[] = [];
+  const models: string[] = [];
   const headers = readFileSync(join(site, "_headers"), "utf8");
   const policy = /^\/\*\n {2}Content-Security-Policy: (.*)$/m.exec(headers)?.[1] ?? "";
   expect(policy).toContain(`frame-src ${LAB};`);
@@ -118,11 +121,13 @@ async function openCaller(page: Page): Promise<{ problems: string[]; toLab: stri
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     if (!route.request().url().endsWith("/chat/completions")) {
       return route.fulfill({
-        json: { data: [{ id: "anthropic/claude-sonnet-5.6" }, { id: "google/gemma-4-31b-it:free" }] },
+        json: { data: [{ id: "anthropic/claude-sonnet-5.6" }, { id: "openai/gpt-oss-120b" }] },
         headers: cors,
       });
     }
-    const reply = script(route.request().postDataJSON() as ModelRequest);
+    const request = route.request().postDataJSON() as ModelRequest & { model: string };
+    models.push(request.model);
+    const reply = script(request);
     await route.fulfill({ body: stream(reply), contentType: "text/event-stream", headers: cors });
   });
   page.on("pageerror", (error) => problems.push(error.message));
@@ -139,7 +144,7 @@ async function openCaller(page: Page): Promise<{ problems: string[]; toLab: stri
   await page.getByRole("textbox", { name: "API key" }).fill("sk-or-v1-test");
   await page.getByRole("button", { name: "Save and start" }).click();
   await expect(page.locator("#agent-app")).not.toContainText("API key required", { timeout: 30_000 });
-  return { problems, toLab, signed };
+  return { problems, toLab, signed, models };
 }
 
 async function ask(page: Page, text: string): Promise<void> {
@@ -149,11 +154,13 @@ async function ask(page: Page, text: string): Promise<void> {
 
 test("демо-сайт: лаборатория другого сайта собирает код посетителя и меряет частоту", async ({ page }) => {
   test.setTimeout(120_000);
-  const { problems, toLab, signed } = await openCaller(page);
+  const { problems, toLab, signed, models } = await openCaller(page);
   const chat = page.locator("#ns-msgs");
   const card = chat.locator(".ns-consent");
   await ask(page, "What is wrong with my code?");
   await expect(card).toContainText("FPGA SIM lab", { timeout: 30_000 });
+  // The model the panel filled in for the OpenRouter key (decision 258).
+  expect(models[0]).toBe("openai/gpt-oss-120b");
   await expect(card).toContainText("Does led[0] blink at 1 Hz? Simulate 2000 ms.");
   expect(toLab).toEqual([]); // nothing reaches the lab before the visitor answers
   await card.getByRole("button", { name: "Allow", exact: true }).click();
