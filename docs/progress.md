@@ -207,8 +207,8 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   build took 10.7 s at most against 7.5 s without guests (10.3 s against 7.4 s before); `/v1/health` answered in
   0.06 s at most. Not done: a load run on production, and a run with projects of the largest size. The check of what the hackathon opened that led to it is kept out of Git.
 - **2026-12-25. The model for a visitor's OpenRouter key** (decision 258, branch `agentic/openrouter-model`): the
-  organizers' Stage 1 check with a real OpenRouter key passed everything on `/lab.html` and on the demo caller except
-  its one real model request, which the runtime's free model answered with 429. The model is now
+  organizers' Stage 1 check with a real OpenRouter key failed nothing on `/lab.html` and on the demo caller, but its one
+  real model request was not made: the runtime's free model answered 429. The model is now
   `openai/gpt-oss-120b`. `make check-agentic lint-scripts` and the `lab*`, `bridge` and `caller` specs passed. Not
   deployed: it needs `make deploy-web` and `make deploy-caller`, then the check again on both sites.
 

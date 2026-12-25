@@ -29,8 +29,8 @@ export class OpenRouterConnect {
   static ROUTER = "https://openrouter.ai/api/v1";
 
   /**
-   * The model a connected setup uses. It is free and makes tool calls, and its free
-   * provider does not train on prompts. The visitor can pick another one in the panel.
+   * The model a connected setup uses. It makes tool calls, and the visitor's OpenRouter account
+   * pays for it. The visitor can pick another one in the panel.
    */
   static MODEL = "openai/gpt-oss-120b";
 

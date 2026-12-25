@@ -5560,190 +5560,32 @@ that need no key.
   "Connect with OpenRouter" (`runtime/openrouter-connect.js`, `MODEL`). On 2026-12-24 and 2026-12-25 OpenRouter answered
   429 to every request for it: the shared pool of its only provider was used up, not the visitor's own limit. A
   visitor with an OpenRouter key got no answer on either site. Both manifests name OpenRouter as `byok_router`, so the
-  check takes the OpenRouter path on both sites whatever other keys the judges set: every file check and P1, P3, P5,
-  P6 passed, and its one real model request could not be made. The same is in upstream's `main`; upstream issue 394
+  check tries OpenRouter first on both sites whatever other keys the judges set: no check failed, and its one real
+  model request (P2) could not be made. The same is in upstream's `main`; upstream issue 394
   reports it.
 - **The change**, a local change of decision 251 in `tools/agentic/update.sh`: `MODEL` is `openai/gpt-oss-120b`, a paid
   model of OpenRouter (about $0.09 for a million input tokens on this day). The two texts that called the model free,
-  the message after a connection and the hint under the button, say that the visitor's OpenRouter account pays.
+  the message after a connection and the hint under the button, say that the visitor's OpenRouter account pays; the
+  note of the OpenRouter link in the panel is "Paid model".
 - **Why this model.** The check answers the panel's `/models` request with the site's network model names and the
   models its own table names for the reference panel, and the panel refuses "Save and start" for a model outside that
-  answer. Of that table only `openai/gpt-oss-120b` is a paid model of OpenRouter. The check run on the demo caller
-  built from this branch and served on this computer (`--local-site`): PASS, and OpenRouter answered 200 to its real
-  request. The same build with the paid `google/gemma-4-31b-it`, which is not in the table: the OpenRouter key was not
-  saved, the check went on with a stand-in Otari key and gave PASS with the real request skipped, as no Otari key was
-  set. `agentic/tests/lab.test.mjs` holds the table and fails for a model outside it or a free one. The lab's page
-  cannot be checked this way before a deployment: the check lets a local page reach its own address only, not the
-  build server on another port.
+  answer. `openai/gpt-oss-120b` is the paid model among those tried that is in that answer on both sites (the table
+  has it for another provider). The check run on the demo caller built from this branch and served on this computer
+  (`--local-site`): PASS, and OpenRouter answered 200 to its real request. The same build with the paid
+  `google/gemma-4-31b-it`, which is not in the table: the OpenRouter key was not saved, the check went on with a
+  stand-in Otari key and gave PASS with the real request skipped, as no Otari key was set.
+  `agentic/tests/lab.test.mjs` holds the table and fails for a model outside it or a free one. The lab's page cannot
+  be checked this way before a deployment: the check lets a local page reach its own address only, not the build
+  server on another port.
 - **What it costs.** A visitor whose OpenRouter account has no credit gets a refusal for lack of credit in place of
   the 429. Live runs on production through OpenRouter, the model set by hand: the first question of the judges'
   text on the lab's page was answered right by both models, in 9 s; on the demo caller's first question
   `openai/gpt-oss-120b` gave the lab's 2 Hz in 3 of 5, and in the other 2 it dropped the semicolons of `top.cst` on
   the way to the lab, so the build failed, while `google/gemma-4-31b-it` was right in 4 of 4. The text for the judges
   keeps its advice to set `anthropic/claude-sonnet-5.6` on the demo caller.
-- **Not chosen:** a hint on the page instead of the change (the default would stay the older model); waiting for
-  upstream (the deadline). A report to upstream is the author's to send.
-
-### 252. The build server's nginx refuses connections past Cloudflare
-
-2026-12-24. The author's choice before guests are turned on on production.
-
-- **What was found.** The production host answered `/v1/health` with 200 on its own address. The visitor's address could
-  not be forged by the configuration (nginx trusts `CF-Connecting-IP` only from Cloudflare's ranges, the service
-  listens on `127.0.0.1`), but Cloudflare's protection could be passed by.
-- **The rule** is one line of `deploy/nginx-build.conf.example` after the `real_ip` block:
-  `if ($remote_addr = $realip_remote_addr) { return 403; }`. The addresses are equal when the `real_ip` module replaced
-  nothing: the connection is not from Cloudflare or names no visitor. It needs no second list of ranges.
-- **The cost.** When Cloudflare adds a range and the file on the host is old, visitors through it get 403; before,
-  they only shared a guest counter. The file is made anew by `deploy/cloudflare-real-ip.sh`.
-- **What it does not close.** The connection still reaches nginx, so a flood of the host's address is not stopped; and
-  another Cloudflare customer's traffic comes from the same ranges. Cloudflare's Authenticated Origin Pulls with an own
-  certificate would close the second; not done.
-- **Checked** in an nginx container: a trusted connection with a visitor's address passes (IPv4 and IPv6), a direct one
-  gets 403, also with forged `CF-Connecting-IP` and `X-Real-IP`.
-
-### 253. The lab says whether an LED is lit, not only its pin's level
-
-2026-12-24. Found by the first run of the judges' steps on production with a real model.
-
-- **What was wrong.** For LED3–LED5 of `blink3` the lab's agent wrote "they stay on for the whole run"; they are dark.
-  `read_outputs` gave the pin's `level` 1 and `duty` 1, and the board's LEDs light at 0. The next answer, with the
-  comment of `top.v` read, corrected it.
-- **Now** `read_outputs` has `active_level` and `lit_now` for each LED, and the bridge's `check_design` has
-  `active_level` and `lit_at_end` for a pin with an LED, by the same function that draws the LED (`ledLevel`): a pin
-  that nothing drives is dark. The descriptions of both actions say that `duty` is the pin's share of time at 1; in
-  `read_outputs` it is of the last step, not since the start as the description said.
-- **Not chosen:** a rule in the agents' instructions: every agent of a calling site would need it too.
-- **Checked** by `web/src/lab/ops.test.ts` and `e2e/tests/bridge.spec.ts`. After the deployment of
-  2026-12-24 a real model said "stays off" for LED3–LED5 on production.
-
-### 254. The lab's own page /lab: an open example and the chat without the sign-in form
-
-2026-12-24. The author's choice. The Stage 1 check of the Open Agentic Web Challenge (`conformance/check_site.mjs` of
-its repository) opened the site root and stopped with FAIL P1 `page.runs`: it stops at a sign-in form and does not
-press "Continue without signing in".
-
-- **`/lab` opens the example `blink3` with the "Agent lab" tab.** `/lab/` and `/lab.html` are the same page. The
-  application is served at any path, so there is no new HTML entry. `/lab.html` is the address for the submission:
-  the check reads a file name as a page of the site root; `/lab` gives a `site.url` warning, as it could be the name of
-  a network.
-- **A visitor with nothing saved enters as a guest here**: opening this address is the choice that decision 243 asks
-  for. The site root is unchanged. The order of decision 230 stays: a session, a key from the link and a saved key come
-  first, so the judges' `#key=` link works at `/lab` too. The choice is stored as after the button, so the root opens
-  without the form afterwards in the same browser.
-- **The address works once.** With the lab open it becomes the project's ordinary address: a reload, "Sign in" of the
-  guest's menu, or a sign-out in another tab would otherwise make the visitor a guest again, against decision 243. A
-  reload keeps the project and the "Agent lab" tab until the project is closed (a mark in `sessionStorage`):
-  "Save and start" of the chat's AI model settings reloads the page, and the organizers' check presses it. "Connect
-  with OpenRouter" and "Connect with Otari" come back without the project's address; the mark opens it. A server without guests gives the sign-in form, one that does not answer gives "Retry"; both lead to the lab afterwards.
-- **Visits do not fill the project list**: a project named `blink3` is opened again, with the visitor's edits. For an
-  account the page first waits for the server's list, up to 5 s; without the list by then it makes a new project. If the project is open in another tab, the page shows
-  the list and says so. Two first visits at the same moment can still make two projects.
-- **Without a key the chat opens at the key field and scrolls** (the author's report of 2026-12-24: no way to reach the
-  field). The runtime's chat cuts off what does not fit, and its open AI model settings are about 560 px high, more than
-  the bottom panel; `web/src/styles.css` lets the chat scroll, the runtime is unchanged. The organizers' check had
-  passed: it moves the page by script, which works in a clipped area too. A test of a field's reach uses the wheel.
-- **Checked** by `e2e/tests/lab-page.spec.ts` and by the organizers' check on the local bench: PASS at both addresses,
-  without a real model request (no OpenRouter key). The interface and `/v1/` must be on one address for it: with
-  `--local-site` it lets the page reach its own origin only, and otherwise the page shows the form. P4 warns that
-  `build` runs without a question: a build changes nothing that has to be undone, so it stays as it is.
-
-### 255. The comments of the repository examples are in English; the lessons stay Russian
-
-2026-12-24. The author's task: the judges of the hackathon read English, and the submission uses the examples.
-
-- **All 11 examples of `examples/`, not only `blink3` and `buttons`** that the submission names: the "Examples" menu
-  shows all of them, and `list_examples` gives other sites the comment at the top of each `top.v` as its description.
-- **One language for both interface languages.** An example is a project file, not an interface string; a second copy
-  per language would have to be kept equal.
-- **The lessons (`examples/lessons/`) stay Russian**: they are copies of the author's course, and
-  `tools/lessons/import_lessons.py` replaces their files at every import.
-- Only comments changed, line for line: with the comments removed, the files are the same as before. In
-  `ws2812_badtiming` the comment gave the color in GRB order (001000); now it gives 100000, as the simulator shows it,
-  with the GRB value next to it.
-- A project already created from an example keeps its old text; `/lab` opens such a project again (decision 254).
-
-### 256. `make e2e-prod` masks keys in its output and reports
-
-2026-12-25. The author's decision, after a key got into an agent session transcript for the second time.
-
-- **The cause.** Playwright puts the failed request into the error with its headers. A run was stopped in the middle of
-  a build request; the main process died, the worker wrote `error-context.md` with `Authorization: Bearer <key>`, and
-  the agent printed the file. A guard that judges a command by the file name cannot know what is in a report.
-- **The mask works at the moment of writing** (`e2e/prod-mask/mask.ts`, called by `e2e/playwright.prod.config.ts`): it
-  wraps the writes to the output and to files in the main process and in every worker. A clean-up after the run would
-  not start when the run is killed. It is not a setting of Playwright: version 1.65.1 has none for headers.
-- **What is replaced by `***`:** the values of `FPGASIM_KEY` and `FPGASIM_USER_PASSWORD`, also in the form for a URL and
-  for JSON; any text after `Bearer`; the value of a JSON field `token` (the session of the account).
-- **Playwright's cache of compiled tests is left alone:** it is one folder for all runs on the machine, and a masked file
-  there broke the next run (found while testing with the key `x`).
-- **Not covered:** pictures and archives (`trace` is off in this configuration: do not turn it on with a real key), a key
-  that a colored comparison cuts with color codes, and `make e2e`, whose key is a local one.
-- **The check** is `e2e/tests/prod-mask.spec.ts`, a part of `make e2e`: it starts the production configuration with
-  made-up secrets, once with failing tests and once with the main process killed. Both fail without the mask.
-
-### 257. Guests take turns to be read; a guest request is JSON from the site's page; a limit of build files
-
-2026-12-25. The author's task after the check of what the hackathon opened: three limits were missing on the requests
-that need no key.
-
-- **Guests take turns to have a project read and resolved** (`Service.read_resolved`): `requests_at_once = 1` at a
-  time, `requests_waiting = 8` more wait, the next one gets 503 `BUSY`; one guest has `requests_per_guest = 2` places
-  there (the page sends a check and a build together), the next one gets 429 `RATE_LIMITED`. The three are keys of
-  `[guest]`. Reading and resolving run in the one service process and take no job, so the limits of jobs (decision 234)
-  did not bound them, and a request refused while it is resolved is not counted in a guest's day.
-  - One at a time, because two bodies are read at a time for everyone (decision 226): a key or an account always finds a
-    place.
-  - The turn ends before the cache is asked and before a job is taken: a guest whose job runs does not hold the ready
-    build of another (decisions 244 and 250).
-  - It is given back when the work ends, not when the request does: the thread of a dropped request still resolves.
-  - A waiting guest waits, it is not refused: the organizers' check and a first visit build `blink3` as a guest.
-- **A guest's check or build is `application/json`, and a guest's request comes from the site's page or from a
-  program** (`Service.guest_request`). A browser sends `text/plain` to another site without asking the server; for
-  `application/json` it asks first and gets only the site's name (CORS). An `Origin` that is neither in
-  `cors_origins` nor the server's own address is refused with 403, and so is a `Sec-Fetch-Mode` other than `cors` (a
-  picture, a script, a link). A program sends neither header and is served as before. The check runs before the
-  request is counted: a refused one does not use up the visitor's minute. Keys and sessions are unchanged: a browser
-  does not add the `Authorization` header by itself.
-- **Build files have a request limit**: `artifacts_per_minute = 240` for a key or an account (`[limits]`), 60 for a
-  guest (`[guest]`); the next request gets 429 `RATE_LIMITED`. A build asks for two files, and the browser keeps
-  them, so the numbers stop a loop, not a visitor.
-- **Not covered.** One guest thread still shares the processor with everyone: under a flood of guest requests keys
-  and accounts get slower, they do not stop. Guests behind one address share its places. The cache is one for all.
-  A load run on staging (`tools/load/guests.mjs`) is to be made before production.
-- **Checked** by `server/tests/test_guest.py`. On the code before the change the tests of the turn, of the request's
-  kind and origin and of the file limit fail; the test that a second build of a minute gets both files passes there
-  too, it guards the number of the limit.
-
-### 258. The model for a visitor's OpenRouter key is `openai/gpt-oss-120b`, not the free one
-
-2026-12-25. Found by the organizers' Stage 1 check (`conformance/check_site.mjs` of `cognizant-ai-labs/agentic-web` at
-`2775370`) run with a real OpenRouter key on the lab's page and on the demo caller.
-
-- **The cause.** The vendored runtime sets `google/gemma-4-31b-it:free` for an OpenRouter key, pasted or got by
-  "Connect with OpenRouter" (`runtime/openrouter-connect.js`, `MODEL`). On 2026-12-24 and 2026-12-25 OpenRouter answered
-  429 to every request for it: the shared pool of its only provider was used up, not the visitor's own limit. A
-  visitor with an OpenRouter key got no answer on either site. Both manifests name OpenRouter as `byok_router`, so the
-  check takes the OpenRouter path on both sites whatever other keys the judges set: every file check and P1, P3, P5,
-  P6 passed, and its one real model request could not be made. The same is in upstream's `main`; upstream issue 394
-  reports it.
-- **The change**, a local change of decision 251 in `tools/agentic/update.sh`: `MODEL` is `openai/gpt-oss-120b`, a paid
-  model of OpenRouter (about $0.09 for a million input tokens on this day). The two texts that called the model free,
-  the message after a connection and the hint under the button, say that the visitor's OpenRouter account pays.
-- **Why this model.** The check answers the panel's `/models` request with the site's network model names and the
-  models its own table names for the reference panel; the panel refuses "Save and start" for a model that is not in
-  that answer, and the page then does not run. Of that table only `openai/gpt-oss-120b` is a paid model of OpenRouter.
-  `agentic/tests/lab.test.mjs` holds the table and fails for a model outside it or a free one.
-- **What it costs.** A visitor whose OpenRouter account has no credit gets a refusal for lack of credit in place of
-  the 429. In live runs of the demo caller's first question the model gave the lab's 2 Hz in 3 of 5; in the other 2 it
-  dropped the semicolons of `top.cst` on the way to the lab and the build failed. The paid `google/gemma-4-31b-it` was
-  right in 4 of 4, but it is not in the check's table. The text for the judges keeps its advice to set
-  `anthropic/claude-sonnet-5.6` on the demo caller.
 - **Not chosen:** waiting for upstream (the freeze of 1 January); another free model (the free pools of three others
-  answered 429 the same hour, and a free one is not in the check's table); `byok_router` without OpenRouter (the
-  check would then send its real request to our own router with a key that is not ours).
+  answered 429 the same hour, and none of those tried is in the check's table); `byok_router` without OpenRouter (the
+  check then starts with the providers in its own order; the named router keeps the choice the same for every run).
 - **A setup saved before the change keeps the free model** until the visitor enters the key or connects again: the
   panel fills the model in only for a new key.
-- **Not changed:** the judges' link, which uses the server's router; the comment above `MODEL` in the copied file; the
-  note "Free tier" of the OpenRouter entry in the panel's list.
-
+- **Not changed:** the judges' link, which uses the server's router.

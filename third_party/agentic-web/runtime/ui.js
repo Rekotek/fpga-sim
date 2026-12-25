@@ -83,7 +83,7 @@ export const API_KEY_PROVIDERS = [
     router: OpenRouterConnect.ROUTER,
     model: OpenRouterConnect.MODEL,
     keyPrefixes: [OpenRouterConnect.KEY_PREFIX],
-    accessNote: "Free tier",
+    accessNote: "Paid model",
   },
   {
     name: "OpenAI",

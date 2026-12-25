@@ -36,6 +36,17 @@ local_change() {  # local_change <file in DEST> <old text> <new text>
     sed "s#${old}#${new}#" "${file}" > "${file}.new"
     mv "${file}.new" "${file}"
 }
+# A local change of the line after a line: the text to change is in the file more than once, the line before it once.
+local_change_next() {  # local_change_next <file in DEST> <text of the line before> <old text> <new text>
+    local file="${DEST}/$1" before="$2" old="$3" new="$4"
+    [ "$(grep -cF -- "${before}" "${file}")" = 1 ] || { echo "локальная правка: в $1 нет ровно одной строки с «${before}»" >&2; exit 1; }
+    [ "$(grep -F -A1 -- "${before}" "${file}" | tail -1 | grep -cF -- "${old}")" = 1 ] || { echo "локальная правка: в $1 после «${before}» нет строки с «${old}»" >&2; exit 1; }
+    awk -v before="${before}" -v old="${old}" -v new="${new}" '
+        hit { i = index($0, old); $0 = substr($0, 1, i - 1) new substr($0, i + length(old)); hit = 0 }
+        index($0, before) { hit = 1 }
+        { print }' "${file}" > "${file}.new"
+    mv "${file}.new" "${file}"
+}
 # The model the settings panel fills in for a visitor's own Anthropic key.
 local_change runtime/ui.js 'model: "claude-sonnet-4-6",' 'model: "claude-sonnet-5-6",'
 # The model for a visitor's OpenRouter key, pasted or connected (decision 258), and the three texts that call it free.
@@ -44,6 +55,9 @@ local_change runtime/openrouter-connect.js 'It uses the free model ' 'It uses th
 local_change runtime/openrouter-connect.js ', which allows a limited number of ' ', which your OpenRouter account pays for. '
 local_change runtime/openrouter-connect.js '"requests a day. To see or revoke' '"To see or revoke'
 local_change runtime/ui.js 'It uses a free model, which has a daily limit.' 'It uses a low-cost model, which your OpenRouter account pays for.'
+local_change_next runtime/ui.js 'keyPrefixes: [OpenRouterConnect.KEY_PREFIX],' 'accessNote: "Free tier",' 'accessNote: "Paid model",'
+local_change runtime/openrouter-connect.js 'It is free and makes tool calls, and its free' "It makes tool calls, and the visitor's OpenRouter account"
+local_change runtime/openrouter-connect.js 'provider does not train on prompts. ' 'pays for it. '
 
 cat > "${DEST}/UPSTREAM.md" << EOF
 # Upstream
@@ -57,14 +71,15 @@ Copied by \`tools/agentic/update.sh\`; do not edit these files by hand (decision
 
 ## Local changes
 
-Made by the script after the copy (decisions 251, 258); each replaces one line.
+Made by the script after the copy (decisions 251, 258); each replaces a part of one line.
 
 - \`runtime/ui.js\`: the model for a visitor's own Anthropic key is \`claude-sonnet-5-6\` (upstream:
   \`claude-sonnet-4-6\`).
 - \`runtime/openrouter-connect.js\`: the model for a visitor's OpenRouter key, pasted or connected, is
-  \`openai/gpt-oss-120b\` (upstream: \`google/gemma-4-31b-it:free\`); the message after a connection says that the
-  visitor's OpenRouter account pays for it. The comment above \`MODEL\` still describes upstream's free model.
-- \`runtime/ui.js\`: the hint under "Connect with OpenRouter" says the same.
+  \`openai/gpt-oss-120b\` (upstream: \`google/gemma-4-31b-it:free\`); the message after a connection and the comment
+  above \`MODEL\` say that the visitor's OpenRouter account pays for it.
+- \`runtime/ui.js\`: the hint under "Connect with OpenRouter" says the same, and the note of the OpenRouter link is
+  "Paid model" (upstream: "Free tier").
 EOF
 echo "скопирован ${FULL} в ${DEST}"
 if [ "${COMMIT}" != "${PIN}" ]; then
