@@ -15,8 +15,9 @@ the repository is public); decisions 210–221 and 243–258. The development is
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
-2026-12-25 (decision 258). Open: the submission texts, the voice and the edit of the video, the form, and the same
-check on the submission day. The list of what is left is `docs/plans/hackathon/todo.md` (not in Git).
+2026-12-25 (decision 258). Open: the last edits of the submission text, the voice and the final edit of the video,
+the form, and the same check on the submission day. The list of what is left is
+`docs/plans/hackathon/todo.md` (not in Git).
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -57,7 +58,7 @@ live checks, what was checked against a breakage) are in Git history: `git show 
 the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1) and
 `git show c593f96:docs/progress.md` (accounts); the entries of 2026-12-10 to 2026-12-24 with their measurements
 and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12-24: `git show d82a24a:docs/progress.md`,
-those of 2026-12-25: `git show c615d49:docs/progress.md`.
+those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs, `git show 60edcbe:docs/progress.md`.
 
 - **2026-11-19.** Speed with a numeric multiplier (decision 107, `a2b64ba`); the default visibility mode
   `ports` (decision 108, `450eecb`); the `SLOW` notice softened, core 0.2.1 (decision 109, `c1740f0`).
@@ -181,9 +182,7 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   the key field is in view at once and the wheel scrolls the chat in WebKit; the Stage 1 check gives PASS at `/lab.html`
   (without a real model key).
 - **2026-12-24. The lab with a real model on production**: the judges' four steps and shots 4–7 of the video passed, the
-  frequencies are right. The Stage 1 check with a real OpenRouter key did not finish: the free model that the
-  organizers' runtime sets for it answered 429; no item failed. `make e2e-prod` was stopped at the author's question:
-  21 of 39 had passed, none had failed.
+  frequencies are right.
 - **2026-12-25. `run_for` right after `reset` answered with the outputs at 0 ps:** the late `state` message of the reset
   ended the wait for the step. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of
   the asked time or of `$finish`, or is a refusal (`web/src/lab/live.ts`, `ops.ts`; review by codex). On production since
@@ -199,48 +198,40 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   session transcript the same day; the author disabled it and issued `e2e-prod4`.
 - **2026-12-25.** Documents checked against the live server and the code. The keys and the open items of the version 1
   report are out of it: they were a second, older copy of this file.
-- **2026-12-25. Three limits of the requests without a key** (decision 257, branch `server/guest-gates`): guests take
-  turns to have a project read and resolved; a guest's check or build is `application/json` from the site's page or a
-  program; build files have a request limit per minute. `make lint-py test-server test-tools test-examples e2e` passed.
-  Deployed the same day (section "Deployments"). The load run of guests on staging after it
-  (`tools/load/guests.mjs`, 2 processors): 10 guests with one edited build each finished, the longest in 81 s (93 s
-  on 2026-12-23), 28 checks got 503 and passed on a repeat; 30 guests finished, the longest in 274 s, and a keyed
-  build took 10.7 s at most against 7.5 s without guests (10.3 s against 7.4 s before); `/v1/health` answered in
-  0.06 s at most. Not done: a load run on production. The check of what the hackathon opened that led to it is kept out of Git.
-- **2026-12-25. The load run of guests with projects of the largest size** on staging (`tools/load/guests.mjs
-  --project`, the same release, 2 processors): `blink3` filled with comments to 1 034 599 bytes (the guest limit is
-  1 MB). 10 guests finished, the longest in 103 s; 30 guests finished, the longest in 359 s; a keyed build took
-  18.1 s at most against 8.0 s without guests; `/v1/health` answered in 0.39 s at most; the service was not
-  restarted. One guest through the public address of staging also finished. No failures. Not done: a run on
-  production, many guests through nginx, 1 MB of Verilog that is built and not only read. The table of the runs is
-  kept out of Git.
-- **2026-12-25. The model for a visitor's OpenRouter key** (decision 258, branch `agentic/openrouter-model`): the
-  organizers' Stage 1 check with a real OpenRouter key failed nothing on `/lab.html` and on the demo caller, but its one
-  real model request was not made: the runtime's free model answered 429. The model is now
-  `openai/gpt-oss-120b`. `make check-agentic lint-scripts` and the `lab*`, `bridge` and `caller` specs passed.
-  Deployed the same day (static files `20261225-0921-5f17509`, and the demo caller): the runtime files on both sites
-  are those of the repository; the organizers' check with a real OpenRouter key gives PASS on `/lab.html` and on the
-  demo caller, the model answered 200 to its real request; the short run of `make e2e-prod` passed, 3 of 3.
-- **2026-12-25. The submission materials** (out of Git, next to the plan): the author read the submission text and
-  the video script; the screen clips of the video are recorded on production without sound, the numbers are those of
-  the script (1, 2, 4 Hz; 2 Hz, then 1 Hz on the demo caller); the judges get a separate OpenRouter key with a credit
-  limit for the demo caller, and its two questions passed with it. The author's decisions: the demo caller stays at
-  `verilog-tutor.pages.dev`; it does not take the judges' link. No code changed. Postponed to the author: the voice
-  and the edit of the video, the form.
-- **2026-12-25. The build counter of the status line starts from zero.** At the start of a build it showed the idle time
-  with a minus until the first tick, up to 100 ms ("Building... -15.4 s" in a take of the video): the current time was
-  kept from the last tick of the build before, or from the opening of the page. The counter is now an element of one
-  build. The test in `e2e/tests/stage4.spec.ts` reads every text of the status; it failed before the change
-  (-1.1 s). Not deployed yet.
+- **2026-12-25. Three limits of the requests without a key** (decision 257): guests take turns to have a project read
+  and resolved; a guest's check or build is `application/json` from the site's page or a program; build files have a
+  request limit per minute. The check of what the hackathon opened that led to it is kept out of Git.
+- **2026-12-25. Two load runs of guests on staging after it** (`tools/load/guests.mjs`, 2 processors); every guest
+  finished, the service was not restarted:
+
+  | Project | Guests | Longest guest | Keyed build at most (without guests) |
+  |---|---|---|---|
+  | one edited `blink3` | 10 | 81 s | |
+  | one edited `blink3` | 30 | 274 s | 10.7 s (7.5 s) |
+  | `--project`, 1 034 599 bytes of the 1 MB limit, mostly comments | 10 | 103 s | |
+  | the same | 30 | 359 s | 18.1 s (8.0 s) |
+
+  `/v1/health` answered in 0.39 s at most. Not done: a run on production, many guests through nginx, 1 MB of Verilog
+  that is built and not only read.
+- **2026-12-25. The model for a visitor's OpenRouter key** is `openai/gpt-oss-120b` (decision 258): the free model of the
+  organizers' runtime answered 429. The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html`
+  and on the demo caller.
+- **2026-12-25. The submission materials** (out of Git, next to the plan): the author read the submission text and the
+  video script; the screen clips are recorded on production, a rough cut without sound is made; the judges get a
+  separate OpenRouter key with a credit limit for the demo caller. The author's decisions: the demo caller stays at
+  `verilog-tutor.pages.dev`; it does not take the judges' link. Left to the author: the voice, the final edit, the form.
+- **2026-12-25. The build counter of the status line starts from zero.** The first text of a build showed the idle time
+  with a minus, up to 100 ms ("Building... -15.4 s"): the time of the last tick was kept between builds. The test in
+  `e2e/tests/stage4.spec.ts` reads every text of the status. On production since `20261225-2014-60edcbe`, checked on
+  `/lab.html`.
 
 ## Deployments
 
 Production now (checked 2026-12-25): build server `20261224-2342-622b8ed` (commit `622b8ed`, decision 257) and
-static files `20261225-0921-5f17509` (the label is UTC time; decision 258; the demo caller was deployed the same
-minute; before it `20261224-2239-defd539`). The containers `api` and `launcher` run on this
-release. `make e2e-prod`: 39 of 39 on the first run after the server deployment, and the short run 3 of 3 after the
-static files of 2026-12-25. The warm-up built 8 examples and found 35
-ready. A guest request sent as `text/plain`, one with another site's `Origin` and a build file asked for in the
+static files `20261225-2014-60edcbe` (the label is UTC time; before it `20261225-0921-5f17509`, with which the demo
+caller was deployed). The containers `api` and `launcher` run on this server release. `make e2e-prod`: 39 of 39 on the
+first run after the server deployment, and the short run 3 of 3 after each deployment of static files of 2026-12-25. The
+warm-up built 8 examples and found 35 ready. A guest request sent as `text/plain`, one with another site's `Origin` and a build file asked for in the
 `no-cors` mode are refused there (400, 403, 403). `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
 refuses connections past Cloudflare (decision 252, installed 2026-12-24). The release before it in the list is
