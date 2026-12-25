@@ -213,6 +213,11 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   restarted. One guest through the public address of staging also finished. No failures. Not done: a run on
   production, many guests through nginx, 1 MB of Verilog that is built and not only read. The table of the runs is
   kept out of Git.
+- **2026-12-25. The model for a visitor's OpenRouter key** (decision 258, branch `agentic/openrouter-model`): the
+  organizers' Stage 1 check with a real OpenRouter key failed nothing on `/lab.html` and on the demo caller, but its one
+  real model request was not made: the runtime's free model answered 429. The model is now
+  `openai/gpt-oss-120b`. `make check-agentic lint-scripts` and the `lab*`, `bridge` and `caller` specs passed. Not
+  deployed: it needs `make deploy-web` and `make deploy-caller`, then the check again on both sites.
 
 ## Deployments
 
@@ -412,11 +417,16 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
 
 - Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
   run does not check the guest limits at their bounds or the order of the queue.
-- The organizers' Stage 1 check of `/lab.html` (decision 254) did not finish with a real OpenRouter key (429 of the free model, 2026-12-24), and "Connect
+- The organizers' Stage 1 check has not finished with a real OpenRouter key on production (429 of the free model,
+  2026-12-24 and 25): run it again on `/lab.html` and the demo caller after decision 258 is deployed, and on the
+  submission day. Its WARN P4 says that `website_build` is not irreversible and sends a POST to `/v1/build`. "Connect
   with OpenRouter" was not tried with a real sign-in: the test sends the browser back with a stand-in code. Two first
   visits to `/lab` at the same moment can make two `blink3` projects.
-- The demo caller on Pages (decision 245): not checked with an OpenRouter key, and the second exercise with a real
-  model.
+- The demo caller on Pages (decision 245): its first question ran with a real OpenRouter key on 2026-12-25 (decision
+  258); the second exercise with a real model is not checked.
+- Not checked: whether a provider's error text that repeats the visitor's key reaches the chat or the trace
+  (`third_party/agentic-web/runtime/llm.js` passes up to 300 characters of it; upstream changed this after our pinned
+  commit). Named by a review of 2026-12-25, read in the code.
 - `vite preview` reads the build server's address for its content policy from `VITE_BUILD_URL` at start, not from
   the built files: without it the policy names `localhost:8080` and the bridge cannot reach the server.
 - `signIn` in `web/src/app/actions.ts` does not look after its waits whether the sign-in is still its own (a review

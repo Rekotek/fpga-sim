@@ -342,6 +342,7 @@ starts with a pointer to a later decision.
 - 255. The comments of the repository examples are in English; the lessons stay Russian
 - 256. `make e2e-prod` masks keys in its output and reports
 - 257. Guests take turns to be read; a guest request is JSON from the site's page; a limit of build files
+- 258. The model for a visitor's OpenRouter key is `openai/gpt-oss-120b`, not the free one
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5549,3 +5550,42 @@ that need no key.
 - **Checked** by `server/tests/test_guest.py`. On the code before the change the tests of the turn, of the request's
   kind and origin and of the file limit fail; the test that a second build of a minute gets both files passes there
   too, it guards the number of the limit.
+
+### 258. The model for a visitor's OpenRouter key is `openai/gpt-oss-120b`, not the free one
+
+2026-12-25. Found by the organizers' Stage 1 check (`conformance/check_site.mjs` of `cognizant-ai-labs/agentic-web` at
+`2775370`) run with a real OpenRouter key on the lab's page and on the demo caller.
+
+- **The cause.** The vendored runtime sets `google/gemma-4-31b-it:free` for an OpenRouter key, pasted or got by
+  "Connect with OpenRouter" (`runtime/openrouter-connect.js`, `MODEL`). On 2026-12-24 and 2026-12-25 OpenRouter answered
+  429 to every request for it: the shared pool of its only provider was used up, not the visitor's own limit. A
+  visitor with an OpenRouter key got no answer on either site. Both manifests name OpenRouter as `byok_router`, so the
+  check tries OpenRouter first on both sites whatever other keys the judges set: no check failed, and its one real
+  model request (P2) could not be made. The same is in upstream's `main`; upstream issue 394
+  reports it.
+- **The change**, a local change of decision 251 in `tools/agentic/update.sh`: `MODEL` is `openai/gpt-oss-120b`, a paid
+  model of OpenRouter (about $0.09 for a million input tokens on this day). The two texts that called the model free,
+  the message after a connection and the hint under the button, say that the visitor's OpenRouter account pays; the
+  note of the OpenRouter link in the panel is "Paid model".
+- **Why this model.** The check answers the panel's `/models` request with the site's network model names and the
+  models its own table names for the reference panel, and the panel refuses "Save and start" for a model outside that
+  answer. `openai/gpt-oss-120b` is the paid model among those tried that is in that answer on both sites (the table
+  has it for another provider). The check run on the demo caller built from this branch and served on this computer
+  (`--local-site`): PASS, and OpenRouter answered 200 to its real request. The same build with the paid
+  `google/gemma-4-31b-it`, which is not in the table: the OpenRouter key was not saved, the check went on with a
+  stand-in Otari key and gave PASS with the real request skipped, as no Otari key was set.
+  `agentic/tests/lab.test.mjs` holds the table and fails for a model outside it or a free one. The lab's page cannot
+  be checked this way before a deployment: the check lets a local page reach its own address only, not the build
+  server on another port.
+- **What it costs.** A visitor whose OpenRouter account has no credit gets a refusal for lack of credit in place of
+  the 429. Live runs on production through OpenRouter, the model set by hand: the first question of the judges'
+  text on the lab's page was answered right by both models, in 9 s; on the demo caller's first question
+  `openai/gpt-oss-120b` gave the lab's 2 Hz in 3 of 5, and in the other 2 it dropped the semicolons of `top.cst` on
+  the way to the lab, so the build failed, while `google/gemma-4-31b-it` was right in 4 of 4. The text for the judges
+  keeps its advice to set `anthropic/claude-sonnet-5.6` on the demo caller.
+- **Not chosen:** waiting for upstream (the freeze of 1 January); another free model (the free pools of three others
+  answered 429 the same hour, and none of those tried is in the check's table); `byok_router` without OpenRouter (the
+  check then starts with the providers in its own order; the named router keeps the choice the same for every run).
+- **A setup saved before the change keeps the free model** until the visitor enters the key or connects again: the
+  panel fills the model in only for a new key.
+- **Not changed:** the judges' link, which uses the server's router.
