@@ -11,11 +11,12 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–257. The development is done, merged and on production since
+the repository is public); decisions 210–221 and 243–258. The development is done, merged and on production since
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
-(`https://verilog-tutor.pages.dev`). Open: plan step 8, the submission texts, the video, and the organizers' Stage 1
-check with a real OpenRouter key.
+(`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
+2026-12-25 (decision 258). Open: plan step 8, the submission texts, the video, and the same check on the submission
+day.
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -216,8 +217,8 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
 - **2026-12-25. The model for a visitor's OpenRouter key** (decision 258, branch `agentic/openrouter-model`): the
   organizers' Stage 1 check with a real OpenRouter key failed nothing on `/lab.html` and on the demo caller, but its one
   real model request was not made: the runtime's free model answered 429. The model is now
-  `openai/gpt-oss-120b`. `make check-agentic lint-scripts` and the `lab*`, `bridge` and `caller` specs passed. Not
-  deployed the same day (static files `20261225-0921-5f17509`, and the demo caller): the runtime files on both sites
+  `openai/gpt-oss-120b`. `make check-agentic lint-scripts` and the `lab*`, `bridge` and `caller` specs passed.
+  Deployed the same day (static files `20261225-0921-5f17509`, and the demo caller): the runtime files on both sites
   are those of the repository; the organizers' check with a real OpenRouter key gives PASS on `/lab.html` and on the
   demo caller, the model answered 200 to its real request; the short run of `make e2e-prod` passed, 3 of 3.
 
@@ -226,7 +227,8 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
 Production now (checked 2026-12-25): build server `20261224-2342-622b8ed` (commit `622b8ed`, decision 257) and
 static files `20261225-0921-5f17509` (the label is UTC time; decision 258; the demo caller was deployed the same
 minute; before it `20261224-2239-defd539`). The containers `api` and `launcher` run on this
-release. `make e2e-prod`: 39 of 39 on the first run after this deployment. The warm-up built 8 examples and found 35
+release. `make e2e-prod`: 39 of 39 on the first run after the server deployment, and the short run 3 of 3 after the
+static files of 2026-12-25. The warm-up built 8 examples and found 35
 ready. A guest request sent as `text/plain`, one with another site's `Origin` and a build file asked for in the
 `no-cors` mode are refused there (400, 403, 403). `/v1/health` answers `"guest": true`
 (`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
@@ -255,7 +257,7 @@ stay by the author's choice; their values are the keychain services `fpgasim-sta
 host's own address gets 403, through Cloudflare `/v1/health` gives 200.
 
 The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC into the bucket `fpgasim-backups`; on
-2026-12-24 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261224.db`, matches,
+2026-12-25 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261225.db`, matches,
 "сбоев: 0".
 Restore from R2 was checked on 2026-11-20 (`docs/deploy-server.md`, section "Copy in R2").
 
@@ -417,12 +419,13 @@ Server and core:
 - Compiling `.c`/`.S` on the server is a separate task that changes the format and the protocol; lesson 20 takes
   `prog.hex` ready-made from the course (decision 194).
 
-Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
+Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–258):
 
-- The load
-  run does not check the guest limits at their bounds or the order of the queue.
+- The load run does not check the guest limits at their bounds or the order of the queue.
 - The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html` and on the demo caller since
-  decision 258 (2026-12-25, the check at `2775370`): run it again on the submission day, the script may change. Its WARN P4 says that `website_build` is not irreversible and sends a POST to `/v1/build`. "Connect
+  decision 258 (2026-12-25, the check at `2775370`): run it again on the submission day, the script may change. Its WARN P4 says that
+  `website_build` is not irreversible and sends a POST to `/v1/build`; the author keeps it so (2026-12-25): a build
+  changes no file of the visitor. "Connect
   with OpenRouter" was not tried with a real sign-in: the test sends the browser back with a stand-in code. Two first
   visits to `/lab` at the same moment can make two `blink3` projects.
 - The demo caller on Pages (decision 245): its first question ran with a real OpenRouter key on 2026-12-25 (decision
