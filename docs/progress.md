@@ -251,7 +251,8 @@ Staging (checked 2026-12-25; site settings `~/.config/fpgasim/site-stage.env`): 
 `[guest]` on with `checks_per_day = 500`, `[assistant]` with `refused` for one test account, and `[llm]` for the
 test key and the other test account. The test records (the key `stage-test`, the accounts `stage-a` and `stage-b`)
 stay by the author's choice; their values are the keychain services `fpgasim-stage-key`, `fpgasim-stage-a`,
-`fpgasim-stage-b`. The host takes connections past Cloudflare.
+`fpgasim-stage-b`. Its nginx refuses connections past Cloudflare since 2026-12-25 (decision 252): a connection to the
+host's own address gets 403, through Cloudflare `/v1/health` gives 200.
 
 The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC into the bucket `fpgasim-backups`; on
 2026-12-24 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261224.db`, matches,
@@ -418,7 +419,7 @@ Server and core:
 
 Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–254):
 
-- Staging still takes connections past Cloudflare: the rule of decision 252 is installed on production only. The load
+- The load
   run does not check the guest limits at their bounds or the order of the queue.
 - The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html` and on the demo caller since
   decision 258 (2026-12-25, the check at `2775370`): run it again on the submission day, the script may change. Its WARN P4 says that `website_build` is not irreversible and sends a POST to `/v1/build`. "Connect
