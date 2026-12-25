@@ -11,7 +11,7 @@
 #   img-src      own images and data: (icons of editor message markers from CodeMirror).
 # Strict-Transport-Security: the access key arrives in the link and is stored in the browser, so the page needs HTTPS only.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __BUILD_URL__ https://openrouter.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __BUILD_URL__ https://openrouter.ai https://otari.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Strict-Transport-Security: max-age=31536000
@@ -39,4 +39,4 @@
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
 /bridge/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __BUILD_URL__ https://openrouter.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' __BUILD_URL__ https://openrouter.ai https://otari.ai https://api.otari.ai https://eu.api.otari.ai https://api.anthropic.com https://api.openai.com https://api.groq.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'

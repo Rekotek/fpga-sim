@@ -226,6 +226,9 @@ those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs
   `/lab.html`.
 - **2026-12-26. Failed sign-ins lock a login for the address they come from, not for everyone** (decision 259). The
   state of the production server leaves this file. Not deployed yet.
+- **2026-12-26. "Connect with Otari" in the lab's chat:** `connect-src` of `web/public/_headers` gets `https://otari.ai`,
+  where the runtime exchanges the code for a key; the demo caller had it already. Not deployed yet, not tried with a
+  real sign-in.
 
 ## Deployments
 
@@ -378,8 +381,6 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–258):
   401 (needs a text for the lab tab and the author's choice against section 5.2), or reload.
 - A running lab chat can write the visitor's own provider key after a sign-out erased it, when "Save and start" or a
   provider sign-in was waiting for its check at that moment (decision 247): read in the code, not reproduced.
-- "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
-  `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
 - Any `state` message of the core clears `stepping` in `web/src/app/actions.ts` (`onCoreMessage`), also one of a speed
   change or a reset sent before the step: "Step" and "Run" are then enabled while the step still runs. The lab no longer
   depends on it (2026-12-25); the buttons do. Read in the code, not reproduced with the buttons.
