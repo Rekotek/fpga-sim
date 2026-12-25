@@ -205,7 +205,14 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   (`tools/load/guests.mjs`, 2 processors): 10 guests with one edited build each finished, the longest in 81 s (93 s
   on 2026-12-23), 28 checks got 503 and passed on a repeat; 30 guests finished, the longest in 274 s, and a keyed
   build took 10.7 s at most against 7.5 s without guests (10.3 s against 7.4 s before); `/v1/health` answered in
-  0.06 s at most. Not done: a load run on production, and a run with projects of the largest size. The check of what the hackathon opened that led to it is kept out of Git.
+  0.06 s at most. Not done: a load run on production. The check of what the hackathon opened that led to it is kept out of Git.
+- **2026-12-25. The load run of guests with projects of the largest size** on staging (`tools/load/guests.mjs
+  --project`, the same release, 2 processors): `blink3` filled with comments to 1 034 599 bytes (the guest limit is
+  1 MB). 10 guests finished, the longest in 103 s; 30 guests finished, the longest in 359 s; a keyed build took
+  18.1 s at most against 8.0 s without guests; `/v1/health` answered in 0.39 s at most; the service was not
+  restarted. One guest through the public address of staging also finished. No failures. Not done: a run on
+  production, many guests through nginx, 1 MB of Verilog that is built and not only read. The table of the runs is
+  kept out of Git.
 
 ## Deployments
 
