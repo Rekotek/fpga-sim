@@ -11,12 +11,12 @@ import { useApp, type BuildState } from "./state";
 import { SyncIndicator } from "./SyncUi";
 import { useFrame } from "./useFrame";
 
-function buildText(build: BuildState, now: number): string {
+function buildText(build: BuildState): string {
   switch (build.status) {
     case "none":
       return t("status.build.none");
-    case "building":
-      return t("status.build.building", { seconds: formatSeconds(now - (build.startedAt ?? now)) });
+    case "building": // BuildCounter shows the seconds
+      return t("status.build.building", { seconds: formatSeconds(0) });
     case "ok":
       return build.cached
         ? t("status.build.cached")
@@ -29,22 +29,31 @@ function buildText(build: BuildState, now: number): string {
   }
 }
 
-function BuildStatus() {
-  const build = useApp((s) => s.build);
+// The seconds of a running build. It is mounted for one build only, so its first `now` is never earlier than
+// the start: a `now` kept between builds showed the idle time with a minus until the first tick.
+function BuildCounter({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
-    if (build.status !== "building") return;
     const timer = setInterval(() => {
       setNow(performance.now());
     }, 100);
     return () => {
       clearInterval(timer);
     };
-  }, [build.status]);
+  }, []);
+  return t("status.build.building", { seconds: formatSeconds(now - startedAt) });
+}
+
+function BuildStatus() {
+  const build = useApp((s) => s.build);
   const bad = build.status === "failed" || build.status === "error";
   return (
     <span className={cn("truncate", bad && "text-destructive")} data-testid="build-status">
-      {buildText(build, now)}
+      {build.status === "building" && build.startedAt !== null ? (
+        <BuildCounter key={build.startedAt} startedAt={build.startedAt} />
+      ) : (
+        buildText(build)
+      )}
     </span>
   );
 }

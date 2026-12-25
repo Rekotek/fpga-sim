@@ -227,6 +227,11 @@ those of 2026-12-25: `git show c615d49:docs/progress.md`.
   limit for the demo caller, and its two questions passed with it. The author's decisions: the demo caller stays at
   `verilog-tutor.pages.dev`; it does not take the judges' link. No code changed. Postponed to the author: the voice
   and the edit of the video, the form.
+- **2026-12-25. The build counter of the status line starts from zero.** At the start of a build it showed the idle time
+  with a minus until the first tick, up to 100 ms ("Building... -15.4 s" in a take of the video): the current time was
+  kept from the last tick of the build before, or from the opening of the page. The counter is now an element of one
+  build. The test in `e2e/tests/stage4.spec.ts` reads every text of the status; it failed before the change
+  (-1.1 s). Not deployed yet.
 
 ## Deployments
 
@@ -467,8 +472,6 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–258):
 - The lab's `record` may answer with the changes known before the last fetch: it waits for any waveform, not for the
   fetch of its own recording, and ignores both timeouts. A `press` whose hold meets `$finish` is a refusal, not the
   outputs. Found by the review of 2026-12-25, read in the code, not reproduced.
-- The status line showed a negative count, "Building... -15.4 s", in one take of the video recording on production
-  (2026-12-25, `/lab.html`, a build started from the lab's chat). Seen once in a frame, not reproduced.
 - Not done: the submission. The list is `docs/plans/hackathon/todo.md`; the texts, the video script and the screen
   clips of the video are next to the plan. After the judging (2027-01-18, 17:00 PT): disable the key `judges`,
   revoke the judges' OpenRouter key, decide on `[llm]` and guests.
