@@ -163,6 +163,12 @@ Cloudflare Pages. The steps are in `docs/deploy-server.md` and `docs/deploy-web.
 - `docs/v1-report.md` — version 1 report: acceptance criteria, build time and speed per lesson.
 - `CLAUDE.md`, `AGENTS.md` — rules for coding agents.
 
+## Support
+
+FPGA SIM is free and open source. If it helps you or your students, you can
+[sponsor it on GitHub](https://github.com/sponsors/Rekotek): the money pays for the build server,
+new boards and the assistant's AI costs.
+
 ## License
 
 MIT, see `LICENSE`. The course lessons in `examples/lessons/` are by the same author and are under

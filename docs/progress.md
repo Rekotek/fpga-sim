@@ -247,6 +247,8 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
   1920 px. The organizers' Stage 1 check was not run again after this deployment. The video clips that showed the old
   labels (shots 2 and 3) were recorded again and parts 2 and 3 of the rough cut rebuilt; the earlier files are kept
   (`docs/plans/hackathon/video/report.md`, out of Git).
+- **2026-12-27. Sponsor button** (decision 262): `.github/FUNDING.yml` and a "Support" section in both READMEs, after
+  GitHub approved the Sponsors profile. Documents only, no deployment.
 
 ## Deployments
 

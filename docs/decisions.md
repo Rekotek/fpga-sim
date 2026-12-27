@@ -353,6 +353,10 @@ starts with a pointer to a later decision.
 
 - 261. LED labels of a column give way to the chip: the common start goes above the column
 
+**2026-12-27. Author's tasks: funding**
+
+- 262. GitHub Sponsors: a sponsor button in the repository and a "Support" section in the README
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -5653,3 +5657,17 @@ they did not.
 - **Checked.** `e2e/tests/board-devices.spec.ts`: five window sizes, no label touches the chip or a plate; with the new
   condition switched off the 1440 and 1920 px cases fail. A unit case for `columnPrefix`. `make lint-web lint-scripts
   test-web`, the `board-devices` and `board9k` specs, pictures of each size looked at.
+
+## 2026-12-27. Author's tasks: funding
+
+### 262. GitHub Sponsors: a sponsor button in the repository and a "Support" section in the README
+
+2026-12-27, the author's command after GitHub approved the profile <https://github.com/sponsors/Rekotek>.
+
+- **Why.** Sponsorship pays for the build server, new boards and the assistant's AI costs, and shows grant reviewers
+  that the project is alive. GitHub Sponsors takes no fee on sponsorships from personal accounts; Open Collective
+  would need a fiscal host with its own fee, so it waits until a company asks to pay by invoice.
+- **The change.** `.github/FUNDING.yml` names the account `Rekotek`; `README.md` and `README.ru.md` get a short
+  section "Support" / "Поддержка" before the license. The tiers promise nothing with a date or a service level.
+- **For the author.** The button shows on the repository page after Settings → General → Features → Sponsorships is
+  switched on.
