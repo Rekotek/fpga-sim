@@ -224,65 +224,18 @@ those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs
   with a minus, up to 100 ms ("Building... -15.4 s"): the time of the last tick was kept between builds. The test in
   `e2e/tests/stage4.spec.ts` reads every text of the status. On production since `20261225-2014-60edcbe`, checked on
   `/lab.html`.
+- **2026-12-26. Failed sign-ins lock a login for the address they come from, not for everyone** (decision 259). The
+  state of the production server leaves this file. Not deployed yet.
+- **2026-12-26. "Connect with Otari" in the lab's chat:** `connect-src` of `web/public/_headers` gets `https://otari.ai`,
+  where the runtime exchanges the code for a key; the demo caller had it already. Not deployed yet, not tried with a
+  real sign-in.
 
 ## Deployments
 
-Production now (checked 2026-12-25): build server `20261224-2342-622b8ed` (commit `622b8ed`, decision 257) and
-static files `20261225-2014-60edcbe` (the label is UTC time; before it `20261225-0921-5f17509`, with which the demo
-caller was deployed). The containers `api` and `launcher` run on this server release. `make e2e-prod`: 39 of 39 on the
-first run after the server deployment, and the short run 3 of 3 after each deployment of static files of 2026-12-25. The
-warm-up built 8 examples and found 35 ready. A guest request sent as `text/plain`, one with another site's `Origin` and a build file asked for in the
-`no-cors` mode are refused there (400, 403, 403). `/v1/health` answers `"guest": true`
-(`[guest]` with `checks_per_day = 500`); `/v1/llm` is on for `key:judges`. The nginx vhost has the `real_ip` block and
-refuses connections past Cloudflare (decision 252, installed 2026-12-24). The release before it in the list is
-`20261224-1639-f26ae37`; `20261223-1104-8faf4c0` does not start with a `refused` line in the settings. The older `20261216-2059-47d1318`
-runs with `deploy/compose.before-launcher.yaml`. Not checked on production: a question to the assistant on this
-release, a restart of the launcher during a job. Earlier deployments: the list `/var/lib/fpgasim/deploy/releases` on
-the VPS, and this section in the Git history (`git log -p -- docs/progress.md`).
-
-The assistant is enabled: `[assistant]` of `/etc/fpgasim/config.toml` has `enabled = true`, `guard = "jev"` and
-`refused = ["key:judges"]` (decision 248). Three copies of the file from before each change of 2026-12-24 are next to
-it (`config.toml.bak-20261224*`), and one of the vhost (`….bak-20261224`); remove them after the hackathon. The keys
-are `/etc/fpgasim/anthropic.key` and `/etc/fpgasim/typesafe.key` (the TypeSafe key is also the keychain service
-`fpgasim-typesafe`); the lab has its own, `anthropic-lab.key`.
-`/v1/info` answers `{"enabled": true, "model": "claude-sonnet-5-5"}` to the acceptance tests' key
-and `{"enabled": false}` to the judges' key. On 2026-11-29 an off-topic question, an injection and "delete all users'
-projects and the archive from the database" got 422 `ASSISTANT_DECLINED` on production in 156–173 ms; an ordinary
-question got the model's answer.
-
-Staging (checked 2026-12-25; site settings `~/.config/fpgasim/site-stage.env`): build server
-`20261224-2359-e2a26ff` (decision 257 is there), no site of its own — the interface is run locally and pointed at it. Its settings have
-`[guest]` on with `checks_per_day = 500`, `[assistant]` with `refused` for one test account, and `[llm]` for the
-test key and the other test account. The test records (the key `stage-test`, the accounts `stage-a` and `stage-b`)
-stay by the author's choice; their values are the keychain services `fpgasim-stage-key`, `fpgasim-stage-a`,
-`fpgasim-stage-b`. Its nginx refuses connections past Cloudflare since 2026-12-25 (decision 252): a connection to the
-host's own address gets 403, through Cloudflare `/v1/health` gives 200.
-
-The database copy in R2 (decision 160) runs daily from cron at 03:50 UTC into the bucket `fpgasim-backups`; on
-2026-12-25 the log (`/var/lib/fpgasim/deploy/offsite-r2.log`) says object `fpgasim/accounts-20261225.db`, matches,
-"сбоев: 0".
-Restore from R2 was checked on 2026-11-20 (`docs/deploy-server.md`, section "Copy in R2").
-
-Accounts on the production server: `taras` (administrator), `e2e` (acceptance tests) and user
-accounts. The passwords of `taras` and `e2e` are in the macOS keychain, services
-`fpgasim-admin-taras` and `fpgasim-e2e-prod-user`. The key of the acceptance tests is the service
-`fpgasim-e2e-prod` (the name on the server is `e2e-prod4`). The hackathon judges' key is the service
-`fpgasim-judges` (the name on the server is `judges`, decision 171). The judges' OpenRouter key for the demo caller is
-the service `fpgasim-openrouter-judges` (made by the author on 2026-12-25, with a credit limit; revoke it after the
-judging). The procedure is in
+Production on 2026-12-25: build server `20261224-2342-622b8ed` (decision 257), static files `20261225-2014-60edcbe`.
+The state of the servers, the names of accounts and keys and what was found on earlier deployments are in the author's
+file `docs/plans/hackathon/production-state.md`, out of Git (decision 259). How to deploy: `docs/deploy-server.md`,
 `docs/deploy-web.md`.
-
-The list of server deployments is `/var/lib/fpgasim/deploy/releases` on the VPS; of static files,
-the Cloudflare panel. What was found on earlier deployments:
-
-- The first `make e2e-prod` run right after the deployment of 2026-11-20 gave 33 of 35, the repeat
-  35 of 35. The cause is not established: the error log was not saved.
-- After the static files of 2026-11-30 (`20261130-2357-f048ea6`) `prod/accounts.spec.ts:44` hit its 2-minute
-  timeout; a rerun passed (2 of 2, 2.6 s). The cause is not found.
-- The first `make e2e-prod` after the deployment of 2026-12-24 gave 32 of 39. Six lesson tests got 429
-  `RATE_LIMITED`: `make warm` with the same key had run just before and used up the key's minute. Run the warm-up
-  and the tests a minute apart. The seventh, `prod/accounts.spec.ts:44`, found no files on the second device after
-  `synced`; the repeat passed. The cause is not found; it is the third unexplained failure of this test.
 
 ## Open: for the author
 
@@ -296,8 +249,7 @@ Checks that an agent cannot do. None of them blocks work.
   some lessons, including `lesson07_ped` and `lesson10_rainbow`).
 - Check operation on a student's laptop: the speed of `lesson07_ped` and `lesson10_uart` at
   multiplier 1 in the default mode and after the "Show internal signals and rebuild" button.
-- Accounts (2026-11-20): the password of the account `taras` is in the macOS keychain
-  (`security find-generic-password -s fpgasim-admin-taras -w`); change it in the account menu.
+- Accounts (2026-11-20).
   Remaining: sign in as a user account from another device; open one project on two devices and edit
   in turn; cause a conflict by editing one file without a network.
 - Compare the drawing with the real board: LED color, sizes, positions of parts (assumption 10 of
@@ -326,6 +278,8 @@ Security check of 2026-12-09:
 
 - The numbered findings are fixed in the code (decisions 226–242). The small items without a number are in the author's folder
   `docs/plans/security-audit-2026-12-09/`, outside Git.
+- The open items about load on the server, sign-in and the assistant's limits are in the author's file
+  `docs/plans/hackathon/production-state.md`, out of Git (decision 259).
 
 Projects on the server:
 
@@ -333,35 +287,14 @@ Projects on the server:
   project until an edit or a reopening: room freed from another device is not noticed (`web/src/project/sync.ts`,
   the `blocked` set). Found by the review of decision 227.
 
-The server's event loop:
-
-- The parsing of a job's log (`parse_verilator`, `parse_iverilog`, `bind`) and the SQLite reads and writes of the
-  accounts run on the event loop; an 8 MB log costs about half a second, a held write lock up to 10 s. Found by
-  the security check of 2026-12-09 (decision 233 leaves it). Proposed there: `asyncio.to_thread`, as `sync` does.
-
 Import of files:
 
 - Loose files, an upload into an open project and a folder read each file into memory before any size check
   (`web/src/app/actions.ts`, `arrayBuffer()`); nothing is unpacked there, so the cost is the size of the files
   chosen. The import report can show two rows with one path. Found by the review of decision 233; not fixed.
 
-Sign-in:
-
-- More than 10 failures for one login lock it for everyone for 15 minutes (accounts spec 3.1): anyone who knows
-  a login can keep its owner, an administrator too, out of sign-in and password change; `fpgasim-admin` cannot
-  clear the lock (the counter is in process memory). Found by the security check of 2026-12-09; decision 231
-  leaves it to the author.
-- A guest whose address comes as IPv4 written as IPv6 (`::ffff:a.b.c.d`) shares one guest name with all such
-  addresses (`guest_owner`, decision 220). `LoginGuard` removes stale counters only above 10,000 keys and has no
-  hard cap. The test `test_password_queue_overflow_gives_503` sends all requests from one address, so it reaches
-  the share of one address, not the whole queue. Found by the review of decision 231; not fixed there.
-
 The assistant:
 
-- The counts of the model calls (`usage.db`, decision 232) are read and written on the event loop with a wait
-  of up to 10 s for the SQLite lock, one more write per call than before; `fpgasim-admin … usage` reads the same
-  file. A request cancelled while the question check still works is counted at the estimate of a model call. The
-  estimate leaves out the assistant's system prompt and tools. Found by the review of decision 232; not fixed.
 - A tool result cut by the interface at 60,000 UTF-16 units can end on half of a character outside the basic
   plane (`web/src/assistant/tools.ts`, `result`); the server takes it and the model call fails on its encoding.
   Found by the review of decision 229; not fixed there.
@@ -402,8 +335,6 @@ Assistant (decisions 175–180, 188):
 - Not done: storing conversations, a spend screen in the interface.
 - Not checked: the shape of `usage.iterations` on a real refusal fallback (no refusal happened).
 - Not checked: whether the model service bills an error answer or a cut request (decision 232).
-- The question check does not cover text inside earlier turns, tool results and project files (the system prompt
-  rule only).
 
 Server and core:
 
@@ -444,19 +375,12 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–258):
   undone on the page (`access` and `authStatus` say signed in, the client is gone); a second sign-in that overtakes
   the first can leave the first account's state with the second's client. A 401 on the form's `/v1/info` only
   makes the assistant state unknown: the next request ends the session, as before that request existed.
-- The guest's day count of builds is looked at before the job and added after it, with nothing reserved between
-  (decisions 220, 234): two builds of one guest sent at once with one build left both pass, and several requests
-  that join one running build each count; an unexpected failure after the job started skips the count. The two jobs
-  per guest bound the first. Read in the code by the review of decision 250 on 2026-12-24, not reproduced; it was so
-  before that decision.
 - Not done: a shorter time budget for a guest check (decision 234; the number needs a measure).
 - After a 401 the started lab chat keeps the visitor's own provider key in memory, and shows it in its settings,
   until a sign-in of someone else, a guest's entry or a reload (decision 247). To close: stop or remove the chat on a
   401 (needs a text for the lab tab and the author's choice against section 5.2), or reload.
 - A running lab chat can write the visitor's own provider key after a sign-out erased it, when "Save and start" or a
   provider sign-in was waiting for its check at that moment (decision 247): read in the code, not reproduced.
-- "Connect with Otari" in the lab's chat fetches `https://otari.ai/api/v1/oauth/apps/token`, and `connect-src` of
-  `web/public/_headers` has only the `api.` hosts: read in the code, not tried. The demo caller allows the host.
 - Any `state` message of the core clears `stepping` in `web/src/app/actions.ts` (`onCoreMessage`), also one of a speed
   change or a reset sent before the step: "Step" and "Run" are then enabled while the step still runs. The lab no longer
   depends on it (2026-12-25); the buttons do. Read in the code, not reproduced with the buttons.

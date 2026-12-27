@@ -67,7 +67,7 @@ class Limits:
     tb_store_bytes: int = 1024 * 1024 * 1024  # all stored waveform files
     # Accounts (accounts spec section 3.6 (docs/tz-accounts.md), decision 121).
     account_requests_per_minute: int = 60  # login, password and user operations from one account
-    login_failures_per_login: int = 10  # failed logins for one login per window
+    login_failures_per_login: int = 10  # failed logins for one login from one address per window (decision 259)
     login_failures_per_address: int = 30  # failed logins from one address per window
     login_window_seconds: int = 15 * 60
     session_days: int = 90  # a session stays valid this many days from the last request
