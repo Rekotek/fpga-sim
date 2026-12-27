@@ -83,8 +83,29 @@ export function commonPrefix(labels: readonly string[]): number {
   return length;
 }
 
+// Labels of a column of parts stand to the right of the parts. The common start goes above the column when a label
+// is taller than the pitch or the widest label does not fit before the chip or a device plate (decision 261).
+export function columnPrefix(
+  labels: readonly string[],
+  heightPx: number,
+  pitchPx: number,
+  widestPx: number,
+  roomPx: number,
+): number {
+  return heightPx + 2 > pitchPx || widestPx + 1 > roomPx ? commonPrefix(labels) : 0;
+}
+
+export interface LabelBox {
+  text: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 export class BoardScene {
   readonly contacts: Contact[];
+  private columnLabels: LabelBox[] = []; // labels of part columns of the last frame, in drawing area pixels
   private parts: ScenePart[] = [];
   private field: Field | null = null; // breadboard field; null while it has no parts
   private fit: Fit = { scale: 1, dx: 0, dy: 0 };
@@ -418,6 +439,7 @@ export class BoardScene {
     // Parts of one type in a column (the LEDs of the 20K, decision 195): labels go to the right of the parts. If a
     // label is taller than the pitch, the common start is written once above the column, the endings stay at the parts.
     const columns = new Map<string, ScenePart[]>();
+    this.columnLabels = [];
     for (const row of rows.values()) {
       const only = row.length === 1 ? row[0] : undefined;
       if (!only) continue;
@@ -430,10 +452,32 @@ export class BoardScene {
       column.sort((a, b) => a.y - b.y);
       const top = column[0];
       const pitch = Math.min(...column.slice(1).map((part, i) => part.y - (column[i]?.y ?? 0))) * fit.scale;
-      const prefix = size * 0.8 + 2 > pitch ? commonPrefix(column.map((part) => part.config.label)) : 0;
+      const texts = column.map((part) => part.config.label);
+      const start = Math.max(...column.map((part) => part.x + part.box.x + part.box.w + 0.4));
+      const bottom = column[column.length - 1];
+      // What stands to the right of the column at its height: the chip and the device plates.
+      const blocks = [{ x: g.chip.x, y: g.chip.y, w: g.chip.size, h: g.chip.size }];
+      for (const device of this.board.devices) if (device.geometry) blocks.push(device.geometry);
+      const lefts = blocks
+        .filter((r) => r.x > start && r.y + r.h / 2 > (top?.y ?? 0) - 1 && r.y - r.h / 2 < (bottom?.y ?? 0) + 1)
+        .map((r) => r.x - r.w / 2);
+      const room = (Math.min(g.width, ...lefts) - start) * fit.scale;
+      const font = size * 0.8;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.font = `${String(font)}px ${FONT}`;
+      const widths = new Map(texts.map((text) => [text, ctx.measureText(text).width]));
+      const prefix = columnPrefix(texts, font, pitch, Math.max(...widths.values()), room);
+      toBoard();
       for (const part of column) {
         const right = part.x + part.box.x + part.box.w + 0.4;
-        label(part.config.label.slice(prefix), right, part.y, "left", "#c9ccd1", 0.8);
+        const text = part.config.label.slice(prefix);
+        label(text, right, part.y, "left", "#c9ccd1", 0.8);
+        const left = fit.dx + right * fit.scale;
+        const middle = fit.dy + part.y * fit.scale;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const width = ctx.measureText(text).width;
+        toBoard();
+        this.columnLabels.push({ text, left, right: left + width, top: middle - font / 2, bottom: middle + font / 2 });
       }
       if (prefix > 0 && top) {
         const above = top.y + top.box.y - 0.9;
@@ -715,6 +759,21 @@ export class BoardScene {
     if (!this.field) return null;
     const c = cellCenter(this.field, cell);
     return { x: this.fit.dx + c.x * this.fit.scale, y: this.fit.dy + c.y * this.fit.scale };
+  }
+
+  // Labels of part columns and the rectangles they must not touch (the chip, the device plates), in drawing area
+  // pixels of the last frame.
+  labelLayout(): { labels: LabelBox[]; blocks: { left: number; right: number; top: number; bottom: number }[] } {
+    const chip = this.board.geometry.chip;
+    const rects = [{ x: chip.x, y: chip.y, w: chip.size, h: chip.size }];
+    for (const device of this.board.devices) if (device.geometry) rects.push(device.geometry);
+    const blocks = rects.map((r) => ({
+      left: this.fit.dx + (r.x - r.w / 2) * this.fit.scale,
+      right: this.fit.dx + (r.x + r.w / 2) * this.fit.scale,
+      top: this.fit.dy + (r.y - r.h / 2) * this.fit.scale,
+      bottom: this.fit.dy + (r.y + r.h / 2) * this.fit.scale,
+    }));
+    return { labels: this.columnLabels, blocks };
   }
 
   // Devices without a model: whether a device is drawn, and its center in drawing area pixels.

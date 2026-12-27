@@ -64,6 +64,12 @@ export interface DebugApi {
   parts(): { id: string; type: string; pins: Record<string, number>; origin: string; enabled: boolean }[];
   // Devices without a model: whether a device is drawn on the board, and its center in drawing area pixels.
   devices(): { id: string; drawn: boolean; point: { x: number; y: number } | null }[];
+  // Labels of part columns on the board drawing (the LEDs of the 20K) and the rectangles they must not touch:
+  // the chip and the device plates. Drawing area pixels of the last frame.
+  labelLayout(): {
+    labels: { text: string; left: number; right: number; top: number; bottom: number }[];
+    blocks: { left: number; right: number; top: number; bottom: number }[];
+  };
   // The binding in effect: the source ("pins", "cst", "ambiguous"), the .cst file, the dialog table rows
   // and warnings (PIN_FORBIDDEN, CLOCK_EXTRA …). Before the first build rows is empty.
   binding(): {
