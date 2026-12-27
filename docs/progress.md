@@ -375,8 +375,9 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–260):
 - "Connect with OpenRouter" and "Connect with Otari" were not tried with a real sign-in: the test sends the browser
   back with a stand-in code.
 - Two first visits to `/lab` at the same moment can make two `blink3` projects.
-- The demo caller on Pages (decision 245): its first question ran with a real OpenRouter key on 2026-12-25 (decision
-  258); the second exercise with a real model is not checked.
+- The demo caller on Pages (decision 245): the two questions of its first exercise ran on production with a real
+  model on 2026-12-25 (2 Hz, then 1 Hz after the fix; decision 258 and the judges' OpenRouter key). Its second
+  exercise is not checked with a real model.
 - Not checked: whether a provider's error text that repeats the visitor's key reaches the chat or the trace
   (`third_party/agentic-web/runtime/llm.js` passes up to 300 characters of it; upstream changed this after our pinned
   commit). Named by a review of 2026-12-25, read in the code.
