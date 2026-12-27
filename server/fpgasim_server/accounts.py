@@ -287,7 +287,11 @@ MAX_SESSIONS = 20  # sessions one account keeps: browsers and devices of one per
 
 
 class LoginGuard:
-    """Failed-login counters in process memory (section 3.1)."""
+    """Failed-login counters in process memory (section 3.1).
+
+    A login is counted together with the address the failures come from (decision 259): a stranger who knows a login
+    locks it for the own address only, not for its owner.
+    """
 
     def __init__(self, clock: Callable[[], int], per_login: int, per_address: int, window_ms: int) -> None:
         self.clock = clock
@@ -308,7 +312,7 @@ class LoginGuard:
 
     def locked(self, login: str, address: str) -> bool:
         return (
-            len(self._recent(f"login:{login}")) > self.per_login
+            len(self._recent(f"login:{login}@{address}")) > self.per_login
             or len(self._recent(f"addr:{address}")) > self.per_address
         )
 
@@ -318,11 +322,11 @@ class LoginGuard:
             # Guessing random logins does not pile up counters: stale ones are removed.
             for key in [k for k, v in self._failures.items() if now - v[-1] >= self.window_ms]:
                 del self._failures[key]
-        for key in (f"login:{login}", f"addr:{address}"):
+        for key in (f"login:{login}@{address}", f"addr:{address}"):
             self._failures.setdefault(key, deque()).append(now)
 
-    def succeed(self, login: str) -> None:
-        self._failures.pop(f"login:{login}", None)
+    def succeed(self, login: str, address: str) -> None:
+        self._failures.pop(f"login:{login}@{address}", None)
 
 
 class AccountStore:

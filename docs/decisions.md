@@ -343,6 +343,7 @@ starts with a pointer to a later decision.
 - 256. `make e2e-prod` masks keys in its output and reports
 - 257. Guests take turns to be read; a guest request is JSON from the site's page; a limit of build files
 - 258. The model for a visitor's OpenRouter key is `openai/gpt-oss-120b`, not the free one
+- 259. Failed sign-ins lock a login for the address they come from
 
 **2026-12-27. Author's tasks: licenses**
 
@@ -4861,7 +4862,7 @@ separate finding of the same check (the `real_ip` block of `deploy/nginx-build.c
 Not changed: more than 10 failures for one login lock that login for everyone for 15 minutes, from any address
 (section 3.1). Anyone who knows a login can keep its owner out this way. A change (a correct password passes from
 an address without failures, or a delay instead of a lock) is a change of section 3.1 and waits for the author:
-"Open: deferred" in `docs/progress.md`. A network wider than /64 (a /48 of one site) still gives many groups.
+"Open: deferred" in `docs/progress.md`. *Changed by decision 259.* A network wider than /64 (a /48 of one site) still gives many groups.
 
 ### 232. A model call is counted at its estimate before the call
 
@@ -5594,11 +5595,29 @@ that need no key.
   panel fills the model in only for a new key.
 - **Not changed:** the judges' link, which uses the server's router.
 
+### 259. Failed sign-ins lock a login for the address they come from
+
+2026-12-26, the author's choice; it closes the question that decision 231 left open. More than 10 failures for one
+login in 15 minutes locked that login for everyone, so anyone who knew a login could keep its owner out of sign-in
+and password change.
+
+- **The change.** The counter is kept for the pair of login and address (`LoginGuard` in `accounts.py`), with the
+  address counted by the rule of decision 231. A successful sign-in resets the pair of its own address only. The limit
+  of 30 failures from one address is as it was; the names of the settings are the same.
+- **The cost.** Guessing one login from many addresses has no common limit any more: each address has 10 attempts in
+  15 minutes. Password checks still go one at a time. So a password must be long and random, an administrator's first
+  of all; the shortest one allowed is still set by `MIN_PASSWORD`.
+- **Not chosen:** renaming the administrator (a name is not a secret, and the next one can become known too); a second,
+  higher limit for a login from all addresses (it brings the lock of the owner back at a higher price).
+- **The state of the production server is out of Git** since the same day: names of accounts and keys, file places and
+  open weak points were in `docs/progress.md`. The author's copy is next to the hackathon plan. The Git history keeps
+  the former text; it is not rewritten, because its dates show when the project was made.
+
 ## 2026-12-27. Author's tasks: licenses
 
 ### 260. The changed runtime files carry a notice; the README names Apache-2.0 for `third_party/`
 
-2026-12-27, the author's task of 2026-12-25 (the number 259 is taken by a decision in a branch not merged yet).
+2026-12-27, the author's task of 2026-12-25.
 
 - **Why.** The hackathon rules ask a project to comply with the licenses of the open source it uses. The vendored
   skill is under Apache-2.0, whose section 4(b) asks changed files to carry a notice of the change. Our changes of

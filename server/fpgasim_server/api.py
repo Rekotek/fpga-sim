@@ -1347,7 +1347,7 @@ def create_app(settings: Settings | None = None, log: Callable[[dict[str, Any]],
                     if guard.locked(known, address):
                         raise ApiError(429, "LOGIN_LOCKED", LOGIN_LOCKED)
                     raise ApiError(401, "BAD_CREDENTIALS", BAD_CREDENTIALS)
-                guard.succeed(known)
+                guard.succeed(known, address)
             record["owner"], record["auth"] = name, "session"
             return {"token": token, "user": service.accounts.user(name)}
 

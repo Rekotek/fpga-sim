@@ -225,16 +225,16 @@ Response: `{ "token": "…", "user": { … } }`.
 - Unknown login, wrong password, disabled account: 401 `BAD_CREDENTIALS`, with the same text. For
   an unknown login the server still computes a hash, so that the response time does not reveal
   whether the login exists.
-- More than 10 failures for one login in 15 minutes, or more than 30 failures from one address in
-  15 minutes: 429 `LOGIN_LOCKED` until the end of the window. The address is the `X-Real-IP` header
+- More than 10 failures for one login from one address in 15 minutes (decision 259), or more than 30 failures
+  from one address in 15 minutes: 429 `LOGIN_LOCKED` until the end of the window. The address is the `X-Real-IP` header
   (set by nginx); without it, the connection address. An IPv6 address counts by its /64
   network (decision 231). The counters live in process memory. A
-  successful sign-in resets the login's counter.
+  successful sign-in resets the login's counter for its address.
 
 **`POST /v1/auth/logout`** — deletes the session of the request. Response `{ "status": "ok" }`.
 
 **`POST /v1/auth/password`** — request `{ "current": "…", "new": "…" }`. Wrong current password:
-401 `BAD_CREDENTIALS`, and the failure goes into the counters of the login and of the address. Success deletes the account's
+401 `BAD_CREDENTIALS`, and the failure goes into the counters of the login at that address and of the address. Success deletes the account's
 other sessions.
 
 **`GET /v1/info`** — these fields are added to the response of section 8.3 of `tz-v1.md`:

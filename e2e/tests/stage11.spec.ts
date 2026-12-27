@@ -16,6 +16,7 @@ test("статика отдаёт политику безопасности со
   // Its own address, the build server, then exactly the AI providers of the agent lab's settings (decision 219).
   const providers = [
     "https://openrouter.ai",
+    "https://otari.ai",
     "https://api.otari.ai",
     "https://eu.api.otari.ai",
     "https://api.anthropic.com",
