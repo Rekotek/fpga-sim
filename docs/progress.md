@@ -3,7 +3,7 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-25)
+## Where we are now (2026-12-27)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
@@ -11,12 +11,13 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 
 **The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
 18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–258. The development is done, merged and on production since
+the repository is public); decisions 210–221 and 243–260. The development is done, merged and on production since
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
-2026-12-25 (decision 258). Open: the last edits of the submission text, the voice and the final edit of the video,
-the form, and the same check on the submission day. The list of what is left is
+2026-12-25 (decision 258), and on 2026-12-27 after the last deployment. No code change is planned before the freeze.
+Open, all of it the author's: the voice and the final edit of the video, the form, and the same check on the
+submission day. The list of what is left is
 `docs/plans/hackathon/todo.md` (not in Git).
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
@@ -58,7 +59,8 @@ live checks, what was checked against a breakage) are in Git history: `git show 
 the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; the older detailed stage entries: `git show c1740f0:docs/progress.md` (version 1) and
 `git show c593f96:docs/progress.md` (accounts); the entries of 2026-12-10 to 2026-12-24 with their measurements
 and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12-24: `git show d82a24a:docs/progress.md`,
-those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs, `git show 60edcbe:docs/progress.md`.
+those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs, `git show 60edcbe:docs/progress.md`;
+those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show 4e2505b:docs/progress.md`.
 
 - **2026-11-19.** Speed with a numeric multiplier (decision 107, `a2b64ba`); the default visibility mode
   `ports` (decision 108, `450eecb`); the `SLOW` notice softened, core 0.2.1 (decision 109, `c1740f0`).
@@ -225,16 +227,22 @@ those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs
   `e2e/tests/stage4.spec.ts` reads every text of the status. On production since `20261225-2014-60edcbe`, checked on
   `/lab.html`.
 - **2026-12-26. Failed sign-ins lock a login for the address they come from, not for everyone** (decision 259). The
-  state of the production server leaves this file. Not deployed yet.
+  state of the production server leaves this file.
 - **2026-12-26. "Connect with Otari" in the lab's chat:** `connect-src` of `web/public/_headers` gets `https://otari.ai`,
-  where the runtime exchanges the code for a key; the demo caller had it already. Not deployed yet, not tried with a
-  real sign-in.
+  where the runtime exchanges the code for a key; the demo caller had it already. Not tried with a real sign-in. The
+  submission does not use Otari (decision 210): the button is the runtime's own.
 - **2026-12-27. License notes** (decision 260): the two changed runtime files carry a notice of our change, made by
-  `tools/agentic/update.sh`; the README names Apache-2.0 for `third_party/agentic-web/`. Not deployed yet.
+  `tools/agentic/update.sh`; the README names Apache-2.0 for `third_party/agentic-web/`.
+- **2026-12-27. The three entries above are on production** since `20261227-1648-4e2505b` (build server, static files and
+  the demo caller). Before the merge: `make lint-py test-server test-tools test-examples e2e` on the sign-in branch
+  (server 389 of 389, end-to-end 185 of 185), `make check-agentic` and the `lab*`, `bridge` and `caller` specs on the
+  license branch (38 of 38). After the deployment: the whole `make e2e-prod`, 39 of 39; the organizers' Stage 1 check
+  at `a5efcf5` with a real OpenRouter key, PASS on `/lab.html` and on the demo caller.
 
 ## Deployments
 
-Production on 2026-12-25: build server `20261224-2342-622b8ed` (decision 257), static files `20261225-2014-60edcbe`.
+Production on 2026-12-27: build server, static files and the demo caller are `20261227-1648-4e2505b` (decisions 259
+and 260); the release before it on the build server is `20261224-2342-622b8ed`.
 The state of the servers, the names of accounts and keys and what was found on earlier deployments are in the author's
 file `docs/plans/hackathon/production-state.md`, out of Git (decision 259). How to deploy: `docs/deploy-server.md`,
 `docs/deploy-web.md`.
@@ -356,17 +364,20 @@ Server and core:
 - Compiling `.c`/`.S` on the server is a separate task that changes the format and the protocol; lesson 20 takes
   `prog.hex` ready-made from the course (decision 194).
 
-Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–258):
+Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–260):
 
 - The load run does not check the guest limits at their bounds or the order of the queue.
 - The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html` and on the demo caller since
-  decision 258 (2026-12-25, the check at `2775370`): run it again on the submission day, the script may change. Its WARN P4 says that
-  `website_build` is not irreversible and sends a POST to `/v1/build`; the author keeps it so (2026-12-25): a build
-  changes no file of the visitor. "Connect
-  with OpenRouter" was not tried with a real sign-in: the test sends the browser back with a stand-in code. Two first
-  visits to `/lab` at the same moment can make two `blink3` projects.
-- The demo caller on Pages (decision 245): its first question ran with a real OpenRouter key on 2026-12-25 (decision
-  258); the second exercise with a real model is not checked.
+  decision 258; the last run is of 2026-12-27, the check at `a5efcf5`. Run it again on the submission day, the script
+  may change. Its WARN P4 on `/lab.html` does not fail the check: on 2026-12-25 it said that `website_build` is not
+  irreversible and sends a POST to `/v1/build` (the author keeps it so: a build changes no file of the visitor); on
+  2026-12-27 it says that `website_apply_edit` returned an error in the check, so its dialog was not seen.
+- "Connect with OpenRouter" and "Connect with Otari" were not tried with a real sign-in: the test sends the browser
+  back with a stand-in code.
+- Two first visits to `/lab` at the same moment can make two `blink3` projects.
+- The demo caller on Pages (decision 245): the two questions of its first exercise ran on production with a real
+  model on 2026-12-25 (2 Hz, then 1 Hz after the fix; decision 258 and the judges' OpenRouter key). Its second
+  exercise is not checked with a real model.
 - Not checked: whether a provider's error text that repeats the visitor's key reaches the chat or the trace
   (`third_party/agentic-web/runtime/llm.js` passes up to 300 characters of it; upstream changed this after our pinned
   commit). Named by a review of 2026-12-25, read in the code.
