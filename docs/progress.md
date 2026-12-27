@@ -370,8 +370,10 @@ Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–260):
 - The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html` and on the demo caller since
   decision 258; the last run is of 2026-12-27, the check at `a5efcf5`. Run it again on the submission day, the script
   may change. Its WARN P4 on `/lab.html` does not fail the check: on 2026-12-25 it said that `website_build` is not
-  irreversible and sends a POST to `/v1/build` (the author keeps it so: a build changes no file of the visitor); on
-  2026-12-27 it says that `website_apply_edit` returned an error in the check, so its dialog was not seen.
+  irreversible and sends a POST to `/v1/build` (the author keeps it so: a build changes no file of the visitor); the
+  run of 2026-12-27 gives the same WARN. Its line about `website_apply_edit` is an INFO, not the WARN: the check sends
+  the same `old_text` and `new_text`, the page refuses before the dialog and nothing is written. So the organizers'
+  check never sees the dialog of an edit; only our end-to-end tests (`lab-chat.spec.ts`) confirm it.
 - "Connect with OpenRouter" and "Connect with Otari" were not tried with a real sign-in: the test sends the browser
   back with a stand-in code.
 - Two first visits to `/lab` at the same moment can make two `blink3` projects.
