@@ -249,6 +249,8 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
   (`docs/plans/hackathon/video/report.md`, out of Git).
 - **2026-12-27. Sponsor button** (decision 262): `.github/FUNDING.yml` and a "Support" section in both READMEs, after
   GitHub approved the Sponsors profile. Documents only, no deployment.
+- **2026-12-27. Lab manifest peer note** (decision 263): the note says that other sites call the lab through the
+  bridge. Not deployed yet: needs `make deploy-web` and the organizers' Stage 1 check after it.
 
 ## Deployments
 
