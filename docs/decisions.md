@@ -344,6 +344,10 @@ starts with a pointer to a later decision.
 - 257. Guests take turns to be read; a guest request is JSON from the site's page; a limit of build files
 - 258. The model for a visitor's OpenRouter key is `openai/gpt-oss-120b`, not the free one
 
+**2026-12-27. Author's tasks: licenses**
+
+- 260. The changed runtime files carry a notice; the README names Apache-2.0 for `third_party/`
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -5589,3 +5593,21 @@ that need no key.
 - **A setup saved before the change keeps the free model** until the visitor enters the key or connects again: the
   panel fills the model in only for a new key.
 - **Not changed:** the judges' link, which uses the server's router.
+
+## 2026-12-27. Author's tasks: licenses
+
+### 260. The changed runtime files carry a notice; the README names Apache-2.0 for `third_party/`
+
+2026-12-27, the author's task of 2026-12-25 (the number 259 is taken by a decision in a branch not merged yet).
+
+- **Why.** The hackathon rules ask a project to comply with the licenses of the open source it uses. The vendored
+  skill is under Apache-2.0, whose section 4(b) asks changed files to carry a notice of the change. Our changes of
+  `runtime/ui.js` and `runtime/openrouter-connect.js` (decisions 251, 258) were listed only in `UPSTREAM.md`. This is
+  the agent's reading of the license, not a lawyer's.
+- **The change.** `tools/agentic/update.sh` appends to the second line of both files that FPGA SIM changed them and
+  where the list is; the line is upstream's own note about its changes, so no line is added and the line numbers stay.
+  The notice names the file in the repository: the published runtime has no `UPSTREAM.md` next to it.
+- **The README** (`README.md`, `README.ru.md`), section "License", says that `third_party/agentic-web/` is a copy under
+  Apache-2.0 and where its licenses and our changes are.
+- **Checked.** The script run again at the pinned commit gives the committed files; `make check-agentic`; the `lab*`,
+  `bridge` and `caller` specs.

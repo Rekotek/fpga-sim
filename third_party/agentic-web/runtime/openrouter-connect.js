@@ -1,5 +1,5 @@
 // openrouter-connect.js — the "Connect with OpenRouter" sign-in.
-// Added by agentic-web. See README.md in this folder.
+// Added by agentic-web. See README.md in this folder. Changed by FPGA SIM: the list is in third_party/agentic-web/UPSTREAM.md of its repository, "Local changes".
 //
 // OpenRouter's sign-in (OAuth with PKCE) gives this page a key for the visitor's own
 // OpenRouter account, so the visitor does not copy and paste one. Sites need no app

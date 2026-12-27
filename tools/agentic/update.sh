@@ -58,6 +58,11 @@ local_change runtime/ui.js 'It uses a free model, which has a daily limit.' 'It 
 local_change_next runtime/ui.js 'keyPrefixes: [OpenRouterConnect.KEY_PREFIX],' 'accessNote: "Free tier",' 'accessNote: "Paid model",'
 local_change runtime/openrouter-connect.js 'It is free and makes tool calls, and its free' "It makes tool calls, and the visitor's OpenRouter account"
 local_change runtime/openrouter-connect.js 'provider does not train on prompts. ' 'pays for it. '
+# A notice in each file changed above (Apache-2.0, section 4(b); decision 260). The published copy of the runtime has
+# no UPSTREAM.md next to it, so the notice names the file in the repository.
+NOTICE=' Changed by FPGA SIM: the list is in third_party/agentic-web/UPSTREAM.md of its repository, "Local changes".'
+local_change runtime/ui.js '// Changed by agentic-web. See README.md in this folder for what changed.' "// Changed by agentic-web. See README.md in this folder for what changed.${NOTICE}"
+local_change runtime/openrouter-connect.js '// Added by agentic-web. See README.md in this folder.' "// Added by agentic-web. See README.md in this folder.${NOTICE}"
 
 cat > "${DEST}/UPSTREAM.md" << EOF
 # Upstream
@@ -71,7 +76,7 @@ Copied by \`tools/agentic/update.sh\`; do not edit these files by hand (decision
 
 ## Local changes
 
-Made by the script after the copy (decisions 251, 258); each replaces a part of one line.
+Made by the script after the copy (decisions 251, 258, 260); each replaces a part of one line.
 
 - \`runtime/ui.js\`: the model for a visitor's own Anthropic key is \`claude-sonnet-5-6\` (upstream:
   \`claude-sonnet-4-6\`).
@@ -80,6 +85,7 @@ Made by the script after the copy (decisions 251, 258); each replaces a part of 
   above \`MODEL\` say that the visitor's OpenRouter account pays for it.
 - \`runtime/ui.js\`: the hint under "Connect with OpenRouter" says the same, and the note of the OpenRouter link is
   "Paid model" (upstream: "Free tier").
+- Both files say in their second line that FPGA SIM changed them and name this list (decision 260).
 EOF
 echo "скопирован ${FULL} в ${DEST}"
 if [ "${COMMIT}" != "${PIN}" ]; then

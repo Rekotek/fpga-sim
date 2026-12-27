@@ -167,3 +167,8 @@ Cloudflare Pages. The steps are in `docs/deploy-server.md` and `docs/deploy-web.
 
 MIT, see `LICENSE`. The course lessons in `examples/lessons/` are by the same author and are under
 the same license.
+
+The folder `third_party/agentic-web/` is not ours: it is a copy of the `agentify-website` skill and its browser
+runtime from [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-labs/agentic-web), under Apache-2.0
+(`third_party/agentic-web/LICENSE`, `third_party/agentic-web/runtime/LICENSE.txt`). The few lines we changed in it are
+listed in `third_party/agentic-web/UPSTREAM.md`.

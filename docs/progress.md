@@ -224,6 +224,8 @@ those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs
   with a minus, up to 100 ms ("Building... -15.4 s"): the time of the last tick was kept between builds. The test in
   `e2e/tests/stage4.spec.ts` reads every text of the status. On production since `20261225-2014-60edcbe`, checked on
   `/lab.html`.
+- **2026-12-27. License notes** (decision 260): the two changed runtime files carry a notice of our change, made by
+  `tools/agentic/update.sh`; the README names Apache-2.0 for `third_party/agentic-web/`. Not deployed yet.
 
 ## Deployments
 

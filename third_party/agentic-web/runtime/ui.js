@@ -1,5 +1,5 @@
 // ui.js — the themeable chat + execution-trace inspector.
-// Changed by agentic-web. See README.md in this folder for what changed.
+// Changed by agentic-web. See README.md in this folder for what changed. Changed by FPGA SIM: the list is in third_party/agentic-web/UPSTREAM.md of its repository, "Local changes".
 //
 // Renders three surfaces from the trace bus: a chat pane, a live network/origin
 // graph, and a chronological execution log. Businesses restyle via CSS variables

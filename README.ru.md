@@ -42,3 +42,8 @@
 ## Лицензия
 
 MIT, см. `LICENSE`. Уроки курса в `examples/lessons/` — того же автора, под той же лицензией.
+
+Каталог `third_party/agentic-web/` — не наш: это копия навыка `agentify-website` и его браузерного runtime из
+[cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-labs/agentic-web), под Apache-2.0
+(`third_party/agentic-web/LICENSE`, `third_party/agentic-web/runtime/LICENSE.txt`). Несколько изменённых нами строк
+перечислены в `third_party/agentic-web/UPSTREAM.md`.
