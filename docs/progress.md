@@ -15,7 +15,8 @@ the repository is public); decisions 210–221 and 243–260. The development is
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
-2026-12-25 (decision 258), and on 2026-12-27 after the last deployment. No code change is planned before the freeze.
+2026-12-25 (decision 258), and on 2026-12-27 after the deployment of `20261227-1648-4e2505b`; it was not run after the
+static files of `20261227-2012-d084c4c` (LED labels, decision 261). No code change is planned before the freeze.
 Open, all of it the author's: the voice and the final edit of the video, the form, and the same check on the
 submission day. The list of what is left is
 `docs/plans/hackathon/todo.md` (not in Git).
@@ -241,13 +242,17 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
 - **2026-12-27. LED labels of the 20K do not run onto the chip** (decision 261; the author's report). When a full label
   does not fit between an LED and the chip, "LED" is written once above the column and the digits stay at the LEDs.
   Checked: `make lint-web lint-scripts test-web` (unit 341 of 341), the `board-devices` and `board9k` specs (13 of 13),
-  pictures at five window sizes. Not on production until `make deploy-web`. Not done: the author's video shows the
-  old drawing in one clip; a new recording of that clip is the author's.
+  pictures at five window sizes. On production since the static files `20261227-2012-d084c4c` (`make deploy-web`
+  only). After the deployment: the short run of `make e2e-prod`, 3 of 3; `/lab.html` looked at in windows of 1440 and
+  1920 px. The organizers' Stage 1 check was not run again after this deployment. The video clips that showed the old
+  labels (shots 2 and 3) were recorded again and parts 2 and 3 of the rough cut rebuilt; the earlier files are kept
+  (`docs/plans/hackathon/video/report.md`, out of Git).
 
 ## Deployments
 
-Production on 2026-12-27: build server, static files and the demo caller are `20261227-1648-4e2505b` (decisions 259
-and 260); the release before it on the build server is `20261224-2342-622b8ed`.
+Production on 2026-12-27: the static files are `20261227-2012-d084c4c` (decision 261); the build server and the demo
+caller are `20261227-1648-4e2505b` (decisions 259 and 260); the release before it on the build server is
+`20261224-2342-622b8ed`.
 The state of the servers, the names of accounts and keys and what was found on earlier deployments are in the author's
 file `docs/plans/hackathon/production-state.md`, out of Git (decision 259). How to deploy: `docs/deploy-server.md`,
 `docs/deploy-web.md`.
