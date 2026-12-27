@@ -9,7 +9,7 @@ Copied by `tools/agentic/update.sh`; do not edit these files by hand (decision 2
 
 ## Local changes
 
-Made by the script after the copy (decisions 251, 258); each replaces a part of one line.
+Made by the script after the copy (decisions 251, 258, 260); each replaces a part of one line.
 
 - `runtime/ui.js`: the model for a visitor's own Anthropic key is `claude-sonnet-5-6` (upstream:
   `claude-sonnet-4-6`).
@@ -18,3 +18,4 @@ Made by the script after the copy (decisions 251, 258); each replaces a part of 
   above `MODEL` say that the visitor's OpenRouter account pays for it.
 - `runtime/ui.js`: the hint under "Connect with OpenRouter" says the same, and the note of the OpenRouter link is
   "Paid model" (upstream: "Free tier").
+- Both files say in their second line that FPGA SIM changed them and name this list (decision 260).

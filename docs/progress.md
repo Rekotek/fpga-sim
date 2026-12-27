@@ -229,6 +229,8 @@ those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs
 - **2026-12-26. "Connect with Otari" in the lab's chat:** `connect-src` of `web/public/_headers` gets `https://otari.ai`,
   where the runtime exchanges the code for a key; the demo caller had it already. Not deployed yet, not tried with a
   real sign-in.
+- **2026-12-27. License notes** (decision 260): the two changed runtime files carry a notice of our change, made by
+  `tools/agentic/update.sh`; the README names Apache-2.0 for `third_party/agentic-web/`. Not deployed yet.
 
 ## Deployments
 
