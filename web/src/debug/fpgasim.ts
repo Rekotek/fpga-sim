@@ -96,6 +96,7 @@ export const api: DebugApi = {
   pins: () => currentScene()?.pins(currentSimulation()?.live ?? null) ?? [],
   parts: () => currentScene()?.partList() ?? [],
   devices: () => currentScene()?.devices() ?? [],
+  labelLayout: () => currentScene()?.labelLayout() ?? { labels: [], blocks: [] },
   binding() {
     const source = currentSource();
     const binding = currentBinding();

@@ -52,3 +52,34 @@ test("9K: HDMI и флеш на рисунке; список под ним на�
   await expect(page.getByTestId("devices-summary")).toContainText("(4)");
   await shoot(page, "board-9k");
 });
+
+// The author's report of 2026-12-27: "LED0"…"LED5" ran onto the chip outline at ordinary window sizes (decision 261).
+for (const size of [
+  { width: 1024, height: 700 },
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 2560, height: 1400 },
+]) {
+  test(`20K, окно ${String(size.width)}×${String(size.height)}: подписи светодиодов не заходят на микросхему`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await openWithKey(page);
+    await createFromExample(page, "blink3");
+    await page.waitForTimeout(300);
+    const { labels, blocks } = await sim(page, (api) => api.labelLayout());
+    expect(labels).toHaveLength(6);
+    for (const label of labels) {
+      for (const block of blocks) {
+        const apart =
+          label.right + 1 <= block.left ||
+          label.left >= block.right ||
+          label.bottom <= block.top ||
+          label.top >= block.bottom;
+        expect(apart, `${label.text}: ${JSON.stringify(label)} и ${JSON.stringify(block)}`).toBe(true);
+      }
+    }
+    if (shots) await page.getByTestId("board").screenshot({ path: `${shots}/leds-${String(size.width)}.png` });
+  });
+}

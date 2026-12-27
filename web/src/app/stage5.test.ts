@@ -1,7 +1,7 @@
 // Message table, layout, multipliers and steps, file names, board drawing, widgets, examples.
 import { describe, expect, test } from "vitest";
 import { boardContacts, boardExtent, fitBoard, pinState } from "../board/layout";
-import { commonPrefix } from "../board/scene";
+import { columnPrefix, commonPrefix } from "../board/scene";
 import { ButtonWidget } from "../parts/button";
 import { ledBrightness, ledLevel, smoothBrightness } from "../parts/led";
 import { boardById, diagnosticCodes, diagnosticEntry, listExamples, partDescription } from "../project/assets";
@@ -308,6 +308,14 @@ describe("чертёж платы Tang Nano 20K", () => {
     expect(commonPrefix(["S1", "S2"])).toBe(1);
     expect(commonPrefix(["A", "A"])).toBe(0);
     expect(commonPrefix(["UART", "WS2812"])).toBe(0);
+  });
+
+  test("подписи столбца: общее начало уходит наверх, если подпись выше шага или шире места до микросхемы", () => {
+    const leds = ["LED0", "LED1", "LED5"];
+    expect(columnPrefix(leds, 10, 20, 30, 40)).toBe(0);
+    expect(columnPrefix(leds, 10, 11, 30, 40)).toBe(3);
+    expect(columnPrefix(leds, 10, 20, 39, 40)).toBe(0);
+    expect(columnPrefix(leds, 10, 20, 39.5, 40)).toBe(3);
   });
 
   test("у типов встроенных деталей есть описания", () => {

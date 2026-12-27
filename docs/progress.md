@@ -238,6 +238,11 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
   (server 389 of 389, end-to-end 185 of 185), `make check-agentic` and the `lab*`, `bridge` and `caller` specs on the
   license branch (38 of 38). After the deployment: the whole `make e2e-prod`, 39 of 39; the organizers' Stage 1 check
   at `a5efcf5` with a real OpenRouter key, PASS on `/lab.html` and on the demo caller.
+- **2026-12-27. LED labels of the 20K do not run onto the chip** (decision 261; the author's report). When a full label
+  does not fit between an LED and the chip, "LED" is written once above the column and the digits stay at the LEDs.
+  Checked: `make lint-web lint-scripts test-web` (unit 341 of 341), the `board-devices` and `board9k` specs (13 of 13),
+  pictures at five window sizes. Not on production until `make deploy-web`. Not done: the author's video shows the
+  old drawing in one clip; a new recording of that clip is the author's.
 
 ## Deployments
 

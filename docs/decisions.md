@@ -349,6 +349,10 @@ starts with a pointer to a later decision.
 
 - 260. The changed runtime files carry a notice; the README names Apache-2.0 for `third_party/`
 
+**2026-12-27. Author's tasks: board drawing**
+
+- 261. LED labels of a column give way to the chip: the common start goes above the column
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -5630,3 +5634,22 @@ and password change.
   Apache-2.0 and where its licenses and our changes are.
 - **Checked.** The script run again at the pinned commit gives the committed files; `make check-agentic`; the `lab*`,
   `bridge` and `caller` specs.
+
+### 261. LED labels of a column give way to the chip: the common start goes above the column
+
+2026-12-27. The author's report: on the 20K drawing "LED0"…"LED5" ran onto the outline of the chip; on a large drawing
+they did not.
+
+- **Cause.** Decision 195 moved the common start of the labels ("LED") above the column only when a label was taller
+  than the pitch. The width was not checked. The room between an LED and the chip is fixed in millimeters, and the font
+  is set in pixels with a floor of 8 px, so at middle sizes of the drawing (windows of 1440 and 1920 px in the test)
+  a full label was wider than the room.
+- **Rule.** The common start also goes above the column when the widest full label plus 1 px does not fit before what
+  stands to the right of the column at its height: the chip or a device plate (`columnPrefix` in
+  `web/src/board/scene.ts`). A large drawing, where the full labels fit, keeps them. The board files did not change:
+  their coordinates come from the Sipeed photo (decision 195).
+- **For the tests.** `window.__fpgasim.labelLayout()` gives the rectangles of the column labels and of the chip and
+  the device plates in drawing area pixels.
+- **Checked.** `e2e/tests/board-devices.spec.ts`: five window sizes, no label touches the chip or a plate; with the new
+  condition switched off the 1440 and 1920 px cases fail. A unit case for `columnPrefix`. `make lint-web lint-scripts
+  test-web`, the `board-devices` and `board9k` specs, pictures of each size looked at.
