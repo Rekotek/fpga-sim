@@ -17,9 +17,10 @@ submission), `/v1/llm` for the judges' key, builds without an account, the bridg
 
 The organizers' Stage 1 check with a real OpenRouter key: PASS on `/lab.html` and on the demo caller on 2026-12-28, after
 the new look of the agent pages (decision 266; the static files `20261228-1454-af80289`, the demo caller from `af80289`).
-Earlier on the same day, on the look before it, the author asked two of the judges' four questions in the lab and both
-questions of the demo caller with a real model: the frequencies are right, the dialog of the edit and the consent card
-appear. This was not repeated on the new look.
+On the new look, the same evening, the two lab questions and the two questions of the demo caller of the hackathon video
+were asked on production with a real model (the site's model in the lab, `anthropic/claude-sonnet-5.6` on the demo
+caller): the frequencies are right (1, 2, 4 Hz, then 0.5 Hz; 2 Hz, then 1 Hz), the dialog of the edit and both consent
+cards appear. Chromium only.
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -31,9 +32,9 @@ map, not here (decision 173).
 ## Next tasks
 
 1. The look of the agent pages changed on 2026-12-28 (decision 266) and is on production; the help pictures are retaken
-   and the organizers' Stage 1 check passed again. Left: the gallery pictures 1, 6, 7, 8 and the clips 4–7 of the
-   hackathon video with its rough cut show the look before it; a look in Safari (the pages were looked at in Chromium
-   only); a question to a real model on the new look. Whether the author changes more of the look is not named.
+   and the organizers' Stage 1 check passed again; the gallery pictures, the clips of the hackathon video and its rough
+   cut are retaken on the new look. Left: a look in Safari (the pages were looked at in Chromium only). Whether the
+   author changes more of the look is not named.
 2. The rest of the hackathon: `docs/plans/hackathon/todo.md`.
 
 The postponed work of version 2 is spec section 15.2: do not start it without the author's command.
@@ -169,8 +170,8 @@ those of 2026-12-07 to 2026-12-28 with their checks and deployments: `git show 5
   inside the chip (decision 265).
 - **2026-12-28.** The look of the agent pages (decision 266): the demo site shows the code and the chat side by side;
   in the "Agent lab" tab the AI model settings and the agents stand in a column beside the chat; "LED" stands above the
-  LED column at every size of the drawing; the help pictures are retaken. Postponed: the gallery and the clips of the
-  video.
+  LED column at every size of the drawing; the help pictures are retaken. The gallery and the clips of the video were
+  retaken the same day (out of Git, next to the plan).
 
 ## Deployments
 
