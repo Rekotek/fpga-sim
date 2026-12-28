@@ -1,28 +1,28 @@
-// Тестбенч урока 7: кодовый замок. Таблица: какую кнопку нажать и в каком
-// состоянии должен оказаться автомат. Кнопки дребезжат, как в уроке 6.
+// Lesson 7 testbench: a code lock. The table says which button to press and which
+// state the machine must end up in. The buttons bounce, as in lesson 6.
 `timescale 1ns / 100ps
 
 module tb_top;
-    localparam integer BOUNCE = 3;    // сколько раз контакт дребезжит
-    localparam integer N      = 12;   // строк в таблице
+    localparam integer BOUNCE = 3;    // how many times the contact bounces
+    localparam integer N      = 12;   // rows in the table
 
     reg        clk = 1'b0;
     reg  [1:0] btn = 2'b00;           // btn[0] = S1, btn[1] = S2
     wire [5:0] led;
 
-    always #18.5 clk = ~clk;          // период 37 нс, как 27 МГц
+    always #18.5 clk = ~clk;          // period 37 ns, like 27 MHz
 
-    // CLK_HZ = 1000: один такт = «1 мс», антидребезг опрашивает раз в 10 тактов.
+    // CLK_HZ = 1000: one clock = "1 ms", the debouncer samples every 10 clocks.
     top #(.CLK_HZ(1000)) dut (.clk(clk), .btn_s1(btn[0]), .btn_s2(btn[1]), .led(led));
 
-    wire [5:0] on = ~led;             // 1 = горит
+    wire [5:0] on = ~led;             // 1 = lit
 
-    // Таблица ожиданий: кнопка (1 = S1, 2 = S2) и состояние после нажатия.
+    // Table of expectations: the button (1 = S1, 2 = S2) and the state after the press.
     integer key  [1:N];
     integer want [1:N];
     integer n, errors = 0;
 
-    // Перевести кнопку i в положение v (1 = нажата) с дребезгом и подождать.
+    // Move button i to position v (1 = pressed) with bounce and wait.
     task move (input integer i, input v);
         integer k;
         begin
@@ -34,7 +34,7 @@ module tb_top;
         end
     endtask
 
-    // Нажать и отпустить кнопку: 1 = S1, 2 = S2.
+    // Press and release a button: 1 = S1, 2 = S2.
     task press (input integer b);
         begin
             move(b - 1, 1'b1);
@@ -43,23 +43,23 @@ module tb_top;
     endtask
 
     initial begin
-        // Код S1 S2 S2 S1. Сначала верно, потом закрыть, потом ошибки.
+        // Code S1 S2 S2 S1. First correct, then close, then mistakes.
         key[1]  = 1; want[1]  = 1;   // S1          → S_1
         key[2]  = 2; want[2]  = 2;   // S1 S2       → S_12
         key[3]  = 2; want[3]  = 3;   // S1 S2 S2    → S_122
-        key[4]  = 1; want[4]  = 4;   // код верный  → S_OPEN
-        key[5]  = 2; want[5]  = 0;   // открыто, любое нажатие → S_0
-        key[6]  = 2; want[6]  = 0;   // S2 первой — неверно, остаёмся в S_0
+        key[4]  = 1; want[4]  = 4;   // the code is correct → S_OPEN
+        key[5]  = 2; want[5]  = 0;   // open, any press → S_0
+        key[6]  = 2; want[6]  = 0;   // S2 first is wrong, we stay in S_0
         key[7]  = 1; want[7]  = 1;   // S1          → S_1
-        key[8]  = 1; want[8]  = 0;   // S1 S1 — неверно → S_0
-        key[9]  = 1; want[9]  = 1;   // заново: S1  → S_1
+        key[8]  = 1; want[8]  = 0;   // S1 S1 is wrong → S_0
+        key[9]  = 1; want[9]  = 1;   // again: S1  → S_1
         key[10] = 2; want[10] = 2;   // S1 S2       → S_12
-        key[11] = 1; want[11] = 0;   // S1 S2 S1 — неверно → S_0
-        key[12] = 2; want[12] = 0;   // S2 — неверно, остаёмся в S_0
+        key[11] = 1; want[11] = 0;   // S1 S2 S1 is wrong → S_0
+        key[12] = 2; want[12] = 0;   // S2 is wrong, we stay in S_0
 
         $dumpfile("tb_top.vcd");
         $dumpvars(0, tb_top);
-        $display("шаг  кнопка  state  LED5..0  ожидали");
+        $display("step button  state  LED5..0  expected");
 
         #100;
         for (n = 1; n <= N; n = n + 1) begin
@@ -69,8 +69,8 @@ module tb_top;
             if (dut.state !== want[n]) errors = errors + 1;
         end
 
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН");
-        else             $display("ТЕСТ НЕ ПРОЙДЕН: ошибок %0d", errors);
+        if (errors == 0) $display("TEST PASSED");
+        else             $display("TEST FAILED: %0d errors", errors);
         $finish;
     end
 endmodule

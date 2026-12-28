@@ -88,3 +88,14 @@ def test_нет_уроков_02_10(tmp_path: Path) -> None:
     put(tmp_path / "fpga" / "lesson11" / "code" / "tone" / "top.v", "module top; endmodule\n")
     with pytest.raises(SystemExit, match="нет практик уроков 02–10"):
         import_lessons.import_lessons(tmp_path / "fpga", tmp_path / "examples", repo=tmp_path)
+
+
+def test_переведённый_урок_не_заменяется_русским_без_флага(course: Path, tmp_path: Path) -> None:
+    put(course / "lesson04" / "code" / "blink" / "top.v", "// Урок 4\nmodule top; core c(); endmodule\n")
+    target = tmp_path / "examples" / "lesson04_blink"
+    put(target / "top.v", "// Lesson 4\nmodule top; core c(); endmodule\n")
+    with pytest.raises(SystemExit, match=r"решение 264[\s\S]*lesson04_blink/top\.v"):
+        import_lessons.import_lessons(course, tmp_path / "examples", repo=tmp_path)
+    assert "Lesson 4" in (target / "top.v").read_text(encoding="utf-8")
+    import_lessons.import_lessons(course, tmp_path / "examples", repo=tmp_path, replace_translations=True)
+    assert "Урок 4" in (target / "top.v").read_text(encoding="utf-8")

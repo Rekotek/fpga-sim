@@ -1,5 +1,5 @@
-// Тестбенч задания «Цвет кнопками»: жмём S1 и S2 с дребезгом,
-// после каждого нажатия ловим кадр WS2812 и сверяем цвет.
+// Testbench of the "Color with buttons" task: we press S1 and S2 with bounce,
+// after each press we catch a WS2812 frame and check the color.
 `timescale 1ns / 100ps
 
 module tb_top;
@@ -9,12 +9,12 @@ module tb_top;
     reg  s1 = 1'b0, s2 = 1'b0;
     wire ws;
 
-    always #18.5 clk = ~clk;              // 27 МГц
+    always #18.5 clk = ~clk;              // 27 MHz
 
-    // Опрос кнопок 1 000 000 раз в секунду: тик каждые 27 тактов (1 мкс).
+    // Sampling the buttons 1 000 000 times a second: a tick every 27 clocks (1 µs).
     top #(.DB_HZ(1_000_000)) dut (.clk(clk), .btn_s1(s1), .btn_s2(s2), .ws2812(ws));
 
-    // ---------- Приёмник WS2812 ----------
+    // ---------- WS2812 receiver ----------
     reg  [23:0] grb, last = 24'h0;
     integer     nb = 0, frames = 0, errors = 0;
     realtime    t_rise;
@@ -32,7 +32,7 @@ module tb_top;
         end
     end
 
-    // Кнопка i (1 = S1, 2 = S2) в положение v, с дребезгом (урок 6).
+    // Button i (1 = S1, 2 = S2) to position v, with bounce (lesson 6).
     task move (input integer i, input v);
         integer j;
         begin
@@ -41,11 +41,11 @@ module tb_top;
                 if (i == 1) s1 = ~v; else s2 = ~v; #40;
             end
             if (i == 1) s1 = v; else s2 = v;
-            #5000;                        // 5 мкс: больше нескольких тиков опроса
+            #5000;                        // 5 µs: more than a few sampling ticks
         end
     endtask
 
-    // Нажать и отпустить кнопку i, дождаться двух кадров, сверить цвет.
+    // Press and release button i, wait for two frames, check the color.
     task press (input integer i, input [23:0] want);
         integer f0;
         begin
@@ -63,22 +63,22 @@ module tb_top;
         $dumpfile("tb_top.vcd");
         $dumpvars(0, tb_top);
         wait (frames == 1);
-        $display("кнопка  G  R  B    ожидали");
+        $display("button  G  R  B    expected");
         $display("  -     %h %h %h    00 28 00", last[23:16], last[15:8], last[7:0]);
         if (last !== 24'h00_28_00) errors = errors + 1;
-        press(1, 24'h28_28_00);           // жёлтый, 40
-        press(2, 24'h50_50_00);           // жёлтый, 80
-        press(1, 24'h50_00_00);           // зелёный
+        press(1, 24'h28_28_00);           // yellow, 40
+        press(2, 24'h50_50_00);           // yellow, 80
+        press(1, 24'h50_00_00);           // green
         press(2, 24'h78_00_00);           // 120
         press(2, 24'ha0_00_00);           // 160
-        press(2, 24'h28_00_00);           // по кругу: снова 40
-        press(1, 24'h28_00_28);           // голубой
-        press(1, 24'h00_00_28);           // синий
-        press(1, 24'h00_28_28);           // пурпурный
-        press(1, 24'h28_28_28);           // белый
-        press(1, 24'h00_28_00);           // по кругу: красный
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН");
-        else             $display("ТЕСТ НЕ ПРОЙДЕН: ошибок %0d", errors);
+        press(2, 24'h28_00_00);           // around the cycle: 40 again
+        press(1, 24'h28_00_28);           // cyan
+        press(1, 24'h00_00_28);           // blue
+        press(1, 24'h00_28_28);           // magenta
+        press(1, 24'h28_28_28);           // white
+        press(1, 24'h00_28_00);           // around the cycle: red
+        if (errors == 0) $display("TEST PASSED");
+        else             $display("TEST FAILED: %0d errors", errors);
         $finish;
     end
 endmodule

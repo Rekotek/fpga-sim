@@ -7,10 +7,10 @@ module tb_top;
         for (i = 0; i < 8; i = i + 1) begin
             {a, b, c} = i[2:0];
             #10;
-            $display("%b %b %b -> горит=%b", a, b, c, ~led0);
+            $display("%b %b %b -> lit=%b", a, b, c, ~led0);
             if (~led0 !== (a + b + c >= 2)) errors = errors + 1;
         end
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН"); else $display("ОШИБОК: %0d", errors);
+        if (errors == 0) $display("TEST PASSED"); else $display("ERRORS: %0d", errors);
         $finish;
     end
 endmodule

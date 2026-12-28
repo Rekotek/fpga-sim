@@ -1,16 +1,16 @@
-// Урок 10, задание «Цвет кнопками», вариант ★ (ключ): радуга практики 2,
-// кнопка S1 останавливает и снова запускает смену оттенка.
+// Lesson 10, task "Color with buttons", variant ★ (answer key): the rainbow of practice 2,
+// button S1 stops and starts the change of hue again.
 module top #(
-    parameter integer CLK_HZ  = 27_000_000, // частота clk
-    parameter integer STEP_HZ = 64,         // шагов оттенка в секунду; тестбенч ставит больше
-    parameter integer DB_HZ   = 100         // опрос кнопки, раз в секунду; тестбенч ставит больше
+    parameter integer CLK_HZ  = 27_000_000, // clk frequency
+    parameter integer STEP_HZ = 64,         // hue steps per second; the testbench sets more
+    parameter integer DB_HZ   = 100         // button sampling, times a second; the testbench sets more
 ) (
-    input  wire clk,            // 27 МГц, вывод 4
-    input  wire btn_s1,         // кнопка S1, вывод 88: стоп / пуск
-    output wire ws2812          // линия данных WS2812, вывод 79
+    input  wire clk,            // 27 MHz, pin 4
+    input  wire btn_s1,         // button S1, pin 88: stop / start
+    output wire ws2812          // WS2812 data line, pin 79
 );
-    // ---------- Таймер шагов: тик 64 раза в секунду ----------
-    localparam integer STEP_LAST = CLK_HZ / STEP_HZ - 1;    // 421 874 → 19 бит
+    // ---------- Step timer: a tick 64 times a second ----------
+    localparam integer STEP_LAST = CLK_HZ / STEP_HZ - 1;    // 421 874 → 19 bits
     reg  [18:0] div = 19'd0;
     wire        tick = (div == STEP_LAST);
 
@@ -19,8 +19,8 @@ module top #(
         else      div <= div + 1'b1;
     end
 
-    // ---------- Кнопка S1: синхронизатор, антидребезг, фронт (урок 6) ----------
-    localparam PRESSED = 1'b1;          // «нажата = 1», проверено на плате
+    // ---------- Button S1: synchronizer, debouncer, edge (lesson 6) ----------
+    localparam PRESSED = 1'b1;          // "pressed = 1", checked on the board
     wire s1_in = (btn_s1 == PRESSED);
 
     reg s1_meta = 1'b0, s1_sync = 1'b0;
@@ -30,7 +30,7 @@ module top #(
         s1_sync <= s1_meta;
     end
 
-    localparam integer DB_LAST = CLK_HZ / DB_HZ - 1;    // 269 999 → 19 бит
+    localparam integer DB_LAST = CLK_HZ / DB_HZ - 1;    // 269 999 → 19 bits
     reg  [18:0] db_div = 19'd0;
     wire        db_tick = (db_div == DB_LAST);
 
@@ -48,37 +48,37 @@ module top #(
 
     wire s1_press = s1_db & ~s1_prev;
 
-    // ---------- Оттенок: шаг по тику, если run = 1 ----------
-    reg       run = 1'b1;               // 1 — радуга идёт
-    reg [7:0] hue = 8'd0;               // оттенок: 0 — красный, 85 — зелёный, 170 — синий
+    // ---------- Hue: a step on the tick if run = 1 ----------
+    reg       run = 1'b1;               // 1 = the rainbow runs
+    reg [7:0] hue = 8'd0;               // hue: 0 is red, 85 green, 170 blue
 
     always @(posedge clk) begin
-        if (s1_press)    run <= ~run;           // каждое нажатие — стоп или пуск
-        if (tick && run) hue <= hue + 1'b1;     // 255 → 0: по кругу
+        if (s1_press)    run <= ~run;           // each press is a stop or a start
+        if (tick && run) hue <= hue + 1'b1;     // 255 → 0: around the cycle
     end
 
-    // ---------- Колесо цветов: три отрезка по 85 шагов ----------
-    reg [7:0] h;                        // НЕ регистр: шаг внутри отрезка 0..85
-    reg [7:0] r_full, g_full, b_full;   // НЕ регистры: цвет на полной яркости
+    // ---------- Color wheel: three segments of 85 steps ----------
+    reg [7:0] h;                        // NOT a register: the step inside a segment 0..85
+    reg [7:0] r_full, g_full, b_full;   // NOT registers: the color at full brightness
 
     always @(*) begin
         h = 8'd0;  r_full = 8'd0;  g_full = 8'd0;  b_full = 8'd0;
-        if (hue < 8'd85) begin                  // красный → зелёный
+        if (hue < 8'd85) begin                  // red → green
             h      = hue;
             r_full = 8'd255 - h * 8'd3;
             g_full = h * 8'd3;
-        end else if (hue < 8'd170) begin        // зелёный → синий
+        end else if (hue < 8'd170) begin        // green → blue
             h      = hue - 8'd85;
             g_full = 8'd255 - h * 8'd3;
             b_full = h * 8'd3;
-        end else begin                          // синий → красный
+        end else begin                          // blue → red
             h      = hue - 8'd170;
             b_full = 8'd255 - h * 8'd3;
             r_full = h * 8'd3;
         end
     end
 
-    // Яркость: делим на 4 сдвигом (не больше 63 из 255). ⚠️ Проверить на плате.
+    // Brightness: divide by 4 with a shift (no more than 63 of 255). ⚠️ Check on the board.
     ws2812_tx #(.CLK_HZ(CLK_HZ)) led0 (
         .clk   (clk),
         .start (1'b1),

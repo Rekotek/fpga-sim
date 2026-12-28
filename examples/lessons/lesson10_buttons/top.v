@@ -1,17 +1,17 @@
-// Урок 10, задание «Цвет кнопками» (ключ): S1 — следующий цвет по кругу
-// (R Y G C B M W), S2 — яркость 1 → 2 → 3 → 4 → 1 (40, 80, 120, 160).
-// После прошивки — красный, яркость 1.
+// Lesson 10, task "Color with buttons" (answer key): S1 is the next color in the cycle
+// (R Y G C B M W), S2 is the brightness 1 → 2 → 3 → 4 → 1 (40, 80, 120, 160).
+// After flashing: red, brightness 1.
 module top #(
-    parameter integer CLK_HZ = 27_000_000,  // частота clk
-    parameter integer DB_HZ  = 100          // опрос кнопок, раз в секунду; тестбенч ставит больше
+    parameter integer CLK_HZ = 27_000_000,  // clk frequency
+    parameter integer DB_HZ  = 100          // button sampling, times a second; the testbench sets more
 ) (
-    input  wire clk,            // 27 МГц, вывод 4
-    input  wire btn_s1,         // кнопка S1, вывод 88: следующий цвет
-    input  wire btn_s2,         // кнопка S2, вывод 87: яркость
-    output wire ws2812          // линия данных WS2812, вывод 79
+    input  wire clk,            // 27 MHz, pin 4
+    input  wire btn_s1,         // button S1, pin 88: next color
+    input  wire btn_s2,         // button S2, pin 87: brightness
+    output wire ws2812          // WS2812 data line, pin 79
 );
-    // ---------- Кнопки: как в уроках 7–8 ----------
-    // Полярность кнопки: «нажата = 1» (проверено на плате, PULL_MODE=DOWN в top.cst).
+    // ---------- Buttons: as in lessons 7-8 ----------
+    // Button polarity: "pressed = 1" (checked on the board, PULL_MODE=DOWN in top.cst).
     localparam PRESSED = 1'b1;
     wire s1_in = (btn_s1 == PRESSED);
     wire s2_in = (btn_s2 == PRESSED);
@@ -26,7 +26,7 @@ module top #(
         s2_sync <= s2_meta;
     end
 
-    localparam integer DB_LAST = CLK_HZ / DB_HZ - 1;    // 269 999 → 19 бит
+    localparam integer DB_LAST = CLK_HZ / DB_HZ - 1;    // 269 999 → 19 bits
     reg  [18:0] db_div = 19'd0;
     wire        db_tick = (db_div == DB_LAST);
 
@@ -49,28 +49,28 @@ module top #(
     wire s1_press = s1_db & ~s1_prev;
     wire s2_press = s2_db & ~s2_prev;
 
-    // ---------- Цвет и яркость ----------
-    reg [2:0] c     = 3'd0;     // номер цвета 0..6
-    reg [1:0] level = 2'd0;     // яркость 0..3 (на экране 1..4)
+    // ---------- Color and brightness ----------
+    reg [2:0] c     = 3'd0;     // color number 0..6
+    reg [1:0] level = 2'd0;     // brightness 0..3 (1..4 for the user)
 
     always @(posedge clk) begin
-        if (s1_press) c <= (c == 3'd6) ? 3'd0 : c + 1'b1;    // по кругу
-        if (s2_press) level <= level + 1'b1;                 // 3 → 0 само: 2 бита
+        if (s1_press) c <= (c == 3'd6) ? 3'd0 : c + 1'b1;    // around the cycle
+        if (s2_press) level <= level + 1'b1;                 // 3 → 0 by itself: 2 bits
     end
 
     wire [7:0] bright = (level + 1'b1) * 8'd40;              // 40, 80, 120, 160
 
-    reg [2:0] mask;             // НЕ регистр: {красный, зелёный, синий}
+    reg [2:0] mask;             // NOT a register: {red, green, blue}
 
     always @(*) begin
         case (c)
-            3'd0:    mask = 3'b100;     // красный
-            3'd1:    mask = 3'b110;     // жёлтый
-            3'd2:    mask = 3'b010;     // зелёный
-            3'd3:    mask = 3'b011;     // голубой
-            3'd4:    mask = 3'b001;     // синий
-            3'd5:    mask = 3'b101;     // пурпурный
-            3'd6:    mask = 3'b111;     // белый
+            3'd0:    mask = 3'b100;     // red
+            3'd1:    mask = 3'b110;     // yellow
+            3'd2:    mask = 3'b010;     // green
+            3'd3:    mask = 3'b011;     // cyan
+            3'd4:    mask = 3'b001;     // blue
+            3'd5:    mask = 3'b101;     // magenta
+            3'd6:    mask = 3'b111;     // white
             default: mask = 3'b000;
         endcase
     end

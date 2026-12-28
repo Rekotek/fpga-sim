@@ -1,6 +1,6 @@
-// Опыт для варианта «счётчик стабильности»: 10 коротких помех по 300 нс (~8 тактов,
-// меньше периода опроса) при отпущенной кнопке. Нажатий не было — счёт должен остаться 0.
-// Запуск: iverilog -g2005 -o g.vvp tb_glitch.v top.v && vvp -n g.vvp
+// Experiment for the "stability counter" variant: 10 short glitches of 300 ns each (~8 clocks,
+// shorter than the sampling period) with the button released. There were no presses, so the count must stay 0.
+// Run: iverilog -g2005 -o g.vvp tb_glitch.v top.v && vvp -n g.vvp
 `timescale 1ns / 100ps
 
 module tb_glitch;
@@ -16,10 +16,10 @@ module tb_glitch;
     initial begin
         #100;
         for (g = 0; g < 10; g = g + 1) begin
-            btn[0] = 1'b1;  #300;      // помеха 300 нс
-            btn[0] = 1'b0;  #1537;     // пауза; 1837 нс — не кратно периоду, помехи в разных фазах
+            btn[0] = 1'b1;  #300;      // a 300 ns glitch
+            btn[0] = 1'b0;  #1537;     // a pause; 1837 ns is not a multiple of the period, the glitches fall in different phases
         end
-        $display("помех 10, счёт %0d", ~led);
+        $display("glitches 10, count %0d", ~led);
         $finish;
     end
 endmodule

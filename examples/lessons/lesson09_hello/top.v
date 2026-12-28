@@ -1,17 +1,17 @@
-// Урок 9, практика 2: по нажатию S1 плата посылает на Mac строку «Hello» и перевод строки.
-// Строка хранится в маленькой таблице (ROM) — case в always @(*), как гамма в уроке 8.
-// LED0..LED5 показывают, сколько строк отправлено.
+// Lesson 9, practice 2: on a press of S1 the board sends the line "Hello" and a line break to the Mac.
+// The line is kept in a small table (ROM), a case in always @(*), like the gamma table in lesson 8.
+// LED0..LED5 show how many lines have been sent.
 module top #(
-    parameter integer CLK_HZ = 27_000_000,  // частота clk; тестбенч ставит меньше
-    parameter integer BAUD   = 115_200      // скорость UART; тестбенч ставит меньше
+    parameter integer CLK_HZ = 27_000_000,  // clk frequency; the testbench sets a lower one
+    parameter integer BAUD   = 115_200      // UART speed; the testbench sets a lower one
 ) (
-    input  wire       clk,      // 27 МГц, вывод 4
-    input  wire       btn_s1,   // кнопка S1, вывод 88: отправить строку
-    output wire       uart_tx,  // UART: от ПЛИС к BL616 и в Mac, вывод 69
-    output wire [5:0] led       // LED0..LED5, выводы 15..20, горят при 0
+    input  wire       clk,      // 27 MHz, pin 4
+    input  wire       btn_s1,   // button S1, pin 88: send the line
+    output wire       uart_tx,  // UART: from the FPGA to BL616 and on to the Mac, pin 69
+    output wire [5:0] led       // LED0..LED5, pins 15..20, lit at 0
 );
-    // ---------- Кнопка S1: как в практике 1 ----------
-    localparam PRESSED = 1'b1;              // нажата = 1, проверено на плате
+    // ---------- Button S1: as in practice 1 ----------
+    localparam PRESSED = 1'b1;              // pressed = 1, checked on the board
     wire s1_in = (btn_s1 == PRESSED);
 
     reg s1_meta = 1'b0, s1_sync = 1'b0;
@@ -21,7 +21,7 @@ module top #(
         s1_sync <= s1_meta;
     end
 
-    localparam integer DB_LAST = CLK_HZ / 100 - 1;   // тик раз в 10 мс
+    localparam integer DB_LAST = CLK_HZ / 100 - 1;   // a tick every 10 ms
     reg  [18:0] db_div = 19'd0;
     wire        db_tick = (db_div == DB_LAST);
 
@@ -39,11 +39,11 @@ module top #(
 
     wire s1_press = s1_db & ~s1_prev;
 
-    // ---------- Строка: таблица из 7 байт ----------
-    localparam [2:0] LAST_CHAR = 3'd6;      // номер последнего символа
+    // ---------- The line: a table of 7 bytes ----------
+    localparam [2:0] LAST_CHAR = 3'd6;      // number of the last character
 
-    reg [2:0] i = 3'd0;                     // номер символа в строке
-    reg [7:0] char;                         // НЕ регистр: таблица
+    reg [2:0] i = 3'd0;                     // number of the character in the line
+    reg [7:0] char;                         // NOT a register: a table
 
     always @(*) begin
         case (i)
@@ -52,16 +52,16 @@ module top #(
             3'd2:    char = "l";
             3'd3:    char = "l";
             3'd4:    char = "o";
-            3'd5:    char = 8'h0D;          // \r — возврат каретки
-            3'd6:    char = 8'h0A;          // \n — новая строка
+            3'd5:    char = 8'h0D;          // \r is a carriage return
+            3'd6:    char = 8'h0A;          // \n is a new line
             default: char = 8'h00;
         endcase
     end
 
-    // ---------- Отправка: по символу, как только передатчик свободен ----------
-    reg  sending = 1'b0;                    // 1, пока строка не отправлена целиком
+    // ---------- Sending: character by character, as soon as the transmitter is free ----------
+    reg  sending = 1'b0;                    // 1 until the whole line is sent
     wire busy;
-    wire send = sending & ~busy;            // один такт: передатчик свободен — даём байт
+    wire send = sending & ~busy;            // one clock: the transmitter is free, we give it a byte
 
     always @(posedge clk) begin
         if (!sending) begin
@@ -70,7 +70,7 @@ module top #(
                 i       <= 3'd0;
             end
         end else if (send) begin
-            if (i == LAST_CHAR) sending <= 1'b0;   // отдали последний символ
+            if (i == LAST_CHAR) sending <= 1'b0;   // the last character is handed over
             else                i <= i + 1'b1;
         end
     end
@@ -83,7 +83,7 @@ module top #(
         .busy  (busy)
     );
 
-    // ---------- Счётчик строк на светодиодах ----------
+    // ---------- Line counter on the LEDs ----------
     reg [5:0] lines = 6'd0;
 
     always @(posedge clk)

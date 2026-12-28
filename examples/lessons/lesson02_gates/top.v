@@ -1,16 +1,16 @@
-// Урок 2: шесть логических вентилей на двух кнопках.
-// Чисто комбинационная схема: нет такта, нет памяти.
+// Lesson 2: six logic gates on two buttons.
+// A purely combinational circuit: no clock, no memory.
 module top (
-    input  wire       btn_s1,   // кнопка S1, вывод 88, нажата = 1
-    input  wire       btn_s2,   // кнопка S2, вывод 87, нажата = 1
-    output wire [5:0] led       // LED0..LED5, выводы 15..20, горят при 0
+    input  wire       btn_s1,   // button S1, pin 88, pressed = 1
+    input  wire       btn_s2,   // button S2, pin 87, pressed = 1
+    output wire [5:0] led       // LED0..LED5, pins 15..20, lit at 0
 );
-    // Короткие имена для входов: это просто провода.
+    // Short names for the inputs: these are just wires.
     wire a, b;
     assign a = btn_s1;
     assign b = btn_s2;
 
-    // f — «логические» результаты: 1 значит «светодиод должен гореть».
+    // f holds the "logical" results: 1 means "the LED must be lit".
     wire [5:0] f;
     assign f[0] = ~a;          // LED0: NOT S1
     assign f[1] = a & b;       // LED1: AND
@@ -19,6 +19,6 @@ module top (
     assign f[4] = ~(a & b);    // LED4: NAND
     assign f[5] = ~(a | b);    // LED5: NOR
 
-    // Светодиоды горят по нулю, поэтому переворачиваем все шесть битов разом.
+    // The LEDs light at zero, so we invert all six bits at once.
     assign led = ~f;
 endmodule

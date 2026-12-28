@@ -1,10 +1,10 @@
-// Тестбенч урока 9, практика 1: жмём S1 три раза, тестбенч сам работает
-// приёмником UART («как Mac»): ловит старт-бит, читает 8 бит в серединах.
+// Lesson 9 testbench, practice 1: we press S1 three times, the testbench itself works
+// as a UART receiver ("like the Mac"): it catches the start bit, reads 8 bits in their middles.
 `timescale 1ns / 100ps
 
 module tb_top;
-    localparam integer BOUNCE = 3;    // сколько раз контакт дребезжит
-    // CLK_HZ = 1000, BAUD = 100: 10 тактов на бит, бит = 10 × 37 = 370 нс.
+    localparam integer BOUNCE = 3;    // how many times the contact bounces
+    // CLK_HZ = 1000, BAUD = 100: 10 clocks per bit, a bit = 10 × 37 = 370 ns.
     localparam integer BIT_NS = 370;
 
     reg        clk = 1'b0;
@@ -12,32 +12,32 @@ module tb_top;
     wire       tx;
     wire [5:0] led;
 
-    always #18.5 clk = ~clk;          // период 37 нс, как 27 МГц
+    always #18.5 clk = ~clk;          // period 37 ns, like 27 MHz
 
     top #(.CLK_HZ(1000), .BAUD(100)) dut (.clk(clk), .btn_s1(btn),
                                          .uart_tx(tx), .led(led));
 
-    // ---------- Приёмник в тестбенче ----------
+    // ---------- Receiver in the testbench ----------
     reg [7:0] b, shown;
     integer   k, got = 0, errors = 0;
 
     always begin
-        @(negedge tx);                // линия упала: начался старт-бит
-        #(BIT_NS / 2);                // середина старт-бита
+        @(negedge tx);                // the line fell: the start bit began
+        #(BIT_NS / 2);                // the middle of the start bit
         if (tx !== 1'b0) errors = errors + 1;
         for (k = 0; k < 8; k = k + 1) begin
-            #(BIT_NS);                // середина следующего бита
-            b[k] = tx;                // младший бит приходит первым
+            #(BIT_NS);                // the middle of the next bit
+            b[k] = tx;                // the lowest bit comes first
         end
-        #(BIT_NS);                    // середина стоп-бита
+        #(BIT_NS);                    // the middle of the stop bit
         got = got + 1;
-        shown = (b >= 8'h20 && b < 8'h7F) ? b : ".";   // непечатные — точкой
-        $display("%t  байт %0d: %b = 0x%h = '%c', стоп-бит %b",
+        shown = (b >= 8'h20 && b < 8'h7F) ? b : ".";   // non-printable ones as a dot
+        $display("%t  byte %0d: %b = 0x%h = '%c', stop bit %b",
                  $realtime, got, b, b, shown, tx);
         if (b !== "H" || tx !== 1'b1) errors = errors + 1;
     end
 
-    // Перевести кнопку в положение v (1 = нажата) с дребезгом и подождать.
+    // Move the button to position v (1 = pressed) with bounce and wait.
     task move (input v);
         integer j;
         begin
@@ -52,17 +52,17 @@ module tb_top;
     initial begin
         $dumpfile("tb_top.vcd");
         $dumpvars(0, tb_top);
-        $timeformat(-9, 0, " нс", 8);
+        $timeformat(-9, 0, " ns", 8);
         #100;
-        if (tx !== 1'b1) errors = errors + 1;     // в покое линия = 1
+        if (tx !== 1'b1) errors = errors + 1;     // an idle line = 1
         repeat (3) begin
-            move(1'b1);  move(1'b0);              // нажать и отпустить S1
-            #3000;                                // кадр = 10 бит = 3700 нс
+            move(1'b1);  move(1'b0);              // press and release S1
+            #3000;                                // a frame = 10 bits = 3700 ns
         end
-        $display("отправлено (LED) %0d, принято %0d", ~led, got);
+        $display("sent (LED) %0d, received %0d", ~led, got);
         if (got != 3 || ~led != 6'd3) errors = errors + 1;
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН");
-        else             $display("ТЕСТ НЕ ПРОЙДЕН: ошибок %0d", errors);
+        if (errors == 0) $display("TEST PASSED");
+        else             $display("TEST FAILED: %0d errors", errors);
         $finish;
     end
 endmodule
