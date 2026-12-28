@@ -11,7 +11,7 @@ import { build, editor, save, setLayout, uploadFiles } from "./actions";
 import { BindingDialog } from "./BindingDialog";
 import { FileActions, FileList } from "./FileList";
 import { IconButton, Tip } from "./kit";
-import { assistantLayout, resizeLayout, toggleArea, type Area, type Edge } from "./layout";
+import { assistantLayout, LAB_SHARE, resizeLayout, toggleArea, type Area, type Edge } from "./layout";
 import { MessagesPanel } from "./MessagesPanel";
 import { NetsTable } from "./NetsTable";
 import { PartDialog } from "./PartDialog";
@@ -163,7 +163,8 @@ function BottomPanel() {
     tab === "lab" ||
     (assistant && tab === "assistant");
   const shown: BottomTab = fixed || terminal ? tab : "messages";
-  const tabs: { id: BottomTab; testid: string; label: ReactNode }[] = [
+  // hint: what tells the two tabs with a chat apart (decision 266).
+  const tabs: { id: BottomTab; testid: string; label: ReactNode; hint?: string }[] = [
     {
       id: "messages",
       testid: "tab-messages",
@@ -190,8 +191,17 @@ function BottomPanel() {
     { id: "signals", testid: "tab-signals", label: t("signals.title") },
     { id: "waves", testid: "tab-waves", label: t("waves.title") },
     { id: "testbench", testid: "tab-testbench", label: t("testbench.title") },
-    ...(assistant ? [{ id: "assistant" as BottomTab, testid: "tab-assistant", label: t("assistant.title") }] : []),
-    { id: "lab", testid: "tab-lab", label: t("lab.title") },
+    ...(assistant
+      ? [
+          {
+            id: "assistant" as BottomTab,
+            testid: "tab-assistant",
+            label: t("assistant.title"),
+            hint: t("assistant.hint"),
+          },
+        ]
+      : []),
+    { id: "lab", testid: "tab-lab", label: t("lab.title"), hint: t("lab.hint") },
     ...uarts.map((p) => ({
       id: `terminal:${p.id}` as BottomTab,
       testid: `tab-terminal-${p.id}`,
@@ -214,9 +224,16 @@ function BottomPanel() {
             onClick={() => {
               useApp.setState({ bottomTab: item.id });
               if (item.id === "assistant" || item.id === "lab") {
-                setLayout(assistantLayout(useApp.getState().layout, { width: innerWidth, height: innerHeight }));
+                setLayout(
+                  assistantLayout(
+                    useApp.getState().layout,
+                    { width: innerWidth, height: innerHeight },
+                    item.id === "lab" ? LAB_SHARE : undefined,
+                  ),
+                );
               }
             }}
+            title={item.hint}
             data-testid={item.testid}
           >
             {item.label}

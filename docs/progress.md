@@ -165,6 +165,10 @@ those of 2026-12-07 to 2026-12-28 with their checks and deployments: `git show 5
   (decision 261); the sponsor button (decision 262); the lab manifest's peer note (decision 263).
 - **2026-12-28.** The comments and testbench messages of the 32 lessons in English (decision 264); the chip name stays
   inside the chip (decision 265).
+- **2026-12-28.** The look of the agent pages (decision 266): the demo site shows the code and the chat side by side;
+  in the "Agent lab" tab the AI model settings and the agents stand in a column beside the chat; "LED" stands above the
+  LED column at every size of the drawing. Not deployed yet. Postponed until the deployment: the Stage 1 check, the
+  help pictures, the gallery and the clips.
 
 ## Deployments
 

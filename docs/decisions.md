@@ -366,6 +366,10 @@ starts with a pointer to a later decision.
 - 264. The comments and testbench messages of the 32 lessons are in English
 - 265. The chip name stays inside the chip outline: the font shrinks to fit
 
+**2026-12-28. Author's tasks: the look of the agent pages**
+
+- 266. The chat stands beside what it is about; the settings and the agents leave the conversation
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -5739,3 +5743,52 @@ the chip and ran onto the LED labels "2" and "3".
 - **Help pictures** of both languages and themes are retaken (`HELP_SHOTS=1 e2e/run.sh tests/help-shots`, and with
   `HELP_LANG=en`).
 - **Not changed.** The common start "LED" above the column still touches the pad of pin 75 on a small drawing.
+
+## 2026-12-28. Author's tasks: the look of the agent pages
+
+### 266. The chat stands beside what it is about; the settings and the agents leave the conversation
+
+2026-12-28. The author: "I keep losing where things are" on the demo site "Verilog tutor" and in the "Agent lab" tab,
+and "if something contradicts a decision, it must be fixed". The author looked at pictures of the new layout drawn over
+the production pages and said "go". The agent in the other pane (Codex) named the same defects and the same layout
+from the pictures alone.
+
+- **What was wrong on the demo site.** The chat began 950 px under the code, so an answer about the code was read
+  without the code. "Connect a key" stood on the page four times. The AI model settings lay under a 720 px chat. The
+  column "Agents working for you", which shows the point of the demo (one site asks the agents of another), took a
+  quarter of the width and was nearly empty.
+- **The demo site now** (`agentic/caller-demo/`). The page is as high as the window. The exercise and the code are on
+  the left, the chat on the right; each scrolls inside its own box. Above the conversation the two agents stand in one
+  line with an arrow between them. The settings stand above the conversation and are closed once there is a key.
+  Without a key (`needs-key` on `#agent-app`, set by `site.js`) the chat is one message that points at the settings
+  under it; its input stays, because the organizers' check looks for it on the page. The status line and the heading stay for screen
+  readers; the badge in the chat header says the same. Under 900 px the page is one column, and a link "Ask the
+  tutor" stands at the code.
+- **What was wrong in the lab.** The runtime's own shell puts the settings inside the chat. Open, they were 560 px in
+  a 270 px chat, and the tab opened in the middle of the form (the scroll to the key field, decision 254).
+- **The lab now.** `web/src/lab/chat.ts` gives the runtime the same four places as the demo site (`data-ns-slot`), so
+  the runtime does not draw its shell: the chat is on the left, and a column on the right holds the settings and,
+  under them, the agents or the Developer view. The conversation and its input are always in view; the column scrolls
+  on its own, from its start. The open settings widen the column so that the key field and "Save and start" stand in
+  the panel of a 1280 × 700 window without scrolling. The tab takes 60% of the window height when it opens
+  (`LAB_SHARE`; the "Assistant" tab keeps 45%, decision 179). The status line is left to screen readers once the chat
+  is up. `showKeyField` is gone.
+- **The first message without a key** is the site's own in both places (`NO_KEY` in the two `site.js`): one sentence
+  that points at the settings, and in the lab an example of a question. The runtime's text repeated the settings.
+- **The two tabs with a chat** ("Assistant" and "Agent lab") got hints on hover that tell them apart (`assistant.hint`,
+  `lab.hint`). The names stay: "Agent lab" is in the submission and in the video.
+- **The vendored runtime is not changed.** Its headings ("Agents working for you", "your concierge") stay. Only the
+  site's own files changed: the places, the stylesheets, the two `site.js`.
+- **LED labels: one look at every size.** Decision 261 kept the full labels "LED0"…"LED5" on a large drawing and wrote
+  "LED" above the column on a small one; the author asked for one look. Now the common start always stands above the
+  column and the digits at the LEDs (`columnPrefix` is gone). The word starts at the left edge of the LED: centered, it
+  ran onto the pad of pin 75 on a small drawing (left open by decision 265). `labelLayout()` gives the word among the
+  labels and the header pads among the rectangles a label must not touch.
+- **Checked.** `make lint-web lint-scripts test-web check-agentic`; the whole `make e2e`. The key-field test of
+  `lab-page.spec.ts` is rewritten for the new behavior: the key field, "Save and start" and the question field are in
+  view at once, and the wheel moves the settings column only. `board-devices.spec.ts` names the seven labels at five
+  window sizes. Pictures looked at: the demo site without a key at 1440, 1100 and 420 px and after an answer of the
+  scripted model; the lab without a key, with a conversation and in the Developer view; the board at five sizes.
+  `FPGASIM_SHOTS=<folder>` makes the three tests save these pictures.
+- **After a deployment:** the organizers' Stage 1 check, the help pictures, the gallery and the clips of the video
+  show the old look.

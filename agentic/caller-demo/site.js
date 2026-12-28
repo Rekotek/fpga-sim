@@ -21,7 +21,7 @@ export class AssistantMount {
    * buttons and the key field, so the runtime's longer text would say it a second time.
    */
   static NO_KEY =
-    "Connect an AI provider below to start: Connect with Otari, Connect with OpenRouter, or your own key. The key stays in this browser.";
+    "Connect an AI provider below to start. The key stays in this browser.";
 
   static async start() {
     const status = document.querySelector("#assistant-status");

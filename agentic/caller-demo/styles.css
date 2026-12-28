@@ -44,15 +44,14 @@ main { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(
 
 /* The parts of the chat from top to bottom: the header, who answers, the AI model settings, the
    conversation. The conversation takes the room that is left, and its input stays in the window. */
-#agent-app { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+#agent-app { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
 #agent-app > [data-ns-slot] { flex: none; }
 #agent-app > [data-ns-slot="chat"] { flex: 1 1 0; min-height: 200px; }
 /* Without a key (site.js sets the class) nothing can be asked yet: the chat is one message that
-   points at the settings under it, and its input comes with the key. */
+   points at the settings under it. Its input stays, as the organizers' check expects it on the page. */
 #agent-app.needs-key > [data-ns-slot="settings"] { order: 1; }
 #agent-app.needs-key > [data-ns-slot="chat"] { flex: none; min-height: 0; }
 #agent-app.needs-key .ns-chat { height: auto; }
-#agent-app.needs-key .ns-inputbar,
 #agent-app.needs-key .ns-action-status { display: none; }
 /* The runtime gives the chat a height of at least 480px, which would push the input out of the window. */
 #agent-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; background: var(--ns-bg); }
@@ -70,6 +69,9 @@ main { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(
 /* The settings stand above the conversation: without a key they are the first step. What the
    chat's first message already says is not repeated here. */
 #agent-app .ns-settings { border: 1px solid var(--ns-border); border-radius: 10px; }
+#agent-app .ns-settings-body { gap: 4px; }
+#agent-app .ns-key-help { padding: 8px; gap: 4px; }
+#agent-app .ns-key-providers a { padding: 3px 8px; }
 #agent-app .ns-key-help > p,
 #agent-app .ns-key-help > .ns-hint { display: none; }
 

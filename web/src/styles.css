@@ -296,14 +296,80 @@
   padding: 4px 12px;
   color: var(--muted-foreground);
 }
-#agent-app {
-  min-height: 0;
-  overflow: auto;
+/* The chat is up: the badge in its header says the same, and the line is left to screen readers. */
+.lab-chat-up .lab-chat-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-/* The runtime cuts off what does not fit its chat; the open AI model settings are higher than the bottom panel. */
-#agent-app .ns-chat {
-  overflow-y: auto;
+/* The places the runtime fills (chat.ts, decision 266): the header, then the chat beside a column with the AI model
+   settings and the agents. The conversation and its input stay in view; the column scrolls on its own. */
+#agent-app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  min-height: 0;
+  padding: 4px 12px 6px;
+  overflow: hidden;
+}
+#agent-app .lab-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 34%);
+  gap: 12px;
+  min-height: 0;
+}
+/* The open settings get the width for their four provider links in one row: the key field under them then stands in
+   the panel without scrolling. */
+#agent-app .lab-body:has(.ns-settings[open]) {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 44%);
+}
+/* The Developer view (the agent graph and the execution log) stands in the same column and needs more width. */
+#agent-app[data-dev="true"] .lab-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+/* The runtime gives a chat in a slot a height of at least 480px: the bottom panel is lower. */
+#agent-app [data-ns-slot="chat"] > .ns-chat {
+  min-height: 0;
   background: var(--ns-bg);
+}
+#agent-app .lab-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+#agent-app .lab-side > [data-ns-slot] {
+  flex: none;
+}
+#agent-app [data-ns-slot="agents"] > .ns-agents {
+  height: auto;
+}
+#agent-app [data-ns-slot="agents"] > .ns-dev {
+  height: auto;
+  min-height: 260px;
+}
+#agent-app .ns-settings {
+  border: 1px solid var(--ns-border);
+  border-radius: 10px;
+}
+#agent-app .ns-settings-body {
+  gap: 4px;
+}
+#agent-app .ns-key-help {
+  padding: 8px;
+  gap: 4px;
+}
+#agent-app .ns-key-providers a {
+  padding: 3px 8px;
+}
+/* What the chat's first message already says is not repeated in the settings. */
+#agent-app .ns-key-help > p,
+#agent-app .ns-key-help > .ns-hint {
+  display: none;
 }
 #agent-app input[type="checkbox"],
 #agent-app input[type="radio"] {

@@ -45,9 +45,16 @@ export function resizeLayout(
 // The share of the window height the bottom panel takes when the "Assistant" tab opens (decision 179): the
 // default 210 px leaves one or two lines of an answer. A higher panel stays as it is.
 export const ASSISTANT_SHARE = 0.45;
+// The "Agent lab" tab takes more (decision 266): its chat stands beside the AI model settings and the agents, and
+// the conversation is what the tab is opened for.
+export const LAB_SHARE = 0.6;
 
-export function assistantLayout(layout: Layout, viewport: { width: number; height: number }): Layout {
-  const grown = resizeLayout(layout, "bottom", viewport.height * ASSISTANT_SHARE, viewport);
+export function assistantLayout(
+  layout: Layout,
+  viewport: { width: number; height: number },
+  share = ASSISTANT_SHARE,
+): Layout {
+  const grown = resizeLayout(layout, "bottom", viewport.height * share, viewport);
   return grown.bottom > layout.bottom ? grown : layout;
 }
 

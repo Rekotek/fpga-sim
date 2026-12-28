@@ -99,7 +99,7 @@ import { clearWaves, setWaveModel, touchWaves, waves } from "../wave/session";
 import { pinOfName } from "../wave/tree";
 import { parseVcd, writeVcd } from "../wave/vcd";
 import { diagnosticExplain, diagnosticLevel, diagnosticText } from "./diagnostics";
-import { assistantLayout, dropLayout, loadLayout, saveLayout, type Layout } from "./layout";
+import { assistantLayout, dropLayout, LAB_SHARE, loadLayout, saveLayout, type Layout } from "./layout";
 import { filePathProblem, type StepCommand } from "./speed";
 import { NO_BUILD, NO_SIM, NO_TESTBENCH, useApp, type DialogState, type FolderAccess, type FolderState } from "./state";
 
@@ -1454,7 +1454,7 @@ async function openLab(): Promise<void> {
 function showLabTab(): void {
   if (!get().project) return; // open in another tab: the list says so
   set({ bottomTab: "lab" });
-  setLayout(assistantLayout(get().layout, { width: innerWidth, height: innerHeight }));
+  setLayout(assistantLayout(get().layout, { width: innerWidth, height: innerHeight }, LAB_SHARE));
 }
 
 // ---- Projects ----
