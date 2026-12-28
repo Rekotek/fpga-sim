@@ -10,15 +10,16 @@ summary is `docs/v1-report.md`. New work follows the author's task, and its entr
 "After acceptance". What runs on the production URLs: section "Deployments".
 
 **The hackathon Open Agentic Web Challenge** (deadline 2027-01-11 18:00 Riga, code freeze on 1 January). The development
-(decisions 210–221 and 243–265) is on production: the lab and its own page `/lab.html` (the address for the
+(decisions 210–221 and 243–266) is on production: the lab and its own page `/lab.html` (the address for the
 submission), `/v1/llm` for the judges' key, builds without an account, the bridge for other sites and the demo caller
 "Verilog tutor" (`https://verilog-tutor.pages.dev`). The plan `docs/plans/hackathon/plan.md` and the list of what is left,
 `docs/plans/hackathon/todo.md`, are not in Git, by the author's decision: the repository is public.
 
-The organizers' Stage 1 check with a real OpenRouter key: PASS on `/lab.html` and on the demo caller on 2026-12-28, with
-the static files `20261228-1203-d979bce`. It was not run after `20261228-1251-4dc7791` (decision 265). On the same day
-the author asked two of the judges' four questions in the lab and both questions of the demo caller with a real model:
-the frequencies are right, the dialog of the edit and the consent card appear.
+The organizers' Stage 1 check with a real OpenRouter key: PASS on `/lab.html` and on the demo caller on 2026-12-28, after
+the new look of the agent pages (decision 266; the static files `20261228-1454-af80289`, the demo caller from `af80289`).
+Earlier on the same day, on the look before it, the author asked two of the judges' four questions in the lab and both
+questions of the demo caller with a real model: the frequencies are right, the dialog of the edit and the consent card
+appear. This was not repeated on the new look.
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -29,9 +30,10 @@ map, not here (decision 173).
 
 ## Next tasks
 
-1. The author changes the general look of the site (said on 2026-12-28; the scope is not named yet). After it: the help
-   pictures (`HELP_SHOTS=1 e2e/run.sh tests/help-shots`, then with `HELP_LANG=en`), and the clips, the gallery and the rough cut of the hackathon video, which show the present look; the
-   organizers' Stage 1 check again.
+1. The look of the agent pages changed on 2026-12-28 (decision 266) and is on production; the help pictures are retaken
+   and the organizers' Stage 1 check passed again. Left: the gallery pictures 1, 6, 7, 8 and the clips 4–7 of the
+   hackathon video with its rough cut show the look before it; a look in Safari (the pages were looked at in Chromium
+   only); a question to a real model on the new look. Whether the author changes more of the look is not named.
 2. The rest of the hackathon: `docs/plans/hackathon/todo.md`.
 
 The postponed work of version 2 is spec section 15.2: do not start it without the author's command.
@@ -167,8 +169,10 @@ those of 2026-12-07 to 2026-12-28 with their checks and deployments: `git show 5
   inside the chip (decision 265).
 - **2026-12-28.** The look of the agent pages (decision 266): the demo site shows the code and the chat side by side;
   in the "Agent lab" tab the AI model settings and the agents stand in a column beside the chat; "LED" stands above the
-  LED column at every size of the drawing; the help pictures are retaken. Not deployed yet. Postponed until the
-  deployment: the Stage 1 check with a real key, the gallery and the clips.
+  LED column at every size of the drawing; the help pictures are retaken. Deployed the same day: the short production
+  run passed on its second try (the first failed in "статика" right after the rollout, as on the deployment before),
+  both pages looked at on production, Stage 1 PASS at both addresses with a real key. Postponed: the gallery and the
+  clips of the video.
 
 ## Deployments
 
@@ -176,9 +180,9 @@ Production on 2026-12-28:
 
 | What | Release | The one before |
 |---|---|---|
-| Static files | `20261228-1251-4dc7791` | `20261228-1203-d979bce` |
+| Static files | `20261228-1454-af80289` | `20261228-1251-4dc7791` |
 | Build server | `20261227-1648-4e2505b` | `20261224-2342-622b8ed` |
-| Demo caller | `20261227-1648-4e2505b` | |
+| Demo caller | from the commit `af80289`, 2026-12-28 | `20261227-1648-4e2505b` |
 
 The state of the servers, the names of accounts and keys and what was found on earlier deployments are in the author's
 file `docs/plans/hackathon/production-state.md`, out of Git (decision 259). How to deploy: `docs/deploy-server.md`,
