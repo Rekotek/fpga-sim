@@ -16,7 +16,8 @@ the repository is public); decisions 210–221 and 243–260. The development is
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
 2026-12-25 (decision 258), and on 2026-12-28 after the static files of `20261228-1203-d979bce` (the lessons in English
-and the manifest's peer note, decisions 263 and 264), on `/lab.html` and on the demo caller. No code change is planned
+and the manifest's peer note, decisions 263 and 264), on `/lab.html` and on the demo caller; it was not run after the
+static files of `20261228-1251-4dc7791` (the chip name on the board drawing, decision 265). No code change is planned
 before the freeze.
 Open, all of it the author's: the voice and the final edit of the video, the form, and the same check on the
 submission day. The list of what is left is
@@ -265,13 +266,16 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
   caller, with the accepted P4 warning on `/lab.html`. The server and the demo caller were not deployed.
 - **2026-12-28. The chip name stays inside the chip** (decision 265): on a small drawing the font of "GW2AR-18C"
   shrinks to the chip width; before, the name ran onto the LED labels "2" and "3". `make lint-web lint-scripts
-  test-web`, `e2e/run.sh tests/board-devices.spec.ts` (7 of 7), the help pictures of both languages retaken. Not
-  deployed: needs `make deploy-web`. Left as it is: "LED" above the column touches the pad of pin 75 on a small drawing.
+  test-web`, `e2e/run.sh tests/board-devices.spec.ts` (7 of 7), the help pictures of both languages retaken. Deployed
+  the same day, label `20261228-1251-4dc7791`: the pictures on the site are the same as in the repository, the short
+  `make e2e-prod` run is 3 of 3 on the second start (on the first, right after the deployment, two tests did not see
+  the example menu in 5 s), the name is inside the chip on the production URL. Stage 1 was not run after it. Left as it is: "LED" above the column touches the pad of pin 75 on a small drawing.
 
 ## Deployments
 
-Production on 2026-12-28: the static files are `20261228-1203-d979bce` (the lessons in English, decision 264; the
-lab manifest's peer note, decision 263; before it `20261227-2012-d084c4c`, decision 261); the build server and the demo
+Production on 2026-12-28: the static files are `20261228-1251-4dc7791` (the chip name inside the chip, decision 265;
+before it `20261228-1203-d979bce`: the lessons in English, decision 264, and the lab manifest's peer note, decision
+263); the build server and the demo
 caller are `20261227-1648-4e2505b` (decisions 259 and 260); the release before it on the build server is
 `20261224-2342-622b8ed`.
 The state of the servers, the names of accounts and keys and what was found on earlier deployments are in the author's
