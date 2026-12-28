@@ -3,7 +3,7 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-27)
+## Where we are now (2026-12-28)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
@@ -15,8 +15,9 @@ the repository is public); decisions 210–221 and 243–260. The development is
 2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
 builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
 (`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
-2026-12-25 (decision 258), and on 2026-12-27 after the deployment of `20261227-1648-4e2505b`; it was not run after the
-static files of `20261227-2012-d084c4c` (LED labels, decision 261). No code change is planned before the freeze.
+2026-12-25 (decision 258), and on 2026-12-28 after the static files of `20261228-1203-d979bce` (the lessons in English
+and the manifest's peer note, decisions 263 and 264), on `/lab.html` and on the demo caller. No code change is planned
+before the freeze.
 Open, all of it the author's: the voice and the final edit of the video, the form, and the same check on the
 submission day. The list of what is left is
 `docs/plans/hackathon/todo.md` (not in Git).
@@ -250,17 +251,23 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
 - **2026-12-27. Sponsor button** (decision 262): `.github/FUNDING.yml` and a "Support" section in both READMEs, after
   GitHub approved the Sponsors profile. Documents only, no deployment.
 - **2026-12-27. Lab manifest peer note** (decision 263): the note says that other sites call the lab through the
-  bridge. Not deployed yet: needs `make deploy-web` and the organizers' Stage 1 check after it.
+  bridge. Deployed on 2026-12-28 with the lessons.
 - **2026-12-28. The lessons in English** (decision 264): comments and testbench messages of all 32 lessons, the
   `testbenches` texts of their `expect.json`; `import_lessons.py` refuses to bring the Russian back without
-  `--replace-translations`. All 33 lesson testbenches checked in Icarus before and after. Not checked here:
-  `make test-examples` and the e2e lesson specs (they need the build image, which this session cannot run). Not
-  deployed: needs `make deploy-web` (the lessons are static files) and then `make warm`, because the build cache keys
-  on the file text.
+  `--replace-translations`. All 33 lesson testbenches checked in Icarus before and after. Before the merge, with the
+  build image: `make lint-py test-tools test-examples` (167 runs, no failure) and `e2e/run.sh tests/stage11.spec.ts`
+  (8 of 8); `lesson09_hello` and `lesson06_counter` opened in a browser.
+- **2026-12-28. Deployment of the lessons in English and of the manifest's peer note** (decisions 263 and 264): both
+  branches merged (`46e846f`, `d979bce`), `make deploy-web`, label `20261228-1203-d979bce`. After it: the 100 files of
+  the build are the same on the site; the short `make e2e-prod` run 3 of 3; `lesson09_hello` on the production URL is
+  in English and its testbench prints `TEST PASSED`; `make warm` built 31 designs, 12 were in the cache, no failure;
+  the organizers' Stage 1 check (their script at `a5efcf5`, unchanged) gives PASS on `/lab.html` and on the demo
+  caller, with the accepted P4 warning on `/lab.html`. The server and the demo caller were not deployed.
 
 ## Deployments
 
-Production on 2026-12-27: the static files are `20261227-2012-d084c4c` (decision 261); the build server and the demo
+Production on 2026-12-28: the static files are `20261228-1203-d979bce` (the lessons in English, decision 264; the
+lab manifest's peer note, decision 263; before it `20261227-2012-d084c4c`, decision 261); the build server and the demo
 caller are `20261227-1648-4e2505b` (decisions 259 and 260); the release before it on the build server is
 `20261224-2342-622b8ed`.
 The state of the servers, the names of accounts and keys and what was found on earlier deployments are in the author's
