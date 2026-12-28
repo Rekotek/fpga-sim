@@ -9,19 +9,16 @@ postponed and why, which decisions were made (details are in `docs/decisions.md`
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
 "After acceptance". What runs on the production URLs: section "Deployments".
 
-**The hackathon Open Agentic Web Challenge** (started 2026-12-07 by the author's command; deadline 2027-01-11
-18:00 Riga, freeze on 1 January). The plan is `docs/plans/hackathon/plan.md` (not in Git, by the author's decision:
-the repository is public); decisions 210–221 and 243–260. The development is done, merged and on production since
-2026-12-24: the lab and its own page `/lab.html` (the address for the submission), `/v1/llm` for the judges' key,
-builds without an account, the bridge for other sites and the demo caller "Verilog tutor"
-(`https://verilog-tutor.pages.dev`). The organizers' Stage 1 check with a real OpenRouter key gives PASS since
-2026-12-25 (decision 258), and on 2026-12-28 after the static files of `20261228-1203-d979bce` (the lessons in English
-and the manifest's peer note, decisions 263 and 264), on `/lab.html` and on the demo caller; it was not run after the
-static files of `20261228-1251-4dc7791` (the chip name on the board drawing, decision 265). No code change is planned
-before the freeze.
-Open, all of it the author's: the voice and the final edit of the video, the form, and the same check on the
-submission day. The list of what is left is
-`docs/plans/hackathon/todo.md` (not in Git).
+**The hackathon Open Agentic Web Challenge** (deadline 2027-01-11 18:00 Riga, code freeze on 1 January). The development
+(decisions 210–221 and 243–265) is on production: the lab and its own page `/lab.html` (the address for the
+submission), `/v1/llm` for the judges' key, builds without an account, the bridge for other sites and the demo caller
+"Verilog tutor" (`https://verilog-tutor.pages.dev`). The plan `docs/plans/hackathon/plan.md` and the list of what is left,
+`docs/plans/hackathon/todo.md`, are not in Git, by the author's decision: the repository is public.
+
+The organizers' Stage 1 check with a real OpenRouter key: PASS on `/lab.html` and on the demo caller on 2026-12-28, with
+the static files `20261228-1203-d979bce`. It was not run after `20261228-1251-4dc7791` (decision 265). On the same day
+the author asked two of the judges' four questions in the lab and both questions of the demo caller with a real model:
+the frequencies are right, the dialog of the edit and the consent card appear.
 
 Before it: the security check of 2026-12-09 and its fixes (decisions 226–242), deployed by 2026-12-22.
 
@@ -32,11 +29,12 @@ map, not here (decision 173).
 
 ## Next tasks
 
-The author names the next task. The interface list of "Open: deferred" chosen on 2026-11-28 is done (decisions 187,
-195, 197–200, 203, 204), and so are the server and core items chosen on 2026-12-03 (decisions 201, 202) and the
-`db restore` check of 2026-12-04. The design work (a part dialog on a click, WS2812 size) is the designer's; the
-author did not name it. The hackathon work continues by its plan. The postponed work of version 2 is spec section
-15.2: do not start it without the author's command.
+1. The author changes the general look of the site (said on 2026-12-28; the scope is not named yet). After it: the help
+   pictures (`HELP_SHOTS=1 e2e/run.sh tests/help-shots`, then with `HELP_LANG=en`), and the clips, the gallery and the rough cut of the hackathon video, which show the present look; the
+   organizers' Stage 1 check again.
+2. The rest of the hackathon: `docs/plans/hackathon/todo.md`.
+
+The postponed work of version 2 is spec section 15.2: do not start it without the author's command.
 
 ## Stages
 
@@ -63,7 +61,7 @@ the entries of 2026-11-23 to 2026-12-07: `git show 0954073:docs/progress.md`; th
 `git show c593f96:docs/progress.md` (accounts); the entries of 2026-12-10 to 2026-12-24 with their measurements
 and checks: `git show f26ae37:docs/progress.md`, those of the evening of 2026-12-24: `git show d82a24a:docs/progress.md`,
 those of 2026-12-25: `git show c615d49:docs/progress.md` and, with the load runs, `git show 60edcbe:docs/progress.md`;
-those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show 4e2505b:docs/progress.md`.
+those of 2026-12-07 to 2026-12-28 with their checks and deployments: `git show 5371976:docs/progress.md`.
 
 - **2026-11-19.** Speed with a numeric multiplier (decision 107, `a2b64ba`); the default visibility mode
   `ports` (decision 108, `450eecb`); the `SLOW` notice softened, core 0.2.1 (decision 109, `c1740f0`).
@@ -129,155 +127,55 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
   Lesson testbenches in `make test-examples`, and `iverilog -g2005` without `.sv` files (decision 207, server
   `20261206-2027-45d7a1f`). The earlier hosts cleaned, the staging host prepared (decision 208). The failing course
   testbenches were a stale `~/fpga/sim` and data that the course makes in `make` (decision 209).
-- **2026-12-07.** The course keeps its testbench reference `.hex` files in Git (course commit `34840c9`).
 - **2026-12-07. Hackathon** (decisions 210–221): the author's answers (210–214); the vendored skill and `make agentic`
   (215); `/v1/llm` (216); `window.fpgasimLab` (217); the lab network and its 17 site actions (218); the "Agent lab"
-  tab (219); builds without an account, `[guest]` off by default (220); the lab's bridge `list_examples`,
-  `read_example`, `check_design` for other sites (221). Each step has its tests in `make check`; what is not checked
-  is in "Open: deferred → Hackathon".
-- **2026-12-07.** The testbench time limit is 90 s, not 20 s (decision 222): all 241 course testbenches end by
-  `$finish`; none waits for input; the production host is about 1.9 times slower than the Mac. Deployed:
-  `20261207-1845-cea2431`.
-- **2026-12-07.** The 15 reference frames of lessons 25–26 are in the course Git (course commit `c16355e`);
-  `flatten.py` copies the memory files among the prerequisites of `sim` (decision 223). On production
-  `lesson25_dance` and `lesson25_remote` pass; the five practices of lesson 26 stop with `TB_TIMEOUT` (they need
-  140–255 s). The author refreshed `~/fpga/sim`.
-- **2026-12-07.** `docs/submission.md` and `docs/video-script.md` leave Git by the author's command (decision 224);
-  the author's copies are in `docs/plans/first-hackathon/` (ignored).
-- **2026-12-09.** `flatten.py` no longer reports a file the practice's own testbench writes (`$fopen` with a write
-  or append mode) as made by make: `fpga_h.hex` of `lesson17_layer` and `lesson17_mac2` (`cc32368`).
-- **2026-12-10.** `flatten.py` does not copy a testbench that names a file made by `make` and absent from the
-  course when the design does not name it (decision 225): 14 testbenches leave 13 folders (`tb_dormann.v` of
-  lessons 34–35, `tb_ottens.v`, `tb_top.v` of `lesson24_dive`), the other 167 folders are identical. `make check`
-  not run for either change: they touch only `tools/lessons`. The author refreshed `~/fpga/sim`.
+  tab (219); builds without an account, `[guest]` off by default (220); the lab's bridge for other sites (221). What is
+  not checked is in "Open: deferred", Hackathon.
+- **2026-12-07.** The testbench time limit is 90 s, not 20 s (decision 222). The course keeps its testbench reference
+  files in Git, `flatten.py` copies them (decision 223). The first hackathon's texts leave Git (decision 224).
+- **2026-12-09–10.** `flatten.py` does not report a file the testbench itself writes (`cc32368`) and does not copy a
+  testbench whose data file only `make` makes (decision 225).
 - **2026-12-10–21. The security check of the server and its fixes** (decisions 226–242, each reviewed by a second
-  agent): four inputs that stopped the service are bounded (226); the byte quota of an account (227); the job queue
-  serves owners in turn (228); the assistant takes tool results only for its own calls (229); a key link does not
-  replace a session (230); sign-in limits count IPv6 by /64 (231); a model call is counted at its estimate before
-  the call (232); smaller items (233); the guest class (234) and the guest's name (235); the bridge folder's content
-  policy (236); a visitor's own key never reaches `/v1/llm` (237); the rest (238–242: C code in a design refused,
-  lab limits, a share by address, the log keeps only logins, a separate process starts the jobs).
-- **2026-12-23. Hackathon, the guest and the paid channels:** the guest entry in the interface (243); `make warm` and
-  the log line `guest-day` (244); the demo site "Verilog tutor" (245); a guest's 500 checks a day as a setting (246);
-  sign-out erases the visitor's own provider key (247); `[assistant] refused` (248); a day limit counts the
-  request's own estimate (249).
-- **2026-12-23. The load run of guests** (`tools/load/guests.mjs`) on staging, 2 processors: 10 guests with one
-  edited build each all finished, the longest in 93 s; 31 checks got 503 `BUSY` and passed on a repeat; a keyed build
-  took 10.3 s at most against 7.4 s without guests; `/v1/health` answered in 0.05 s at most. Behind Cloudflare with
-  the `real_ip` block two visitors get two guest names, and forged address headers do not change the name.
-- **2026-12-24. The lab's model on staging:** a message of the lab's chat costs about $0.014 and takes 4–19 s; with
-  `dollars_per_day = 0.30` the 16th message got 429 `LLM_LIMIT` (decision 249 refuses about $0.09 before the number).
-- **2026-12-24.** A ready build answers a guest past the day's builds (decision 250); the sign-in form asks `/v1/info`,
-  so the "Assistant" tab follows the sign-in without a reload; `tools/agentic/update.sh` makes the local changes of the
-  vendored skill (decision 251). Server and static files `20261224-1639-f26ae37`.
-- **2026-12-24. Production opened for the hackathon** by the author's command: nginx refuses connections past Cloudflare
-  (decision 252; IPv6 not checked), `[guest]` and `[llm]` for `key:judges` are on. Load run: 10 guests with one edited
-  build each finished, the longest in 53 s; 19 checks got 503 and passed on a repeat. The judges' steps with a real
-  model: 3–30 s an answer, $0.10 for four questions; they found that the lab called dark LEDs lit (decision 253, static
-  files `20261224-1809-007e038`).
-- **2026-12-24. The demo caller on Pages** (project `verilog-tutor`): the lab measured 2 Hz and, after the correction,
-  1 Hz with scripted models; nothing leaves after "Decline"; the two `curl` checks of decision 236 hold. With a real
-  model (the author's Anthropic key) the tutor reported 2 Hz instead of 1 Hz and pointed to the line.
-- **2026-12-24.** The lab's own page `/lab`: the example and the chat without the sign-in form, for the Stage 1 check of
-  the hackathon (decision 254). On production since
-  `20261224-2018-85ad694`: the check gives PASS at `/lab.html`, `make e2e-prod` 39 of 39. Not checked:
-  "Open: deferred", Hackathon.
-- **2026-12-24.** The lab's chat scrolls and opens at the key field when no key is set: on a usual screen the field was
-  cut off below the panel and could not be reached (decision 254). On production since `20261224-2135-d2208e6`:
-  the key field is in view at once and the wheel scrolls the chat in WebKit; the Stage 1 check gives PASS at `/lab.html`
-  (without a real model key).
-- **2026-12-24. The lab with a real model on production**: the judges' four steps and shots 4–7 of the video passed, the
-  frequencies are right.
-- **2026-12-25. `run_for` right after `reset` answered with the outputs at 0 ps:** the late `state` message of the reset
-  ended the wait for the step. Now `reset` and `pause` end when the page has their frame, and a run ends at the frame of
-  the asked time or of `$finish`, or is a refusal (`web/src/lab/live.ts`, `ops.ts`; review by codex). On production since
-  `20261224-2227-d2f49f2`: the judges' first question passed twice of two with a real model, one run of 2000 ms.
-- **2026-12-24.** The comments of the 11 repository examples are in English, for the judges of the hackathon (decision
-  255). The lessons stay Russian. On production since `20261224-2227-d2f49f2`.
-- **2026-12-25.** The English help pictures `web/public/help/*-en.png` are retaken with
-  `HELP_SHOTS=1 HELP_LANG=en e2e/run.sh tests/help-shots` (on production since `20261224-2239-defd539`). The Russian ones
-  are not: they still show the former Russian comments of `blink3`.
-- **2026-12-25.** The author's rule: after a deployment check what it changed, not the whole `make e2e-prod`
-  (`CLAUDE.md`, "After a deployment").
-- **2026-12-25.** `make e2e-prod` masks keys in its output and reports (decision 256). The key `e2e-prod3` got into an agent
-  session transcript the same day; the author disabled it and issued `e2e-prod4`.
-- **2026-12-25.** Documents checked against the live server and the code. The keys and the open items of the version 1
-  report are out of it: they were a second, older copy of this file.
-- **2026-12-25. Three limits of the requests without a key** (decision 257): guests take turns to have a project read
-  and resolved; a guest's check or build is `application/json` from the site's page or a program; build files have a
-  request limit per minute. The check of what the hackathon opened that led to it is kept out of Git.
-- **2026-12-25. Two load runs of guests on staging after it** (`tools/load/guests.mjs`, 2 processors); every guest
-  finished, the service was not restarted:
+  agent).
+- **2026-12-23. Guests and the paid channels** (decisions 243–249): the guest entry in the interface, `make warm`, the
+  demo site "Verilog tutor", the limits of the assistant and of the lab's model.
+- **2026-12-24. Production opened for the hackathon** by the author's command: guests, `/v1/llm` for the judges' key,
+  nginx refuses connections past Cloudflare (decisions 250–252). With a real model a message of the lab's chat costs
+  about $0.014–0.025 and takes 3–30 s. The lab says whether an LED is lit (decision 253); the lab's own page `/lab`
+  (decision 254); the examples' comments in English (decision 255).
+- **2026-12-25.** `run_for` right after `reset` no longer answers with the outputs at 0 ps: a run ends at the frame of
+  the asked time (`web/src/lab/live.ts`, `ops.ts`). `make e2e-prod` masks keys (decision 256). Limits of the requests
+  without a key (decision 257). The model for a visitor's OpenRouter key (decision 258). The build counter of the
+  status line starts from zero (`60edcbe`). The author's rule: after a deployment check what it changed (`CLAUDE.md`).
+- **2026-12-23–25. Load runs of guests** (`tools/load/guests.mjs`); every guest finished:
 
-  | Project | Guests | Longest guest | Keyed build at most (without guests) |
-  |---|---|---|---|
-  | one edited `blink3` | 10 | 81 s | |
-  | one edited `blink3` | 30 | 274 s | 10.7 s (7.5 s) |
-  | `--project`, 1 034 599 bytes of the 1 MB limit, mostly comments | 10 | 103 s | |
-  | the same | 30 | 359 s | 18.1 s (8.0 s) |
+  | Host | Project | Guests | Longest guest | Keyed build at most (without guests) |
+  |---|---|---|---|---|
+  | staging, 2 processors | one edited `blink3` | 10 | 81 s | |
+  | staging | one edited `blink3` | 30 | 274 s | 10.7 s (7.5 s) |
+  | staging | 1 034 599 bytes of the 1 MB limit, mostly comments | 10 | 103 s | |
+  | staging | the same | 30 | 359 s | 18.1 s (8.0 s) |
+  | production, before decision 257 | one edited `blink3` | 10 | 53 s | |
 
-  `/v1/health` answered in 0.39 s at most. Not done: a run on production, many guests through nginx, 1 MB of Verilog
-  that is built and not only read.
-- **2026-12-25. The model for a visitor's OpenRouter key** is `openai/gpt-oss-120b` (decision 258): the free model of the
-  organizers' runtime answered 429. The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html`
-  and on the demo caller.
-- **2026-12-25. The submission materials** (out of Git, next to the plan): the author read the submission text and the
-  video script; the screen clips are recorded on production, a rough cut without sound is made; the judges get a
-  separate OpenRouter key with a credit limit for the demo caller. The author's decisions: the demo caller stays at
-  `verilog-tutor.pages.dev`; it does not take the judges' link. Left to the author: the voice, the final edit, the form.
-- **2026-12-25. The build counter of the status line starts from zero.** The first text of a build showed the idle time
-  with a minus, up to 100 ms ("Building... -15.4 s"): the time of the last tick was kept between builds. The test in
-  `e2e/tests/stage4.spec.ts` reads every text of the status. On production since `20261225-2014-60edcbe`, checked on
-  `/lab.html`.
-- **2026-12-26. Failed sign-ins lock a login for the address they come from, not for everyone** (decision 259). The
-  state of the production server leaves this file.
-- **2026-12-26. "Connect with Otari" in the lab's chat:** `connect-src` of `web/public/_headers` gets `https://otari.ai`,
-  where the runtime exchanges the code for a key; the demo caller had it already. Not tried with a real sign-in. The
-  submission does not use Otari (decision 210): the button is the runtime's own.
-- **2026-12-27. License notes** (decision 260): the two changed runtime files carry a notice of our change, made by
-  `tools/agentic/update.sh`; the README names Apache-2.0 for `third_party/agentic-web/`.
-- **2026-12-27. The three entries above are on production** since `20261227-1648-4e2505b` (build server, static files and
-  the demo caller). Before the merge: `make lint-py test-server test-tools test-examples e2e` on the sign-in branch
-  (server 389 of 389, end-to-end 185 of 185), `make check-agentic` and the `lab*`, `bridge` and `caller` specs on the
-  license branch (38 of 38). After the deployment: the whole `make e2e-prod`, 39 of 39; the organizers' Stage 1 check
-  at `a5efcf5` with a real OpenRouter key, PASS on `/lab.html` and on the demo caller.
-- **2026-12-27. LED labels of the 20K do not run onto the chip** (decision 261; the author's report). When a full label
-  does not fit between an LED and the chip, "LED" is written once above the column and the digits stay at the LEDs.
-  Checked: `make lint-web lint-scripts test-web` (unit 341 of 341), the `board-devices` and `board9k` specs (13 of 13),
-  pictures at five window sizes. On production since the static files `20261227-2012-d084c4c` (`make deploy-web`
-  only). After the deployment: the short run of `make e2e-prod`, 3 of 3; `/lab.html` looked at in windows of 1440 and
-  1920 px. The organizers' Stage 1 check was not run again after this deployment. The video clips that showed the old
-  labels (shots 2 and 3) were recorded again and parts 2 and 3 of the rough cut rebuilt; the earlier files are kept
-  (`docs/plans/hackathon/video/report.md`, out of Git).
-- **2026-12-27. Sponsor button** (decision 262): `.github/FUNDING.yml` and a "Support" section in both READMEs, after
-  GitHub approved the Sponsors profile. Documents only, no deployment.
-- **2026-12-27. Lab manifest peer note** (decision 263): the note says that other sites call the lab through the
-  bridge. Deployed on 2026-12-28 with the lessons.
-- **2026-12-28. The lessons in English** (decision 264): comments and testbench messages of all 32 lessons, the
-  `testbenches` texts of their `expect.json`; `import_lessons.py` refuses to bring the Russian back without
-  `--replace-translations`. All 33 lesson testbenches checked in Icarus before and after. Before the merge, with the
-  build image: `make lint-py test-tools test-examples` (167 runs, no failure) and `e2e/run.sh tests/stage11.spec.ts`
-  (8 of 8); `lesson09_hello` and `lesson06_counter` opened in a browser.
-- **2026-12-28. Deployment of the lessons in English and of the manifest's peer note** (decisions 263 and 264): both
-  branches merged (`46e846f`, `d979bce`), `make deploy-web`, label `20261228-1203-d979bce`. After it: the 100 files of
-  the build are the same on the site; the short `make e2e-prod` run 3 of 3; `lesson09_hello` on the production URL is
-  in English and its testbench prints `TEST PASSED`; `make warm` built 31 designs, 12 were in the cache, no failure;
-  the organizers' Stage 1 check (their script at `a5efcf5`, unchanged) gives PASS on `/lab.html` and on the demo
-  caller, with the accepted P4 warning on `/lab.html`. The server and the demo caller were not deployed.
-- **2026-12-28. The chip name stays inside the chip** (decision 265): on a small drawing the font of "GW2AR-18C"
-  shrinks to the chip width; before, the name ran onto the LED labels "2" and "3". `make lint-web lint-scripts
-  test-web`, `e2e/run.sh tests/board-devices.spec.ts` (7 of 7), the help pictures of both languages retaken. Deployed
-  the same day, label `20261228-1251-4dc7791`: the pictures on the site are the same as in the repository, the short
-  `make e2e-prod` run is 3 of 3 on the second start (on the first, right after the deployment, two tests did not see
-  the example menu in 5 s), the name is inside the chip on the production URL. Stage 1 was not run after it. Left as it is: "LED" above the column touches the pad of pin 75 on a small drawing.
+  Not done: a run on production after decision 257, many guests through nginx, 1 MB of Verilog that is built and not
+  only read.
+- **2026-12-26.** Failed sign-ins lock a login only for the address they come from (decision 259). `connect-src` allows
+  `https://otari.ai`, for the runtime's own button "Connect with Otari"; the submission does not use Otari (decision 210).
+- **2026-12-27.** License notes for the vendored runtime (decision 260); LED labels of the 20K do not run onto the chip
+  (decision 261); the sponsor button (decision 262); the lab manifest's peer note (decision 263).
+- **2026-12-28.** The comments and testbench messages of the 32 lessons in English (decision 264); the chip name stays
+  inside the chip (decision 265).
 
 ## Deployments
 
-Production on 2026-12-28: the static files are `20261228-1251-4dc7791` (the chip name inside the chip, decision 265;
-before it `20261228-1203-d979bce`: the lessons in English, decision 264, and the lab manifest's peer note, decision
-263); the build server and the demo
-caller are `20261227-1648-4e2505b` (decisions 259 and 260); the release before it on the build server is
-`20261224-2342-622b8ed`.
+Production on 2026-12-28:
+
+| What | Release | The one before |
+|---|---|---|
+| Static files | `20261228-1251-4dc7791` | `20261228-1203-d979bce` |
+| Build server | `20261227-1648-4e2505b` | `20261224-2342-622b8ed` |
+| Demo caller | `20261227-1648-4e2505b` | |
+
 The state of the servers, the names of accounts and keys and what was found on earlier deployments are in the author's
 file `docs/plans/hackathon/production-state.md`, out of Git (decision 259). How to deploy: `docs/deploy-server.md`,
 `docs/deploy-web.md`.
@@ -399,16 +297,13 @@ Server and core:
 - Compiling `.c`/`.S` on the server is a separate task that changes the format and the protocol; lesson 20 takes
   `prog.hex` ready-made from the course (decision 194).
 
-Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–260):
+Hackathon (plan `docs/plans/hackathon/plan.md`, decisions 210–221, 243–265):
 
 - The load run does not check the guest limits at their bounds or the order of the queue.
-- The organizers' Stage 1 check with a real OpenRouter key gives PASS on `/lab.html` and on the demo caller since
-  decision 258; the last run is of 2026-12-27, the check at `a5efcf5`. Run it again on the submission day, the script
-  may change. Its WARN P4 on `/lab.html` does not fail the check: on 2026-12-25 it said that `website_build` is not
-  irreversible and sends a POST to `/v1/build` (the author keeps it so: a build changes no file of the visitor); the
-  run of 2026-12-27 gives the same WARN. Its line about `website_apply_edit` is an INFO, not the WARN: the check sends
-  the same `old_text` and `new_text`, the page refuses before the dialog and nothing is written. So the organizers'
-  check never sees the dialog of an edit; only our end-to-end tests (`lab-chat.spec.ts`) confirm it.
+- The organizers' Stage 1 check is run again on the submission day: the script may change (last run: `a5efcf5`). Its
+  WARN P4 on `/lab.html` does not fail the check: `website_build` sends a POST to `/v1/build` without a dialog, and the
+  author keeps it so (a build changes no file of the visitor). The check never sees the dialog of an edit: it sends the
+  same `old_text` and `new_text`, and the page refuses before the dialog. Only our `lab-chat.spec.ts` confirms the dialog.
 - "Connect with OpenRouter" and "Connect with Otari" were not tried with a real sign-in: the test sends the browser
   back with a stand-in code.
 - Two first visits to `/lab` at the same moment can make two `blink3` projects.
