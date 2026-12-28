@@ -313,16 +313,20 @@
   gap: 6px;
   min-height: 0;
   padding: 4px 12px 6px;
-  overflow: hidden;
+  /* A panel lower than the chat needs: the whole chat scrolls, so that its input can be reached. */
+  overflow-y: auto;
+}
+/* A long model badge and the address of the Developer view go to a second line, not past the edge. */
+#agent-app .ns-header {
+  flex-wrap: wrap;
 }
 #agent-app .lab-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 34%);
   gap: 12px;
-  min-height: 0;
+  min-height: 200px;
 }
-/* The open settings get the width for their four provider links in one row: the key field under them then stands in
-   the panel without scrolling. */
+/* The open settings get the width for their four provider links in one row. */
 #agent-app .lab-body:has(.ns-settings[open]) {
   grid-template-columns: minmax(0, 1fr) minmax(300px, 44%);
 }
@@ -358,6 +362,17 @@
 }
 #agent-app .ns-settings-body {
   gap: 4px;
+}
+/* The key field and the buttons that start the chat stand first: the bottom panel is low, and the board above it
+   must keep its height, so the form may not need a scroll to be used. The help and the saved setups follow. */
+#agent-app .ns-settings-body > #ns-in-use {
+  order: -3;
+}
+#agent-app .ns-settings-body > label:has(#ns-key) {
+  order: -2;
+}
+#agent-app .ns-settings-body > .ns-start-actions {
+  order: -1;
 }
 #agent-app .ns-key-help {
   padding: 8px;

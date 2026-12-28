@@ -5769,10 +5769,11 @@ from the pictures alone.
 - **The lab now.** `web/src/lab/chat.ts` gives the runtime the same four places as the demo site (`data-ns-slot`), so
   the runtime does not draw its shell: the chat is on the left, and a column on the right holds the settings and,
   under them, the agents or the Developer view. The conversation and its input are always in view; the column scrolls
-  on its own, from its start. The open settings widen the column so that the key field and "Save and start" stand in
-  the panel of a 1280 × 700 window without scrolling. The tab takes 60% of the window height when it opens
-  (`LAB_SHARE`; the "Assistant" tab keeps 45%, decision 179). The status line is left to screen readers once the chat
-  is up. `showKeyField` is gone.
+  on its own, from its start. The key field and the buttons that start the chat stand first in the form (CSS `order`;
+  the runtime's markup is unchanged), so they are in the panel of a 1280 × 700 window without scrolling. The panel
+  keeps its 45% of the window (decision 179): at 60% the board above it was 65 px high and could not be read (found
+  by the review). A panel lower than the chat needs scrolls the whole chat. The status line is left to screen readers
+  once the chat is up. `showKeyField` is gone.
 - **The first message without a key** is the site's own in both places (`NO_KEY` in the two `site.js`): one sentence
   that points at the settings, and in the lab an example of a question. The runtime's text repeated the settings.
 - **The two tabs with a chat** ("Assistant" and "Agent lab") got hints on hover that tell them apart (`assistant.hint`,

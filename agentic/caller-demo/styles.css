@@ -130,6 +130,11 @@ body > dialog button { margin-right: 8px; }
 .assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .assistant-review .assistant-decline { background: transparent; color: inherit; border: 1px solid currentColor; }
 
+@media (max-width: 520px) {
+  /* A phone: the two agents stand one under the other, with the arrow between them. */
+  #agent-app #ns-anodes { flex-direction: column; gap: 22px; }
+  #agent-app .ns-anode + .ns-anode::before { content: "\2193"; left: 50%; top: -20px; translate: -50% 0; }
+}
 @media (max-width: 900px) {
   /* One column: the exercise, then the chat at its own height. */
   body { display: block; height: auto; }

@@ -23,7 +23,7 @@ export class AssistantMount {
    * buttons and the key field, so the runtime's longer text would say it a second time.
    */
   static NO_KEY =
-    "Connect an AI provider in AI model settings to start: Connect with Otari, Connect with OpenRouter, or your own key. Then ask, for example: build this design, run it for 2000 ms and report each LED's frequency.";
+    "Connect an AI provider in AI model settings to start. Then ask, for example: build this design, run it for 2000 ms and report each LED's frequency.";
 
   /**
    * The confirmation dialog's words for each irreversible action. Name each button after

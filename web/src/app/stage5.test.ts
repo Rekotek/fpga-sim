@@ -6,7 +6,7 @@ import { ButtonWidget } from "../parts/button";
 import { ledBrightness, ledLevel, smoothBrightness } from "../parts/led";
 import { boardById, diagnosticCodes, diagnosticEntry, listExamples, partDescription } from "../project/assets";
 import type { LiveNet } from "../sim/host";
-import { assistantLayout, DEFAULT_LAYOUT, LAB_SHARE, parseLayout, resizeLayout, toggleArea } from "./layout";
+import { assistantLayout, DEFAULT_LAYOUT, parseLayout, resizeLayout, toggleArea } from "./layout";
 import { SPEEDS, filePathProblem, parseSpeed, speedLabel, stepCommand } from "./speed";
 
 // Codes of the table in spec section 7.6 that have a short text (levels "important" and "notice").
@@ -104,8 +104,6 @@ describe("раскладка рабочего места", () => {
   test("вкладка «Помощник» поднимает низкую нижнюю панель", () => {
     expect(assistantLayout(DEFAULT_LAYOUT, { width: 1400, height: 840 }).bottom).toBe(378);
     expect(assistantLayout(DEFAULT_LAYOUT, { width: 1400, height: 720 }).bottom).toBe(324);
-    // The "Agent lab" tab takes a larger share (decision 266).
-    expect(assistantLayout(DEFAULT_LAYOUT, { width: 1400, height: 700 }, LAB_SHARE).bottom).toBe(420);
     // The panel only grows: a higher panel stays, and so does the panel of a low window.
     const high = { ...DEFAULT_LAYOUT, bottom: 500 };
     expect(assistantLayout(high, { width: 1400, height: 840 })).toBe(high);

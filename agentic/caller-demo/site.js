@@ -12,17 +12,17 @@ export class AssistantMount {
     "I can explain the exercise and your code. To find out what the code really does, I ask the FPGA SIM lab, another website, to build and simulate it. You see a card before anything is sent.";
 
   /**
-   * Boot the runtime and report the result in the status line.
-   *
-   * :return: The runtime engine, or null when boot failed.
-   */
-  /**
    * The first chat message while the visitor has no key. The settings under it hold the
    * buttons and the key field, so the runtime's longer text would say it a second time.
    */
   static NO_KEY =
-    "Connect an AI provider below to start. The key stays in this browser.";
+    "Connect an AI provider below to start. Your browser saves the key and sends it only to that provider.";
 
+  /**
+   * Boot the runtime and report the result in the status line.
+   *
+   * :return: The runtime engine, or null when boot failed.
+   */
   static async start() {
     const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
