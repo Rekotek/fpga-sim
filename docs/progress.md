@@ -167,8 +167,8 @@ those of 2026-12-07 to 2026-12-28 with their checks and deployments: `git show 5
   inside the chip (decision 265).
 - **2026-12-28.** The look of the agent pages (decision 266): the demo site shows the code and the chat side by side;
   in the "Agent lab" tab the AI model settings and the agents stand in a column beside the chat; "LED" stands above the
-  LED column at every size of the drawing. Not deployed yet. Postponed until the deployment: the Stage 1 check, the
-  help pictures, the gallery and the clips.
+  LED column at every size of the drawing; the help pictures are retaken. Not deployed yet. Postponed until the
+  deployment: the Stage 1 check with a real key, the gallery and the clips.
 
 ## Deployments
 

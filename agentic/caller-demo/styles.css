@@ -70,6 +70,11 @@ main { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(
    chat's first message already says is not repeated here. */
 #agent-app .ns-settings { border: 1px solid var(--ns-border); border-radius: 10px; }
 #agent-app .ns-settings-body { gap: 4px; }
+/* The key field and the buttons that start the chat stand first, so a low window shows them without a
+   scroll; the help and the saved setups follow. The runtime's markup is unchanged. */
+#agent-app .ns-settings-body > #ns-in-use { order: -3; }
+#agent-app .ns-settings-body > label:has(#ns-key) { order: -2; }
+#agent-app .ns-settings-body > .ns-start-actions { order: -1; }
 #agent-app .ns-key-help { padding: 8px; gap: 4px; }
 #agent-app .ns-key-providers a { padding: 3px 8px; }
 #agent-app .ns-key-help > p,

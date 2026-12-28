@@ -5785,11 +5785,21 @@ from the pictures alone.
   column and the digits at the LEDs (`columnPrefix` is gone). The word starts at the left edge of the LED: centered, it
   ran onto the pad of pin 75 on a small drawing (left open by decision 265). `labelLayout()` gives the word among the
   labels and the header pads among the rectangles a label must not touch.
-- **Checked.** `make lint-web lint-scripts test-web check-agentic`; the whole `make e2e`. The key-field test of
-  `lab-page.spec.ts` is rewritten for the new behavior: the key field, "Save and start" and the question field are in
-  view at once, and the wheel moves the settings column only. `board-devices.spec.ts` names the seven labels at five
-  window sizes. Pictures looked at: the demo site without a key at 1440, 1100 and 420 px and after an answer of the
-  scripted model; the lab without a key, with a conversation and in the Developer view; the board at five sizes.
-  `FPGASIM_SHOTS=<folder>` makes the three tests save these pictures.
-- **After a deployment:** the organizers' Stage 1 check, the help pictures, the gallery and the clips of the video
-  show the old look.
+- **Not as on the first pictures.** The headings "Agents working for you", "your concierge" and "partner network"
+  are fixed in the runtime and stay. The settings still show "In use", "Saved setup" and the runtime's own hint line:
+  the organizers' check reads them, and the hint line also carries errors. The lab's panel is not higher than before.
+- **Checked.** `make lint-web lint-scripts test-web check-agentic`. The whole `make e2e` (190 passed) ran before the
+  review fixes; after them the specs they touch: `lab-page`, `lab-chat`, `lab`, `bridge`, `caller`, `stage5`,
+  `assistant`, `board-devices` (57 passed). The unit case of `columnPrefix` went with the function. The key-field test
+  of `lab-page.spec.ts` is rewritten for the new behavior: the key field, "Save and start" and the question field are
+  in view at once, and the wheel moves the settings column only. `board-devices.spec.ts` names the seven labels at
+  five window sizes. The organizers' Stage 1 check (the script at `a5efcf5`, `--local-site --scripted-only`, so without
+  a real model) on this branch: PASS on `/lab.html`, served with `/v1/` on one local address, and PASS on the demo
+  site built for the production lab and served locally. Pictures looked at, in Chromium only: the demo site without
+  a key at 1440, 1100 and 420 px and after an answer of the scripted model; the lab without a key in both themes, with
+  a conversation and in the Developer view; the board at five sizes. `FPGASIM_SHOTS=<folder>` makes the three tests
+  save these pictures.
+- **Help pictures** of both languages and themes are retaken. The `projects` and `testbench` pictures differ by the
+  time of day they show.
+- **After a deployment:** the organizers' Stage 1 check with a real key; the gallery and the clips of the video show
+  the old look.

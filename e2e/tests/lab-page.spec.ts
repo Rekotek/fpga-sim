@@ -177,8 +177,13 @@ test("без ключа видны сразу поле ключа и поле в
   // The settings stand beside the chat, from their start (decision 266): nothing has to be scrolled to connect a
   // provider or to see where a question goes.
   const key = page.locator("#ns-key");
-  // FPGASIM_SHOTS=<folder>: a picture of the lab without a key, for a look by eye.
-  if (process.env.FPGASIM_SHOTS) await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/lab-no-key.png` });
+  // FPGASIM_SHOTS=<folder>: pictures of the lab without a key in both themes, for a look by eye.
+  if (process.env.FPGASIM_SHOTS) {
+    await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/lab-no-key.png` });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/lab-no-key-dark.png` });
+    await page.emulateMedia({ colorScheme: "light" });
+  }
   await expect(page.getByText("In use: no key yet")).toBeInViewport({ ratio: 1 });
   await expect(key).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#ns-apply")).toBeInViewport({ ratio: 1 });
