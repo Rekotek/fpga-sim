@@ -3737,7 +3737,7 @@ the Sipeed photo ("move the parts after the Sipeed photo").
     not over the BL702 (x = 7.8 mm): the plate has a width in pixels and covered the left header on a small screen.
 - LED labels in a column: parts of one type at one `x` with different `y` get their labels to the right; when
   a label is taller than the pitch, the common start ("LED") is written once above the column and the digits
-  stay at the LEDs. A row keeps the old rule.
+  stay at the LEDs. A row keeps the old rule. *Changed by decision 266:* a column always has the common start above it.
 - The coordinates come from the photos of the Sipeed wiki pages, measured on screen, not from the dimensional
   drawing (not opened). They are not checked against a real board: the item stays with the author.
 - Tests: `e2e/tests/board-devices.spec.ts` (the drawn devices of both boards, the hint text, the list of all devices), two
@@ -5659,6 +5659,9 @@ and password change.
 2026-12-27. The author's report: on the 20K drawing "LED0"…"LED5" ran onto the outline of the chip; on a large drawing
 they did not.
 
+> **Changed later.** The rule is replaced by decision 266: the common start stands above the column at every size of the
+> drawing, and `columnPrefix` is gone. The cause and the `labelLayout()` method below stay valid.
+
 - **Cause.** Decision 195 moved the common start of the labels ("LED") above the column only when a label was taller
   than the pitch. The width was not checked. The room between an LED and the chip is fixed in millimeters, and the font
   is set in pixels with a floor of 8 px, so at middle sizes of the drawing (windows of 1440 and 1920 px in the test)
@@ -5743,6 +5746,7 @@ the chip and ran onto the LED labels "2" and "3".
 - **Help pictures** of both languages and themes are retaken (`HELP_SHOTS=1 e2e/run.sh tests/help-shots`, and with
   `HELP_LANG=en`).
 - **Not changed.** The common start "LED" above the column still touches the pad of pin 75 on a small drawing.
+  *Changed by decision 266:* the word starts at the left edge of the LED and clears the pad.
 
 ## 2026-12-28. Author's tasks: the look of the agent pages
 
