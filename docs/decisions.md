@@ -364,6 +364,7 @@ starts with a pointer to a later decision.
 **2026-12-28. Author's tasks: the lessons in English**
 
 - 264. The comments and testbench messages of the 32 lessons are in English
+- 265. The chip name stays inside the chip outline: the font shrinks to fit
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -5722,3 +5723,19 @@ they did not.
   anyway, and then the new files are translated again.
 - **One language for both interface languages**, as for the examples (decision 255): a project already created from a
   lesson keeps its old text.
+
+### 265. The chip name stays inside the chip outline: the font shrinks to fit
+
+2026-12-28, the author's command. Found on the help picture `board-light-en.png`: the name "GW2AR-18C" was wider than
+the chip and ran onto the LED labels "2" and "3".
+
+- **Cause.** The label font is set in pixels with a floor of 8 px, and the chip is set in millimeters. On a small
+  drawing (the board panel of a 1200 px window) the name at the floor size is wider than the chip. Decision 261 keeps
+  the LED labels off the chip outline; it did not look at the name.
+- **Rule.** The name is drawn at the common size when it fits the chip with 2 px on each side; otherwise its font
+  shrinks by the ratio of the two widths (`web/src/board/scene.ts`). A large drawing does not change.
+- **For the tests.** `window.__fpgasim.labelLayout()` also gives `chipName`, the rectangle of the name; the chip is the
+  first block. `e2e/tests/board-devices.spec.ts` checks at five window sizes that the name is inside the chip.
+- **Help pictures** of both languages and themes are retaken (`HELP_SHOTS=1 e2e/run.sh tests/help-shots`, and with
+  `HELP_LANG=en`).
+- **Not changed.** The common start "LED" above the column still touches the pad of pin 75 on a small drawing.

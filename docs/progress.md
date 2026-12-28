@@ -263,6 +263,10 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
   in English and its testbench prints `TEST PASSED`; `make warm` built 31 designs, 12 were in the cache, no failure;
   the organizers' Stage 1 check (their script at `a5efcf5`, unchanged) gives PASS on `/lab.html` and on the demo
   caller, with the accepted P4 warning on `/lab.html`. The server and the demo caller were not deployed.
+- **2026-12-28. The chip name stays inside the chip** (decision 265): on a small drawing the font of "GW2AR-18C"
+  shrinks to the chip width; before, the name ran onto the LED labels "2" and "3". `make lint-web lint-scripts
+  test-web`, `e2e/run.sh tests/board-devices.spec.ts` (7 of 7), the help pictures of both languages retaken. Not
+  deployed: needs `make deploy-web`. Left as it is: "LED" above the column touches the pad of pin 75 on a small drawing.
 
 ## Deployments
 
