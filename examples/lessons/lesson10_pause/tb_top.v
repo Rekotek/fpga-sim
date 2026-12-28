@@ -1,5 +1,5 @@
-// Тестбенч варианта ★: радуга идёт, S1 — стоп (оттенок не меняется
-// несколько кадров), S1 ещё раз — радуга идёт дальше.
+// Testbench of variant ★: the rainbow runs, S1 stops it (the hue does not change
+// for several frames), S1 once more and the rainbow runs on.
 `timescale 1ns / 100ps
 
 module tb_top;
@@ -22,20 +22,20 @@ module tb_top;
     endtask
 
     initial begin
-        #1_000_000;                       // 1 мс: радуга идёт
+        #1_000_000;                       // 1 ms: the rainbow runs
         h0 = dut.hue;
-        $display("идёт:   оттенок %0d", h0);
+        $display("running: hue %0d", h0);
         if (h0 == 8'd0) errors = errors + 1;
         press;  h0 = dut.hue;
-        #2_000_000;                       // 2 мс стоим
-        $display("стоп:   оттенок %0d -> %0d через 2 мс", h0, dut.hue);
+        #2_000_000;                       // stand still for 2 ms
+        $display("stopped: hue %0d -> %0d after 2 ms", h0, dut.hue);
         if (dut.hue !== h0) errors = errors + 1;
         press;
         #1_000_000;
-        $display("пуск:   оттенок %0d -> %0d через 1 мс", h0, dut.hue);
+        $display("started: hue %0d -> %0d after 1 ms", h0, dut.hue);
         if (dut.hue == h0) errors = errors + 1;
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН");
-        else             $display("ТЕСТ НЕ ПРОЙДЕН: ошибок %0d", errors);
+        if (errors == 0) $display("TEST PASSED");
+        else             $display("TEST FAILED: %0d errors", errors);
         $finish;
     end
 endmodule

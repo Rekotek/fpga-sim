@@ -1,10 +1,10 @@
-// Тактовый генератор 27 МГц
+// 27 MHz clock generator
 IO_LOC  "clk" 4;
 IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
-// Кнопка S1: нажата = 1
+// Button S1: pressed = 1
 IO_LOC  "btn_s1" 88;
 IO_PORT "btn_s1" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
-// Светодиоды: горят при 0
+// LEDs: lit at 0
 IO_LOC  "led[0]" 15;
 IO_PORT "led[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
 IO_LOC  "led[1]" 16;

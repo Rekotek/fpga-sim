@@ -249,6 +249,12 @@ those of 2026-12-26 and 2026-12-27 as written before their deployment: `git show
   (`docs/plans/hackathon/video/report.md`, out of Git).
 - **2026-12-27. Sponsor button** (decision 262): `.github/FUNDING.yml` and a "Support" section in both READMEs, after
   GitHub approved the Sponsors profile. Documents only, no deployment.
+- **2026-12-28. The lessons in English** (decision 264): comments and testbench messages of all 32 lessons, the
+  `testbenches` texts of their `expect.json`; `import_lessons.py` refuses to bring the Russian back without
+  `--replace-translations`. All 33 lesson testbenches checked in Icarus before and after. Not checked here:
+  `make test-examples` and the e2e lesson specs (they need the build image, which this session cannot run). Not
+  deployed: needs `make deploy-web` (the lessons are static files) and then `make warm`, because the build cache keys
+  on the file text.
 
 ## Deployments
 

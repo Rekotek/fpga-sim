@@ -1,19 +1,19 @@
-// Тестбенч урока 10, практика 3: «Mac» набирает клавиши на настоящих
-// 115 200 бод, тестбенч ловит эхо и кадры WS2812 и сверяет цвет.
+// Lesson 10 testbench, practice 3: the "Mac" types keys at a real
+// 115 200 baud, the testbench catches the echo and the WS2812 frames and checks the color.
 `timescale 1ns / 100ps
 
 module tb_top;
-    localparam integer BIT_NS = 8681;     // 1 / 115 200 бод ≈ 8 681 нс
+    localparam integer BIT_NS = 8681;     // 1 / 115 200 baud ≈ 8 681 ns
 
     reg  clk = 1'b0;
     reg  rx  = 1'b1;
     wire tx, ws;
 
-    always #18.5 clk = ~clk;              // 27 МГц
+    always #18.5 clk = ~clk;              // 27 MHz
 
     top dut (.clk(clk), .uart_rx(rx), .uart_tx(tx), .ws2812(ws));
 
-    // ---------- «Mac» передаёт: кадр 8N1 на линию rx (урок 9) ----------
+    // ---------- The "Mac" sends: an 8N1 frame on the line rx (lesson 9) ----------
     task send_byte (input [7:0] c);
         integer j;
         begin
@@ -25,7 +25,7 @@ module tb_top;
         end
     endtask
 
-    // ---------- «Mac» принимает эхо (урок 9) ----------
+    // ---------- The "Mac" receives the echo (lesson 9) ----------
     reg [7:0] echo = 8'h00;
     reg [7:0] b;
     integer   k;
@@ -41,7 +41,7 @@ module tb_top;
         echo = b;
     end
 
-    // ---------- Приёмник WS2812 (практика 1) ----------
+    // ---------- WS2812 receiver (practice 1) ----------
     reg  [23:0] grb, last = 24'h0;
     integer     nb = 0, frames = 0, errors = 0;
     realtime    t_rise;
@@ -59,7 +59,7 @@ module tb_top;
         end
     end
 
-    // Набрать клавишу и дождаться двух полных кадров после неё.
+    // Type a key and wait for two full frames after it.
     task key (input [7:0] c, input [23:0] want);
         integer f0;
         begin
@@ -78,20 +78,20 @@ module tb_top;
         $dumpvars(0, tb_top);
         #1013;
         wait (frames == 1);
-        $display("после прошивки: %h %h %h (ожидали 1c 1c 1c)",
+        $display("after flashing: %h %h %h (expected 1c 1c 1c)",
                  last[23:16], last[15:8], last[7:0]);
         if (last !== 24'h1c_1c_1c) errors = errors + 1;
-        $display("клавиша эхо   G  R  B    ожидали");
+        $display("key     echo  G  R  B    expected");
         key("r", 24'h00_1c_00);
         key("5", 24'h00_8c_00);
         key("g", 24'h8c_00_00);
         key("y", 24'h8c_8c_00);
-        key("x", 24'h8c_8c_00);           // не команда — цвет прежний
+        key("x", 24'h8c_8c_00);           // not a command: the color stays
         key("0", 24'h00_00_00);
         key("9", 24'hfc_fc_00);
         key("c", 24'hfc_00_fc);
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН");
-        else             $display("ТЕСТ НЕ ПРОЙДЕН: ошибок %0d", errors);
+        if (errors == 0) $display("TEST PASSED");
+        else             $display("TEST FAILED: %0d errors", errors);
         $finish;
     end
 endmodule

@@ -339,7 +339,7 @@ starts with a pointer to a later decision.
 - 252. The build server's nginx refuses connections past Cloudflare
 - 253. The lab says whether an LED is lit, not only its pin's level
 - 254. The lab's own page /lab: an open example and the chat without the sign-in form
-- 255. The comments of the repository examples are in English; the lessons stay Russian
+- 255. The comments of the repository examples are in English; the lessons stay Russian (lessons: changed by 264)
 - 256. `make e2e-prod` masks keys in its output and reports
 - 257. Guests take turns to be read; a guest request is JSON from the site's page; a limit of build files
 - 258. The model for a visitor's OpenRouter key is `openai/gpt-oss-120b`, not the free one
@@ -356,6 +356,10 @@ starts with a pointer to a later decision.
 **2026-12-27. Author's tasks: funding**
 
 - 262. GitHub Sponsors: a sponsor button in the repository and a "Support" section in the README
+
+**2026-12-28. Author's tasks: the lessons in English**
+
+- 264. The comments and testbench messages of the 32 lessons are in English
 
 ## 2026-11-18. Stage 0: measuring speed and build time
 
@@ -3207,7 +3211,8 @@ comments, docstrings and all of `docs/` are in English. The author chose the sco
 - Stay Russian: test names, messages printed by scripts, server and core error texts without a
   dictionary entry, code and comments of `examples/` and the lessons, `web/src/i18n/ru.json`,
   `README.ru.md`. Earlier commit messages stay as they are. *Changed on 2026-12-24: the comments of the
-  examples are in English, the lessons stay Russian, decision 255.*
+  examples are in English, the lessons stay Russian, decision 255. Changed on 2026-12-28: the lessons are in English
+  too, decision 264.*
 - Not translated: `server/templates/**` (their comments go into the generated shim, which a test
   compares with stored output) and test data under `server/tests/`.
 - The code change is checked mechanically: the sources with comments and docstrings removed are
@@ -5506,7 +5511,8 @@ press "Continue without signing in".
 - **One language for both interface languages.** An example is a project file, not an interface string; a second copy
   per language would have to be kept equal.
 - **The lessons (`examples/lessons/`) stay Russian**: they are copies of the author's course, and
-  `tools/lessons/import_lessons.py` replaces their files at every import.
+  `tools/lessons/import_lessons.py` replaces their files at every import. *Changed on 2026-12-28: the lessons are
+  translated too, decision 264.*
 - Only comments changed, line for line: with the comments removed, the files are the same as before. In
   `ws2812_badtiming` the comment gave the color in GRB order (001000); now it gives 100000, as the simulator shows it,
   with the GRB value next to it.
@@ -5671,3 +5677,27 @@ they did not.
   section "Support" / "Поддержка" before the license. The tiers promise nothing with a date or a service level.
 - **For the author.** The button shows on the repository page after Settings → General → Features → Sponsorships is
   switched on.
+
+## 2026-12-28. Author's tasks: the lessons in English
+
+### 264. The comments and testbench messages of the 32 lessons are in English
+
+2026-12-28, the author's task. It replaces the line of decision 255 that kept the lessons Russian.
+
+- **Why.** The judges of the hackathon read English. The lessons are the strongest proof that the simulator is useful
+  (32 real course tasks, the acceptance tests), and the "Examples and lessons" menu, `list_examples` in the lab and the
+  bridge for other sites (decision 221) all showed their Russian comments. The author's students read English too:
+  the author's word, the lessons are for them as well.
+- **What changed, line for line, in all 113 lesson files with Russian text:** comments of `top.v`, the module files,
+  `.cst` and the testbenches; the texts that the testbenches print (`ТЕСТ ПРОЙДЕН` is now `TEST PASSED`); the
+  `testbenches` field of 32 `expect.json` files to match. Table headers keep their columns where the old ones had
+  them.
+- **Checked.** With the comments removed, every design file is the same as before; in the testbenches only the
+  string literals changed, and every string keeps its format specifiers in the same order. All 33 testbenches run in
+  Icarus 12 (`-g2005`, as the server runs them) before and after: exit code 0, the expected text in the output, the
+  same number of lines. `make check-agentic`, `pytest tools/lessons`.
+- **The course stays Russian** (`~/fpga`). `tools/lessons/import_lessons.py` now refuses to replace a translated lesson
+  file (no Cyrillic) by a course file with Cyrillic and names such files; `--replace-translations` replaces them
+  anyway, and then the new files are translated again.
+- **One language for both interface languages**, as for the examples (decision 255): a project already created from a
+  lesson keeps its old text.

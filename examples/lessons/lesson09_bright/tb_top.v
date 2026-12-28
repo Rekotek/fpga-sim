@@ -1,9 +1,9 @@
-// Тестбенч задания «Яркость с Mac»: «Mac» набирает цифры, после каждой
-// проверяем уровень на LED1..LED4 и считаем, сколько тактов из 256 горит LED0.
+// Testbench of the "Brightness from the Mac" task: the "Mac" types digits, after each one
+// we check the level on LED1..LED4 and count how many clocks out of 256 LED0 is lit.
 `timescale 1ns / 100ps
 
 module tb_top;
-    localparam integer BIT_NS = 370;  // CLK_HZ = 1000, BAUD = 100: бит = 10 тактов
+    localparam integer BIT_NS = 370;  // CLK_HZ = 1000, BAUD = 100: a bit = 10 clocks
 
     reg        clk = 1'b0;
     reg        rx  = 1'b1;
@@ -29,7 +29,7 @@ module tb_top;
     wire [3:0] level = ~led[4:1];
     integer    errors = 0;
 
-    // Набрать символ c и проверить уровень и яркость.
+    // Type character c and check the level and the brightness.
     task key (input [7:0] c, input [3:0] want);
         integer t, ones;
         begin
@@ -48,14 +48,14 @@ module tb_top;
         $dumpfile("tb_top.vcd");
         $dumpvars(0, tb_top);
         #1013;
-        $display("клавиша уровень ожидали горел из 256 ожидали");
+        $display("key     level   expected lit of 256 expected");
         key("5", 4'd5);
         key("9", 4'd9);
-        key("x", 4'd9);         // не цифра — уровень прежний
+        key("x", 4'd9);         // not a digit: the level stays
         key("0", 4'd0);
         key("3", 4'd3);
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН");
-        else             $display("ТЕСТ НЕ ПРОЙДЕН: ошибок %0d", errors);
+        if (errors == 0) $display("TEST PASSED");
+        else             $display("TEST FAILED: %0d errors", errors);
         $finish;
     end
 endmodule

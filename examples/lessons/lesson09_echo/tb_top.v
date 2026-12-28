@@ -1,12 +1,12 @@
-// Тестбенч урока 9, практика 3: эхо. Тестбенч играет роль Mac: посылает
-// байты на uart_rx (task send_byte) и принимает ответ с uart_tx.
+// Lesson 9 testbench, practice 3: echo. The testbench plays the Mac: it sends
+// bytes to uart_rx (the task send_byte) and receives the answer from uart_tx.
 `timescale 1ns / 100ps
 
 module tb_top;
-    localparam integer BIT_NS = 370;  // CLK_HZ = 1000, BAUD = 100: бит = 10 тактов
+    localparam integer BIT_NS = 370;  // CLK_HZ = 1000, BAUD = 100: a bit = 10 clocks
 
     reg        clk = 1'b0;
-    reg        rx  = 1'b1;            // линия от «Mac»: в покое 1
+    reg        rx  = 1'b1;            // the line from the "Mac": 1 when idle
     wire       tx;
     wire [5:0] led;
 
@@ -15,19 +15,19 @@ module tb_top;
     top #(.CLK_HZ(1000), .BAUD(100)) dut (.clk(clk), .uart_rx(rx),
                                          .uart_tx(tx), .led(led));
 
-    // ---------- «Mac» передаёт: один кадр 8N1 на линию rx ----------
+    // ---------- The "Mac" sends: one 8N1 frame on the line rx ----------
     task send_byte (input [7:0] c);
         integer j;
         begin
-            rx = 1'b0;  #(BIT_NS);            // старт-бит
+            rx = 1'b0;  #(BIT_NS);            // start bit
             for (j = 0; j < 8; j = j + 1) begin
-                rx = c[j];  #(BIT_NS);        // данные, младший бит первым
+                rx = c[j];  #(BIT_NS);        // data, lowest bit first
             end
-            rx = 1'b1;  #(BIT_NS);            // стоп-бит
+            rx = 1'b1;  #(BIT_NS);            // stop bit
         end
     endtask
 
-    // ---------- «Mac» принимает: всё, что пришло по tx ----------
+    // ---------- The "Mac" receives: everything that came on tx ----------
     reg [7:0] b, shown;
     reg [7:0] echo [0:15];
     integer   k, got = 0, errors = 0;
@@ -51,25 +51,25 @@ module tb_top;
     initial begin
         $dumpfile("tb_top.vcd");
         $dumpvars(0, tb_top);
-        #1013;                                // не кратно такту: чужой генератор
+        #1013;                                // not a multiple of the clock: a foreign generator
         for (n = 0; n < 5; n = n + 1) begin
             send_byte(msg[8*(4 - n) +: 8]);
-            #(2 * BIT_NS);                    // пауза, как между нажатиями клавиш
+            #(2 * BIT_NS);                    // a pause, as between key presses
         end
         #5000;
-        $display("отправили  получили");
+        $display("sent       received");
         for (n = 0; n < 5; n = n + 1) begin
-            if (n >= got)                                shown = "-";  // не пришло
+            if (n >= got)                                shown = "-";  // did not arrive
             else if (echo[n] >= 8'h20 && echo[n] < 8'h7F) shown = echo[n];
-            else                                         shown = ".";  // непечатный
+            else                                         shown = ".";  // not printable
             $display("    %c         %c", msg[8*(4 - n) +: 8], shown);
             if (echo[n] !== msg[8*(4 - n) +: 8]) errors = errors + 1;
         end
-        $display("всего пришло байт: %0d", got);
-        $display("LED сейчас: %b (у '!' = 0x21 = 00100001)", ~led);
+        $display("bytes received in total: %0d", got);
+        $display("LED now: %b ('!' = 0x21 = 00100001)", ~led);
         if (got != 5 || ~led != 6'b100001) errors = errors + 1;
-        if (errors == 0) $display("ТЕСТ ПРОЙДЕН");
-        else             $display("ТЕСТ НЕ ПРОЙДЕН: ошибок %0d", errors);
+        if (errors == 0) $display("TEST PASSED");
+        else             $display("TEST FAILED: %0d errors", errors);
         $finish;
     end
 endmodule

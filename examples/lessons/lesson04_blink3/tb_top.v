@@ -1,5 +1,5 @@
-// Тестбенч blink3: за 100 тактов «игрушечной» частоты 20 Гц
-// LED0 должен переключиться 10 раз, LED1 — 20, LED2 — 50.
+// blink3 testbench: in 100 clocks of a "toy" frequency of 20 Hz
+// LED0 must toggle 10 times, LED1 20 times, LED2 50 times.
 `timescale 1ns / 100ps
 
 module tb_top;
@@ -8,7 +8,7 @@ module tb_top;
     reg        clk = 1'b0;
     wire [2:0] led;
 
-    always #18.5 clk = ~clk;          // период 37 нс, как 27 МГц
+    always #18.5 clk = ~clk;          // period 37 ns, like 27 MHz
 
     top #(.CLK_HZ(SIM_HZ)) dut (.clk(clk), .led(led));
 
@@ -20,11 +20,11 @@ module tb_top;
     initial begin
         $dumpfile("tb_top.vcd");
         $dumpvars(0, tb_top);
-        #(37 * 100 + 1);              // 100 тактов и чуть-чуть
-        $display("Переключений за 100 тактов: LED0 %0d, LED1 %0d, LED2 %0d",
+        #(37 * 100 + 1);              // 100 clocks and a little more
+        $display("Toggles in 100 clocks: LED0 %0d, LED1 %0d, LED2 %0d",
                  flips0, flips1, flips2);
-        if (flips0 == 10 && flips1 == 20 && flips2 == 50) $display("ТЕСТ ПРОЙДЕН");
-        else $display("ТЕСТ НЕ ПРОЙДЕН: ожидали 10, 20 и 50");
+        if (flips0 == 10 && flips1 == 20 && flips2 == 50) $display("TEST PASSED");
+        else $display("TEST FAILED: expected 10, 20 and 50");
         $finish;
     end
 endmodule

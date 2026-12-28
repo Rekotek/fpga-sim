@@ -1,30 +1,30 @@
-// Урок 5: бегущий огонь на шести светодиодах.
-// Сдвиговый регистр из 6 триггеров, замкнутый в кольцо: одна «1» бежит по кругу.
-// Шаг — 8 раз в секунду: делитель даёт тик, регистр сдвигается только по тику.
+// Lesson 5: a running light on six LEDs.
+// A shift register of 6 flip-flops closed in a ring: one "1" runs around.
+// A step 8 times a second: the divider gives a tick, the register shifts only on the tick.
 module top #(
-    parameter integer CLK_HZ = 27_000_000   // частота clk; тестбенч ставит меньше
+    parameter integer CLK_HZ = 27_000_000   // clk frequency; the testbench sets a lower one
 ) (
-    input  wire       clk,   // 27 МГц, вывод 4
-    output wire [5:0] led    // LED0..LED5, выводы 15..20, горят при 0
+    input  wire       clk,   // 27 MHz, pin 4
+    output wire [5:0] led    // LED0..LED5, pins 15..20, lit at 0
 );
-    // Делитель: тик раз в 1/8 с. Считаем 0..LAST, это CLK_HZ / 8 тактов.
-    localparam integer LAST = CLK_HZ / 8 - 1;   // 3 374 999 при 27 МГц
-                                                // 3 374 999 < 2^22 = 4 194 304 → 22 бита
+    // Divider: a tick every 1/8 s. We count 0..LAST, that is CLK_HZ / 8 clocks.
+    localparam integer LAST = CLK_HZ / 8 - 1;   // 3 374 999 at 27 MHz
+                                                // 3 374 999 < 2^22 = 4 194 304 → 22 bits
     reg  [21:0] div = 22'd0;
-    wire        tick = (div == LAST);           // 1 ровно на один такт из 3 375 000
+    wire        tick = (div == LAST);           // 1 for exactly one clock in 3 375 000
 
     always @(posedge clk) begin
         if (tick) div <= 22'd0;
         else      div <= div + 1'b1;
     end
 
-    // Регистр из 6 триггеров. Старт: горит только LED0.
+    // A register of 6 flip-flops. At start only LED0 is lit.
     reg [5:0] sr = 6'b000001;
 
     always @(posedge clk) begin
         if (tick)
-            sr <= {sr[4:0], sr[5]};   // все биты на одну позицию влево, sr[5] — в sr[0]
+            sr <= {sr[4:0], sr[5]};   // all bits one position to the left, sr[5] into sr[0]
     end
 
-    assign led = ~sr;   // светодиоды горят по нулю
+    assign led = ~sr;   // the LEDs light at zero
 endmodule

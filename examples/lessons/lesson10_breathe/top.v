@@ -1,15 +1,15 @@
-// Урок 10, практика 4: «дыхание» цвета. Яркость v плавно растёт и падает
-// (автомат ВДОХ/ВЫДОХ из урока 8), глазу ровнее помогает гамма 2 — квадрат
-// (★ из урока 8). На каждом новом вдохе цвет меняется: R → Y → G → C → B → M.
+// Lesson 10, practice 4: color "breathing". The brightness v smoothly rises and falls
+// (the IN/OUT state machine from lesson 8), gamma 2, a square, makes it look smoother
+// (★ from lesson 8). On each new breath in, the color changes: R → Y → G → C → B → M.
 module top #(
-    parameter integer CLK_HZ  = 27_000_000, // частота clk
-    parameter integer STEP_HZ = 256         // шагов яркости в секунду; тестбенч ставит больше
+    parameter integer CLK_HZ  = 27_000_000, // clk frequency
+    parameter integer STEP_HZ = 256         // brightness steps per second; the testbench sets more
 ) (
-    input  wire clk,            // 27 МГц, вывод 4
-    output wire ws2812          // линия данных WS2812, вывод 79
+    input  wire clk,            // 27 MHz, pin 4
+    output wire ws2812          // WS2812 data line, pin 79
 );
-    // ---------- Таймер: тик 256 раз в секунду (урок 8) ----------
-    localparam integer LAST = CLK_HZ / STEP_HZ - 1;  // 105 467 → 17 бит
+    // ---------- Timer: a tick 256 times a second (lesson 8) ----------
+    localparam integer LAST = CLK_HZ / STEP_HZ - 1;  // 105 467 → 17 bits
     reg  [16:0] div = 17'd0;
     wire        tick = (div == LAST);
 
@@ -18,14 +18,14 @@ module top #(
         else      div <= div + 1'b1;
     end
 
-    // ---------- Автомат ВДОХ/ВЫДОХ (урок 8) + номер цвета ----------
-    localparam S_UP   = 1'b0,   // вдох: ярче
-               S_DOWN = 1'b1;   // выдох: тусклее
+    // ---------- IN/OUT state machine (lesson 8) + the color number ----------
+    localparam S_UP   = 1'b0,   // breathing in: brighter
+               S_DOWN = 1'b1;   // breathing out: dimmer
 
     reg       state = S_UP;
-    reg       next;             // НЕ регистр: присваивается в always @(*)
-    reg [7:0] v = 8'd0;         // яркость до гаммы: 0..255
-    reg [2:0] c = 3'd0;         // номер цвета: 0..5
+    reg       next;             // NOT a register: assigned in always @(*)
+    reg [7:0] v = 8'd0;         // brightness before the gamma: 0..255
+    reg [2:0] c = 3'd0;         // color number: 0..5
 
     always @(*) begin
         next = state;
@@ -41,26 +41,26 @@ module top #(
             state <= next;
             if (next == S_UP) v <= v + 1'b1;
             else              v <= v - 1'b1;
-            if (state == S_DOWN && next == S_UP)          // дно: начинается новый вдох
-                c <= (c == 3'd5) ? 3'd0 : c + 1'b1;       // 6 цветов по кругу
+            if (state == S_DOWN && next == S_UP)          // the bottom: a new breath in begins
+                c <= (c == 3'd5) ? 3'd0 : c + 1'b1;       // 6 colors in a cycle
         end
     end
 
-    // ---------- Гамма 2 и яркость не больше 127 ----------
+    // ---------- Gamma 2 and brightness no more than 127 ----------
     wire [15:0] sq = v * v;     // 0..65 025
-    wire [7:0]  vg = sq[15:9];  // делим на 512: 0..127
+    wire [7:0]  vg = sq[15:9];  // divide by 512: 0..127
 
-    // Цвет по номеру: какие каналы включены {красный, зелёный, синий}.
-    reg [2:0] mask;             // НЕ регистр: таблица
+    // Color by its number: which channels are on {red, green, blue}.
+    reg [2:0] mask;             // NOT a register: a table
 
     always @(*) begin
         case (c)
-            3'd0:    mask = 3'b100;     // красный
-            3'd1:    mask = 3'b110;     // жёлтый
-            3'd2:    mask = 3'b010;     // зелёный
-            3'd3:    mask = 3'b011;     // голубой
-            3'd4:    mask = 3'b001;     // синий
-            3'd5:    mask = 3'b101;     // пурпурный
+            3'd0:    mask = 3'b100;     // red
+            3'd1:    mask = 3'b110;     // yellow
+            3'd2:    mask = 3'b010;     // green
+            3'd3:    mask = 3'b011;     // cyan
+            3'd4:    mask = 3'b001;     // blue
+            3'd5:    mask = 3'b101;     // magenta
             default: mask = 3'b000;
         endcase
     end

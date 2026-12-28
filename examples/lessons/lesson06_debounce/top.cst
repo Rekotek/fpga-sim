@@ -1,10 +1,10 @@
-// Тактовый генератор 27 МГц
+// 27 MHz clock generator
 IO_LOC  "clk" 4;
 IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
-// Кнопка S1 (полярность — в top.v, localparam PRESSED)
+// Button S1 (the polarity is in top.v, localparam PRESSED)
 IO_LOC  "btn_s1" 88;
 IO_PORT "btn_s1" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
-// Светодиоды: горят при 0. LED2..LED5 (выводы 17..20) общие с джойстиком 2!
+// LEDs: lit at 0. LED2..LED5 (pins 17..20) are shared with joystick 2!
 IO_LOC  "led[0]" 15;
 IO_PORT "led[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
 IO_LOC  "led[1]" 16;

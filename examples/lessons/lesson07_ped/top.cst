@@ -1,10 +1,10 @@
-// Тактовый генератор 27 МГц
+// 27 MHz clock generator
 IO_LOC  "clk" 4;
 IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
-// Кнопка S2 — сброс (полярность — в top.v, localparam PRESSED)
+// Button S2 is the reset (the polarity is in top.v, localparam PRESSED)
 IO_LOC  "btn_s2" 87;
 IO_PORT "btn_s2" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
-// Светодиоды: горят при 0. LED2..LED5 (выводы 17..20) общие с джойстиком 2!
+// LEDs: lit at 0. LED2..LED5 (pins 17..20) are shared with joystick 2!
 IO_LOC  "led[0]" 15;
 IO_PORT "led[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
 IO_LOC  "led[1]" 16;
@@ -17,10 +17,10 @@ IO_LOC  "led[4]" 19;
 IO_PORT "led[4]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
 IO_LOC  "led[5]" 20;
 IO_PORT "led[5]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
-// Кнопка S1 — вызов пешехода
+// Button S1 calls the pedestrian phase
 IO_LOC  "btn_s1" 88;
 IO_PORT "btn_s1" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
-// Пешеходный светофор: внешние светодиоды через резисторы на GND, горят при 1
+// Pedestrian light: external LEDs through resistors to GND, lit at 1
 IO_LOC  "ped_r" 73;
 IO_PORT "ped_r" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
 IO_LOC  "ped_g" 74;

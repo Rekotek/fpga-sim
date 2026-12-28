@@ -1,12 +1,12 @@
-// Урок 3, задание: «ровно две из четырёх».
-// LED0 горит, когда нажаты (включены) ровно два входа из четырёх.
-// Таблица истинности на 4 входа = одна LUT4.
+// Lesson 3, task: "exactly two of four".
+// LED0 is lit when exactly two of the four inputs are pressed (switched on).
+// A truth table with 4 inputs = one LUT4.
 module top (
-    input  wire btn_s1,   // кнопка S1, вывод 88, нажата = 1
-    input  wire btn_s2,   // кнопка S2, вывод 87, нажата = 1
-    input  wire in3,      // провод на выводе 73 (левая гребёнка, контакт 1)
-    input  wire in4,      // провод на выводе 74 (левая гребёнка, контакт 2)
-    output wire led0      // LED0, вывод 15, горит при 0
+    input  wire btn_s1,   // button S1, pin 88, pressed = 1
+    input  wire btn_s2,   // button S2, pin 87, pressed = 1
+    input  wire in3,      // a wire on pin 73 (left header, contact 1)
+    input  wire in4,      // a wire on pin 74 (left header, contact 2)
+    output wire led0      // LED0, pin 15, lit at 0
 );
     wire a, b, c, d, two;
     assign a = btn_s1;
@@ -14,9 +14,9 @@ module top (
     assign c = in3;
     assign d = in4;
 
-    // Шесть способов выбрать пару из четырёх; остальные два входа должны быть 0.
+    // Six ways to choose a pair out of four; the other two inputs must be 0.
     assign two = (a & b & ~c & ~d) | (a & ~b & c & ~d) | (a & ~b & ~c & d)
                | (~a & b & c & ~d) | (~a & b & ~c & d) | (~a & ~b & c & d);
 
-    assign led0 = ~two;   // светодиод горит по нулю
+    assign led0 = ~two;   // the LED lights at zero
 endmodule

@@ -1,13 +1,13 @@
-// Урок 9, практика 3: эхо. Каждый байт, пришедший с Mac, плата сразу
-// отправляет обратно. LED0..LED5 показывают младшие 6 бит последнего байта.
+// Lesson 9, practice 3: echo. The board sends each byte that came from the Mac
+// straight back. LED0..LED5 show the lower 6 bits of the last byte.
 module top #(
-    parameter integer CLK_HZ = 27_000_000,  // частота clk; тестбенч ставит меньше
-    parameter integer BAUD   = 115_200      // скорость UART; тестбенч ставит меньше
+    parameter integer CLK_HZ = 27_000_000,  // clk frequency; the testbench sets a lower one
+    parameter integer BAUD   = 115_200      // UART speed; the testbench sets a lower one
 ) (
-    input  wire       clk,      // 27 МГц, вывод 4
-    input  wire       uart_rx,  // UART: от Mac через BL616 к ПЛИС, вывод 70
-    output wire       uart_tx,  // UART: от ПЛИС к BL616 и в Mac, вывод 69
-    output wire [5:0] led       // LED0..LED5, выводы 15..20, горят при 0
+    input  wire       clk,      // 27 MHz, pin 4
+    input  wire       uart_rx,  // UART: from the Mac through BL616 to the FPGA, pin 70
+    output wire       uart_tx,  // UART: from the FPGA to BL616 and on to the Mac, pin 69
+    output wire [5:0] led       // LED0..LED5, pins 15..20, lit at 0
 );
     wire [7:0] rx_data;
     wire       rx_valid;
@@ -21,10 +21,10 @@ module top #(
 
     uart_tx #(.CLK_HZ(CLK_HZ), .BAUD(BAUD)) tx0 (
         .clk   (clk),
-        .start (rx_valid),          // приняли байт — сразу отправляем
+        .start (rx_valid),          // a byte was received: send it at once
         .data  (rx_data),
         .tx    (uart_tx),
-        .busy  ()                   // выход не нужен — оставляем пустым
+        .busy  ()                   // the output is not needed: we leave it empty
     );
 
     assign led = ~rx_data[5:0];

@@ -1,14 +1,14 @@
-// Урок 8, задание «Дыхание с паузой» (ключ): после выдоха LED0 полсекунды
-// не горит, потом снова вдох. Автомат из трёх состояний: ВДОХ, ВЫДОХ, ПАУЗА.
-// LED5 горит во время выдоха, LED4 — во время паузы.
+// Lesson 8, task "Breathing with a pause" (answer key): after breathing out, LED0 is off
+// for half a second, then it breathes in again. A state machine of three states: IN, OUT, PAUSE.
+// LED5 is lit while breathing out, LED4 during the pause.
 module top #(
-    parameter integer CLK_HZ = 27_000_000   // частота clk; тестбенч ставит меньше
+    parameter integer CLK_HZ = 27_000_000   // clk frequency; the testbench sets a lower one
 ) (
-    input  wire       clk,      // 27 МГц, вывод 4
-    output wire [5:0] led       // LED0..LED5, выводы 15..20, горят при 0
+    input  wire       clk,      // 27 MHz, pin 4
+    output wire [5:0] led       // LED0..LED5, pins 15..20, lit at 0
 );
-    // Делитель: тик 256 раз в секунду.
-    localparam integer LAST = CLK_HZ / 256 - 1;      // 105 467 → 17 бит
+    // Divider: a tick 256 times a second.
+    localparam integer LAST = CLK_HZ / 256 - 1;      // 105 467 → 17 bits
     reg  [16:0] div = 17'd0;
     wire        tick = (div == LAST);
 
@@ -17,43 +17,43 @@ module top #(
         else      div <= div + 1'b1;
     end
 
-    // Автомат: три состояния — нужно уже 2 бита.
-    localparam [1:0] S_UP    = 2'd0,   // вдох: ярче
-                     S_DOWN  = 2'd1,   // выдох: тусклее
-                     S_PAUSE = 2'd2;   // пауза: погашен
+    // State machine: three states need 2 bits now.
+    localparam [1:0] S_UP    = 2'd0,   // breathing in: brighter
+                     S_DOWN  = 2'd1,   // breathing out: dimmer
+                     S_PAUSE = 2'd2;   // pause: off
 
-    // Длина паузы в тиках: 128 / 256 = 0,5 с. Число 128 занимает 8 бит,
-    // а счётчику p хватает 7: он считает 0..127 (сравниваем с T_PAUSE - 1).
+    // Pause length in ticks: 128 / 256 = 0.5 s. The number 128 takes 8 bits,
+    // but 7 are enough for the counter p: it counts 0..127 (we compare with T_PAUSE - 1).
     localparam [7:0] T_PAUSE = 8'd128;
 
     reg [1:0] state = S_UP;
-    reg [1:0] next;             // НЕ регистр: присваивается в always @(*)
-    reg [7:0] duty  = 8'd0;     // яркость LED0: 0..255
-    reg [6:0] p     = 7'd0;     // сколько тиков прошло в этом состоянии
+    reg [1:0] next;             // NOT a register: assigned in always @(*)
+    reg [7:0] duty  = 8'd0;     // brightness of LED0: 0..255
+    reg [6:0] p     = 7'd0;     // how many ticks have passed in this state
 
-    // Блок 1 — комбинационный: когда разворачиваться.
+    // Block 1, combinational: when to turn around.
     always @(*) begin
-        next = state;                           // по умолчанию — в ту же сторону
+        next = state;                           // by default, in the same direction
         case (state)
-            S_UP:    if (duty == 8'd255) next = S_DOWN;   // дошли до верха
-            S_DOWN:  if (duty == 8'd0)   next = S_PAUSE;  // дошли до низа
-            S_PAUSE: if (p == T_PAUSE - 1) next = S_UP;   // отдохнули
+            S_UP:    if (duty == 8'd255) next = S_DOWN;   // reached the top
+            S_DOWN:  if (duty == 8'd0)   next = S_PAUSE;  // reached the bottom
+            S_PAUSE: if (p == T_PAUSE - 1) next = S_UP;   // rested
             default: next = S_UP;
         endcase
     end
 
-    // Блок 2 — тактовый: по тику запомнить состояние и сделать шаг duty.
+    // Block 2, clocked: on the tick, remember the state and make a step of duty.
     always @(posedge clk) begin
         if (tick) begin
             state <= next;
             if (next == S_UP)        duty <= duty + 1'b1;
-            else if (next == S_DOWN) duty <= duty - 1'b1;   // в паузе duty стоит
-            if (next != state) p <= 7'd0;                   // новое состояние — отсчёт заново
+            else if (next == S_DOWN) duty <= duty - 1'b1;   // during the pause duty stays
+            if (next != state) p <= 7'd0;                   // a new state: count again
             else               p <= p + 1'b1;
         end
     end
 
-    // ШИМ: счётчик + компаратор, как в уроке.
+    // PWM: a counter + a comparator, as in the lesson.
     reg [7:0] cnt = 8'd0;
 
     always @(posedge clk)
@@ -61,6 +61,6 @@ module top #(
 
     wire pwm = (cnt < duty);
 
-    // LED0 — «дыхание», LED5 — выдох, LED4 — пауза, остальные погашены.
+    // LED0 is "breathing", LED5 is breathing out, LED4 is the pause, the others are off.
     assign led = ~{state == S_DOWN, state == S_PAUSE, 3'b000, pwm};
 endmodule

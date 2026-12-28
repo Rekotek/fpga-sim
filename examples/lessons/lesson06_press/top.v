@@ -1,20 +1,20 @@
-// Урок 6, шаг 1: счётчик нажатий S1 на шести светодиодах.
-// Кнопка → синхронизатор (2 триггера) → детектор фронта → счётчик +1.
-// Антидребезга пока нет: его добавим на занятии 2.
+// Lesson 6, step 1: a counter of S1 presses on six LEDs.
+// Button → synchronizer (2 flip-flops) → edge detector → counter +1.
+// No debouncing yet: we add it in session 2.
 module top #(
-    parameter integer CLK_HZ = 27_000_000   // частота clk; понадобится антидребезгу
+    parameter integer CLK_HZ = 27_000_000   // clk frequency; the debouncer will need it
 ) (
-    input  wire       clk,      // 27 МГц, вывод 4
-    input  wire       btn_s1,   // кнопка S1, вывод 88
-    output wire [5:0] led       // LED0..LED5, выводы 15..20, горят при 0
+    input  wire       clk,      // 27 MHz, pin 4
+    input  wire       btn_s1,   // button S1, pin 88
+    output wire [5:0] led       // LED0..LED5, pins 15..20, lit at 0
 );
-    // Полярность кнопки: «нажата = 1» (проверено на плате, PULL_MODE=DOWN в top.cst).
-    // Если на другой плате окажется «нажата = 0», поменять здесь 1'b1 на 1'b0 — и всё.
+    // Button polarity: "pressed = 1" (checked on the board, PULL_MODE=DOWN in top.cst).
+    // If another board turns out to be "pressed = 0", change 1'b1 to 1'b0 here, and that is all.
     localparam PRESSED = 1'b1;
-    wire s1_in = (btn_s1 == PRESSED);        // 1 = нажата, при любой полярности
+    wire s1_in = (btn_s1 == PRESSED);        // 1 = pressed, with either polarity
 
-    // Синхронизатор: два триггера подряд. s1_meta может «зависнуть»,
-    // s1_sync уже чистый и живёт по нашему такту.
+    // Synchronizer: two flip-flops in a row. s1_meta can "hang",
+    // s1_sync is already clean and lives on our clock.
     reg s1_meta = 1'b0, s1_sync = 1'b0;
 
     always @(posedge clk) begin
@@ -22,18 +22,18 @@ module top #(
         s1_sync <= s1_meta;
     end
 
-    // Детектор фронта: помним значение на прошлом такте.
+    // Edge detector: we remember the value from the previous clock.
     reg  s1_prev = 1'b0;
-    wire s1_press = s1_sync & ~s1_prev;      // 1 ровно на один такт после нажатия
+    wire s1_press = s1_sync & ~s1_prev;      // 1 for exactly one clock after a press
 
     always @(posedge clk)
         s1_prev <= s1_sync;
 
-    // Счётчик нажатий: +1 по импульсу s1_press.
+    // Press counter: +1 on each s1_press pulse.
     reg [5:0] cnt = 6'd0;
 
     always @(posedge clk)
         if (s1_press) cnt <= cnt + 1'b1;
 
-    assign led = ~cnt;   // LED0 — младший бит; светодиоды горят по нулю
+    assign led = ~cnt;   // LED0 is the lowest bit; the LEDs light at zero
 endmodule
