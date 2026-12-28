@@ -121,7 +121,7 @@ pins 73 and 74 and with bounce are covered by a part on the breadboard or a butt
 
 ## 5. Keys, open items
 
-Keys are issued and disabled as `docs/deploy-server.md`, section "Keys", says; which key the acceptance tests use is in
-`docs/progress.md`, section "Deployments". The open items of version 1 are in the same file, sections "Open: for the
+Keys are issued and disabled as `docs/deploy-server.md`, section "Keys", says; the key of the acceptance tests is in
+`docs/deploy-web.md`, section "Acceptance tests". The open items of version 1 are in `docs/progress.md`, sections "Open: for the
 author" and "Open: deferred". The lists of the acceptance day:
 `git show c615d49:docs/v1-report.md`.
