@@ -106,6 +106,7 @@ export interface LabelBox {
 export class BoardScene {
   readonly contacts: Contact[];
   private columnLabels: LabelBox[] = []; // labels of part columns of the last frame, in drawing area pixels
+  private chipName: LabelBox | null = null; // the chip name of the last frame, in drawing area pixels
   private parts: ScenePart[] = [];
   private field: Field | null = null; // breadboard field; null while it has no parts
   private fit: Fit = { scale: 1, dx: 0, dy: 0 };
@@ -273,7 +274,24 @@ export class BoardScene {
     ctx.roundRect(g.chip.x - half, g.chip.y - half, g.chip.size, g.chip.size, 0.4);
     ctx.fill();
     ctx.stroke();
-    label(this.board.fpga?.ideName ?? "", g.chip.x, g.chip.y, "center", "#8a9099");
+    // The chip name stays inside the chip outline (decision 265): the font has a floor in pixels, so on a small
+    // drawing the name is wider than the chip and runs onto the labels beside it. Then the font shrinks to fit.
+    const chipName = this.board.fpga?.ideName ?? "";
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.font = `${String(size)}px ${FONT}`;
+    const nameWidth = ctx.measureText(chipName).width;
+    toBoard();
+    const nameScale = Math.min(1, (g.chip.size * fit.scale - 4) / Math.max(1, nameWidth));
+    label(chipName, g.chip.x, g.chip.y, "center", "#8a9099", nameScale);
+    const nameX = fit.dx + g.chip.x * fit.scale;
+    const nameY = fit.dy + g.chip.y * fit.scale;
+    this.chipName = {
+      text: chipName,
+      left: nameX - (nameWidth * nameScale) / 2,
+      right: nameX + (nameWidth * nameScale) / 2,
+      top: nameY - (size * nameScale) / 2,
+      bottom: nameY + (size * nameScale) / 2,
+    };
     // Devices without a model (decision 195): a gray plate at its place; the label only if it fits the plate.
     for (const device of this.board.devices) {
       const r = device.geometry;
@@ -761,9 +779,13 @@ export class BoardScene {
     return { x: this.fit.dx + c.x * this.fit.scale, y: this.fit.dy + c.y * this.fit.scale };
   }
 
-  // Labels of part columns and the rectangles they must not touch (the chip, the device plates), in drawing area
-  // pixels of the last frame.
-  labelLayout(): { labels: LabelBox[]; blocks: { left: number; right: number; top: number; bottom: number }[] } {
+  // Labels of part columns and the rectangles they must not touch (the chip, the device plates), and the chip name,
+  // in drawing area pixels of the last frame. The chip is the first block.
+  labelLayout(): {
+    labels: LabelBox[];
+    blocks: { left: number; right: number; top: number; bottom: number }[];
+    chipName: LabelBox | null;
+  } {
     const chip = this.board.geometry.chip;
     const rects = [{ x: chip.x, y: chip.y, w: chip.size, h: chip.size }];
     for (const device of this.board.devices) if (device.geometry) rects.push(device.geometry);
@@ -773,7 +795,7 @@ export class BoardScene {
       top: this.fit.dy + (r.y - r.h / 2) * this.fit.scale,
       bottom: this.fit.dy + (r.y + r.h / 2) * this.fit.scale,
     }));
-    return { labels: this.columnLabels, blocks };
+    return { labels: this.columnLabels, blocks, chipName: this.chipName };
   }
 
   // Devices without a model: whether a device is drawn, and its center in drawing area pixels.
