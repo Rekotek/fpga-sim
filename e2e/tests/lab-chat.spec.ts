@@ -45,6 +45,13 @@ test("лаборатория агентов: чат через /v1/llm, дейс
   await page.getByTestId("tab-messages").click();
   await page.getByTestId("tab-lab").click();
   await expect(await ask(page, "#bench")).toContainText("Scripted bench:");
+  // FPGASIM_SHOTS=<folder>: pictures of the lab with a conversation, for a look by eye.
+  if (process.env.FPGASIM_SHOTS) {
+    await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/lab-chat.png` });
+    await page.locator("#ns-devtoggle").click();
+    await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/lab-developer.png` });
+    await page.locator("#ns-devtoggle").click();
+  }
   const calls = () => sim(page, (api) => api.lab().map((c) => `${c.name}:${String(c.ok)}`));
   expect(await calls()).toEqual(["lab_state:true", "lab_state:true"]);
 

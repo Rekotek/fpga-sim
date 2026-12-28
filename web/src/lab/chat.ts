@@ -33,6 +33,21 @@ function node(): HTMLDivElement {
   status.dataset.testid = "lab-status";
   const app = document.createElement("div");
   app.id = "agent-app";
+  // The runtime fills these places instead of drawing its own shell (decision 266): the chat on the left, the AI
+  // model settings and the agents in a column on the right. In its own shell the open settings stand inside the chat
+  // and hide the conversation.
+  const place = (name: string): HTMLDivElement => {
+    const slot = document.createElement("div");
+    slot.dataset.nsSlot = name;
+    return slot;
+  };
+  const body = document.createElement("div");
+  body.className = "lab-body";
+  const side = document.createElement("div");
+  side.className = "lab-side";
+  side.append(place("settings"), place("agents"));
+  body.append(place("chat"), side);
+  app.append(place("header"), body);
   root.append(status, app);
   return root;
 }
@@ -43,16 +58,6 @@ function holder(): HTMLDivElement {
   hidden.hidden = true;
   document.body.append(hidden);
   return hidden;
-}
-
-// Without a key the chat opens at the key field: the settings above it fill the bottom panel, and Safari shows no
-// scroll bar. Only the chat scrolls: scrollIntoView would also move the clipped areas of the page around it.
-function showKeyField(chat: HTMLDivElement): void {
-  const box = chat.querySelector(".ns-chat");
-  const key = chat.querySelector<HTMLInputElement>(".ns-settings[open] #ns-key");
-  if (!box || !key || key.value !== "") return;
-  const field = key.getBoundingClientRect();
-  box.scrollTop += field.top - box.getBoundingClientRect().top - (box.clientHeight - field.height) / 2;
 }
 
 interface Mount {
@@ -85,7 +90,8 @@ async function boot(chat: HTMLDivElement): Promise<void> {
     });
     labChat.state = engine ? "ready" : "failed";
     if (!engine) labChat.error = status.textContent;
-    showKeyField(chat);
+    // The chat header's badge says the same as the status line, which stays for screen readers and for a failure.
+    chat.classList.toggle("lab-chat-up", engine !== null && engine !== undefined);
   } catch (e) {
     labChat.state = "failed";
     labChat.error = e instanceof Error ? e.message : String(e);
@@ -97,7 +103,6 @@ async function boot(chat: HTMLDivElement): Promise<void> {
 export function showLabChat(parent: HTMLElement): () => void {
   const chat = node();
   parent.append(chat);
-  showKeyField(chat); // a moved node loses its scroll position
   // A chat is not started under a sign-in that another tab has replaced: it would take the saved provider setup of
   // whoever signed in there (decision 247). The page reloads and follows the saved sign-in.
   if (labChat.state === "idle" && !followSavedSignIn()) void boot(chat);

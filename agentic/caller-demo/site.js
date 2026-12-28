@@ -12,6 +12,13 @@ export class AssistantMount {
     "I can explain the exercise and your code. To find out what the code really does, I ask the FPGA SIM lab, another website, to build and simulate it. You see a card before anything is sent.";
 
   /**
+   * The first chat message while the visitor has no key. The settings under it hold the
+   * buttons and the key field, so the runtime's longer text would say it a second time.
+   */
+  static NO_KEY =
+    "Connect an AI provider below to start. Your browser saves the key and sends it only to that provider.";
+
+  /**
    * Boot the runtime and report the result in the status line.
    *
    * :return: The runtime engine, or null when boot failed.
@@ -34,11 +41,13 @@ export class AssistantMount {
       const needsKey = !booted.engine.mockLLM
         && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
       status.textContent = needsKey
-        ? "Assistant needs your AI provider key. Add it in AI model settings below."
+        ? "Assistant needs your AI provider key. Add it in AI model settings."
         : "Assistant connected to this page.";
-      if (!needsKey) {
-        AssistantMount.greet();
-      }
+      // The badge in the chat header says the same, so the line is left to screen readers.
+      status.classList.add("assistant-hidden");
+      // The stylesheet shows the chat as one message above the settings until there is a key.
+      document.querySelector("#agent-app").classList.toggle("needs-key", needsKey);
+      AssistantMount.greet(needsKey ? AssistantMount.NO_KEY : AssistantMount.GREETING);
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.
@@ -49,13 +58,15 @@ export class AssistantMount {
   }
 
   /**
-   * Replace the runtime's general first chat message with GREETING. "New chat" keeps the
-   * first message, so the greeting stays for the whole visit.
+   * Replace the runtime's general first chat message. "New chat" keeps the first message,
+   * so the greeting stays for the whole visit.
+   *
+   * :param text: GREETING, or NO_KEY while the visitor has no key.
    */
-  static greet() {
+  static greet(text) {
     const first = document.querySelector("#ns-msgs .ns-msg.bot");
     if (first) {
-      first.textContent = AssistantMount.GREETING;
+      first.textContent = text;
     }
   }
 

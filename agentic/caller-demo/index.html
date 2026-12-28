@@ -11,9 +11,8 @@
   <body>
     <header>
       <h1>Verilog tutor</h1>
-      <p>Each exercise has a mistake. Find it yourself, or ask the tutor. This site has no simulator: its assistant
-        asks the agents of another website, <a href="__LAB_ORIGIN__/">FPGA SIM</a>, to run your code on a simulated
-        Tang Nano 20K board.</p>
+      <p>Exercises with a mistake. This site has no simulator: its tutor asks the agents of another website,
+        <a href="__LAB_ORIGIN__/">FPGA SIM</a>, to run your code on a simulated Tang Nano 20K board.</p>
     </header>
     <main>
       <section class="exercise" aria-labelledby="title">
@@ -22,22 +21,22 @@
         <p id="task"></p>
         <label for="code">top.v</label>
         <textarea id="code" spellcheck="false" autocomplete="off"></textarea>
-        <button type="button" id="restart">Start again</button>
-        <button type="button" id="undo" disabled>Undo the last replacement</button>
+        <div class="exercise-actions">
+          <button type="button" id="restart">Start again</button>
+          <button type="button" id="undo" disabled>Undo the last replacement</button>
+          <a href="#assistant" class="ask-link">Ask the tutor</a>
+        </div>
       </section>
       <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-        <h2 id="assistant-heading">Ask the tutor</h2>
-        <p>Ask what is wrong with the code. The tutor lets the FPGA SIM lab, another website, build and simulate it, and explains the result.</p>
-        <p class="assistant-note">Your messages and this page's code go to the AI provider you choose in the settings below, on your own key. When the tutor asks the lab, your code goes to the lab's website too: a card asks you first.</p>
+        <h2 id="assistant-heading" class="assistant-hidden">Ask the tutor</h2>
         <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
         <div id="agent-app">
           <div data-ns-slot="header"></div>
-          <div class="assistant-panels">
-            <div data-ns-slot="chat"></div>
-            <div data-ns-slot="agents"></div>
-          </div>
+          <div data-ns-slot="agents"></div>
           <div data-ns-slot="settings"></div>
+          <div data-ns-slot="chat"></div>
         </div>
+        <p class="assistant-note">Your messages and this page's code go to the AI provider you choose, on your own key. The lab's website gets your code only after you allow it in a card.</p>
       </section>
     </main>
   </body>

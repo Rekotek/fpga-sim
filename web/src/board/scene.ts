@@ -83,18 +83,6 @@ export function commonPrefix(labels: readonly string[]): number {
   return length;
 }
 
-// Labels of a column of parts stand to the right of the parts. The common start goes above the column when a label
-// is taller than the pitch or the widest label does not fit before the chip or a device plate (decision 261).
-export function columnPrefix(
-  labels: readonly string[],
-  heightPx: number,
-  pitchPx: number,
-  widestPx: number,
-  roomPx: number,
-): number {
-  return heightPx + 2 > pitchPx || widestPx + 1 > roomPx ? commonPrefix(labels) : 0;
-}
-
 export interface LabelBox {
   text: string;
   left: number;
@@ -469,22 +457,12 @@ export class BoardScene {
       for (const part of column) rows.delete(`${part.config.type}:${String(part.y)}`);
       column.sort((a, b) => a.y - b.y);
       const top = column[0];
-      const pitch = Math.min(...column.slice(1).map((part, i) => part.y - (column[i]?.y ?? 0))) * fit.scale;
-      const texts = column.map((part) => part.config.label);
-      const start = Math.max(...column.map((part) => part.x + part.box.x + part.box.w + 0.4));
-      const bottom = column[column.length - 1];
-      // What stands to the right of the column at its height: the chip and the device plates.
-      const blocks = [{ x: g.chip.x, y: g.chip.y, w: g.chip.size, h: g.chip.size }];
-      for (const device of this.board.devices) if (device.geometry) blocks.push(device.geometry);
-      const lefts = blocks
-        .filter((r) => r.x > start && r.y + r.h / 2 > (top?.y ?? 0) - 1 && r.y - r.h / 2 < (bottom?.y ?? 0) + 1)
-        .map((r) => r.x - r.w / 2);
-      const room = (Math.min(g.width, ...lefts) - start) * fit.scale;
       const font = size * 0.8;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.font = `${String(font)}px ${FONT}`;
-      const widths = new Map(texts.map((text) => [text, ctx.measureText(text).width]));
-      const prefix = columnPrefix(texts, font, pitch, Math.max(...widths.values()), room);
+      // The common start always goes above the column (decision 266): the drawing reads the same at every size, and
+      // the endings are narrow enough to stand before the chip (decision 261).
+      const prefix = commonPrefix(column.map((part) => part.config.label));
       toBoard();
       for (const part of column) {
         const right = part.x + part.box.x + part.box.w + 0.4;
@@ -499,7 +477,22 @@ export class BoardScene {
       }
       if (prefix > 0 && top) {
         const above = top.y + top.box.y - 0.9;
-        label(top.config.label.slice(0, prefix), top.x, above, "center", "#c9ccd1", 0.8);
+        // From the left edge of the part: centered, the word ran onto the header pad beside the column.
+        const head = top.config.label.slice(0, prefix);
+        const from = top.x + top.box.x;
+        label(head, from, above, "left", "#c9ccd1", 0.8);
+        const left = fit.dx + from * fit.scale;
+        const middle = fit.dy + above * fit.scale;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const width = ctx.measureText(head).width;
+        toBoard();
+        this.columnLabels.push({
+          text: head,
+          left,
+          right: left + width,
+          top: middle - font / 2,
+          bottom: middle + font / 2,
+        });
       }
     }
     // Parts of one type in a row (LEDs): if labels do not fit the pitch, the common start
@@ -779,8 +772,9 @@ export class BoardScene {
     return { x: this.fit.dx + c.x * this.fit.scale, y: this.fit.dy + c.y * this.fit.scale };
   }
 
-  // Labels of part columns and the rectangles they must not touch (the chip, the device plates), and the chip name,
-  // in drawing area pixels of the last frame. The chip is the first block.
+  // Labels of part columns, with the common start above a column, and the rectangles they must not touch (the chip,
+  // the device plates, the header pads), and the chip name, in drawing area pixels of the last frame. The chip is the
+  // first block.
   labelLayout(): {
     labels: LabelBox[];
     blocks: { left: number; right: number; top: number; bottom: number }[];
@@ -789,6 +783,7 @@ export class BoardScene {
     const chip = this.board.geometry.chip;
     const rects = [{ x: chip.x, y: chip.y, w: chip.size, h: chip.size }];
     for (const device of this.board.devices) if (device.geometry) rects.push(device.geometry);
+    for (const contact of this.contacts) rects.push({ x: contact.x, y: contact.y, w: PAD, h: PAD });
     const blocks = rects.map((r) => ({
       left: this.fit.dx + (r.x - r.w / 2) * this.fit.scale,
       right: this.fit.dx + (r.x + r.w / 2) * this.fit.scale,

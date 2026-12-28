@@ -1,19 +1,29 @@
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 1100px; padding: 24px 16px 64px; background: #f7f5f0; color: #22262b; font: 16px/1.5 system-ui, sans-serif; }
-h1 { margin: 0; font-size: 1.8rem; }
-header p { max-width: 70ch; }
-main { display: grid; gap: 24px; }
-.exercise { padding: 20px; border: 1px solid #d9d3c5; border-radius: 12px; background: #fff; }
-#exercises { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+/* The page is as high as the window: the code and the chat scroll inside their own boxes. */
+body { display: flex; flex-direction: column; height: 100vh; margin: 0 auto; max-width: 1400px; padding: 14px 20px 16px; background: #f7f5f0; color: #22262b; font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 12px; }
+h1 { margin: 0; font-size: 1.35rem; white-space: nowrap; }
+header p { flex: 1 1 40ch; margin: 0; color: #59636e; font-size: 14px; }
+/* The exercise and the chat stand side by side: an answer about the code is read next to the code. */
+main { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; min-height: 560px; }
+.exercise, .assistant { display: flex; flex-direction: column; min-height: 0; padding: 16px; border: 1px solid #d9d3c5; border-radius: 12px; background: #fff; }
+#exercises { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .exercise button { padding: 6px 14px; border: 1px solid #b7ae9a; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
 .exercise button[aria-pressed="true"] { border-color: #1b5e54; background: #1b5e54; color: #fff; }
 .exercise button:disabled { opacity: 0.5; cursor: default; }
 .exercise h2 { margin: 0 0 4px; font-size: 1.2rem; }
-#code { display: block; width: 100%; height: 400px; margin: 4px 0 12px; padding: 12px; border: 1px solid #d9d3c5; border-radius: 8px; background: #fbfaf7; font: 14px/1.45 ui-monospace, Menlo, monospace; resize: vertical; tab-size: 4; }
+.exercise p { margin: 0 0 8px; }
+#code { display: block; flex: 1 1 0; width: 100%; min-height: 160px; margin: 4px 0 12px; padding: 12px; border: 1px solid #d9d3c5; border-radius: 8px; background: #fbfaf7; font: 14px/1.45 ui-monospace, Menlo, monospace; resize: none; tab-size: 4; }
+.exercise-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The way to the chat when it stands under the exercise: only on a narrow screen. */
+.ask-link { display: none; margin-left: auto; color: #1b5e54; font-weight: 600; }
 
-/* Assistant layout. Append to the site's stylesheet and set the colors to the site's palette. */
-.assistant { margin-top: 48px; }
+/* Assistant layout. */
+/* Left to screen readers: the chat header shows the same words. */
+.assistant-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#assistant-status { margin: 0 0 8px; color: #59636e; font-size: 14px; }
+.assistant-note { margin: 8px 0 0; color: #59636e; font-size: 12.5px; line-height: 1.4; }
 
 /* The runtime reads these variables for its chat, settings and agent panels.
    The chat background below also uses --ns-bg. White text sits on --ns-primary (the
@@ -32,19 +42,43 @@ main { display: grid; gap: 24px; }
   --ns-muted: #59636e;
 }
 
-.assistant-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
-  gap: 16px;
-  margin-top: 16px;
-}
+/* The parts of the chat from top to bottom: the header, who answers, the AI model settings, the
+   conversation. The conversation takes the room that is left, and its input stays in the window. */
+#agent-app { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+#agent-app > [data-ns-slot] { flex: none; }
+#agent-app > [data-ns-slot="chat"] { flex: 1 1 0; min-height: 200px; }
+/* Without a key (site.js sets the class) nothing can be asked yet: the chat is one message that
+   points at the settings under it. Its input stays, as the organizers' check expects it on the page. */
+#agent-app.needs-key > [data-ns-slot="settings"] { order: 1; }
+#agent-app.needs-key > [data-ns-slot="chat"] { flex: none; min-height: 0; }
+#agent-app.needs-key .ns-chat { height: auto; }
+#agent-app.needs-key .ns-action-status { display: none; }
+/* The runtime gives the chat a height of at least 480px, which would push the input out of the window. */
+#agent-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; background: var(--ns-bg); }
 
-/* Set the height once the runtime has mounted the chat, so a failed load leaves no
-   empty box. */
-#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 720px; }
-/* The runtime gives the chat no background of its own. Keep --ns-msgbg different from
-   --ns-bg, or bot replies lose their bubble. */
-#agent-app .ns-chat { background: var(--ns-bg); }
+/* Who answers, in one line: this site's agent, then the agent of the other website it asks. */
+#agent-app [data-ns-slot="agents"] > .ns-agents { flex-direction: row; flex-wrap: wrap; align-items: center; height: auto; padding: 8px 12px; }
+/* The heading wraps in a narrow column of its own, so the two agents get the width. */
+#agent-app .ns-agents h3 { flex: 0 0 76px; }
+#agent-app #ns-anodes { display: flex; flex: 1 1 320px; align-items: stretch; gap: 30px; }
+#agent-app .ns-anode { position: relative; flex: 1 1 0; padding: 6px 10px; }
+#agent-app .ns-anode + .ns-anode::before { content: "\2192"; position: absolute; left: -22px; top: 50%; translate: 0 -50%; color: var(--ns-muted); }
+/* The Developer view takes the same place; it needs a height of its own. */
+#agent-app [data-ns-slot="agents"] > .ns-dev { height: 300px; }
+
+/* The settings stand above the conversation: without a key they are the first step. What the
+   chat's first message already says is not repeated here. */
+#agent-app .ns-settings { border: 1px solid var(--ns-border); border-radius: 10px; }
+#agent-app .ns-settings-body { gap: 4px; }
+/* The key field and the buttons that start the chat stand first, so a low window shows them without a
+   scroll; the help and the saved setups follow. The runtime's markup is unchanged. */
+#agent-app .ns-settings-body > #ns-in-use { order: -3; }
+#agent-app .ns-settings-body > label:has(#ns-key) { order: -2; }
+#agent-app .ns-settings-body > .ns-start-actions { order: -1; }
+#agent-app .ns-key-help { padding: 8px; gap: 4px; }
+#agent-app .ns-key-providers a { padding: 3px 8px; }
+#agent-app .ns-key-help > p,
+#agent-app .ns-key-help > .ns-hint { display: none; }
 
 /* Site-wide form rules often stretch the runtime's own controls. Undo them here. */
 #agent-app input[type="checkbox"],
@@ -101,8 +135,19 @@ body > dialog button { margin-right: 8px; }
 .assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .assistant-review .assistant-decline { background: transparent; color: inherit; border: 1px solid currentColor; }
 
-@media (max-width: 760px) {
-  .assistant-panels { grid-template-columns: 1fr; }
+@media (max-width: 520px) {
+  /* A phone: the two agents stand one under the other, with the arrow between them. */
+  #agent-app #ns-anodes { flex-direction: column; gap: 22px; }
+  #agent-app .ns-anode + .ns-anode::before { content: "\2193"; left: 50%; top: -20px; translate: -50% 0; }
+}
+@media (max-width: 900px) {
+  /* One column: the exercise, then the chat at its own height. */
+  body { display: block; height: auto; }
+  main { grid-template-columns: 1fr; grid-template-rows: auto; min-height: 0; }
+  #code { flex: none; height: 400px; resize: vertical; }
+  #agent-app { overflow-y: visible; }
+  #agent-app:not(.needs-key) > [data-ns-slot="chat"] { flex: none; height: 560px; }
+  .ask-link { display: inline; }
   /* On a phone, each detail goes under its label, so an email is not split. */
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }

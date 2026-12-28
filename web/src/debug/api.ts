@@ -64,8 +64,9 @@ export interface DebugApi {
   parts(): { id: string; type: string; pins: Record<string, number>; origin: string; enabled: boolean }[];
   // Devices without a model: whether a device is drawn on the board, and its center in drawing area pixels.
   devices(): { id: string; drawn: boolean; point: { x: number; y: number } | null }[];
-  // Labels of part columns on the board drawing (the LEDs of the 20K) and the rectangles they must not touch:
-  // the chip (the first block) and the device plates; and the chip name, which stays inside the chip (decision 265).
+  // Labels of part columns on the board drawing (the LEDs of the 20K: the endings and the common start above the
+  // column, decision 266) and the rectangles they must not touch: the chip (the first block), the device plates and
+  // the header pads; and the chip name, which stays inside the chip (decision 265).
   // Drawing area pixels of the last frame.
   labelLayout(): {
     labels: { text: string; left: number; right: number; top: number; bottom: number }[];

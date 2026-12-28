@@ -69,7 +69,8 @@ for (const size of [
     await createFromExample(page, "blink3");
     await page.waitForTimeout(300);
     const { labels, blocks, chipName } = await sim(page, (api) => api.labelLayout());
-    expect(labels).toHaveLength(6);
+    // One look at every size (decision 266): the digits at the LEDs and the common start "LED" above the column.
+    expect(labels.map((label) => label.text)).toEqual(["0", "1", "2", "3", "4", "5", "LED"]);
     // The chip name stays inside the chip outline: wider, it ran onto the LED labels "2" and "3" (decision 265).
     const chip = blocks[0];
     expect(chipName?.text).toBe("GW2AR-18C");

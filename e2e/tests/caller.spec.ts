@@ -166,6 +166,8 @@ test("демо-сайт: лаборатория другого сайта соб
   await card.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(chat).toContainText("Tutor:", { timeout: 60_000 });
   await expect(chat).toContainText("led[0] measured 2 Hz"); // the exercise's mistake: twice too fast
+  // FPGASIM_SHOTS=<folder>: a picture of the page after an answer, for a look by eye.
+  if (process.env.FPGASIM_SHOTS) await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/caller-answer.png` });
 
   // The corrected code: the same question gives 1 Hz.
   const code = page.locator("#code");

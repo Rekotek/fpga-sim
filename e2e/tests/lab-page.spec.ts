@@ -170,17 +170,28 @@ test("сервер не ответил: после «Повторить» стр
   await expectLab(page);
 });
 
-test("без ключа поле ключа видно сразу, и колесо мыши прокручивает настройки до поля вопроса и обратно", async ({
-  page,
-}) => {
+test("без ключа видны сразу поле ключа и поле вопроса; настройки прокручиваются в своей колонке", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await page.goto("/lab?debug=1");
   await expectLab(page);
+  // The settings stand beside the chat, from their start (decision 266): nothing has to be scrolled to connect a
+  // provider or to see where a question goes.
   const key = page.locator("#ns-key");
+  // FPGASIM_SHOTS=<folder>: pictures of the lab without a key in both themes, for a look by eye.
+  if (process.env.FPGASIM_SHOTS) {
+    await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/lab-no-key.png` });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.screenshot({ path: `${process.env.FPGASIM_SHOTS}/lab-no-key-dark.png` });
+    await page.emulateMedia({ colorScheme: "light" });
+  }
+  await expect(page.getByText("In use: no key yet")).toBeInViewport({ ratio: 1 });
   await expect(key).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#ns-apply")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#ns-send")).toBeInViewport({ ratio: 1 });
+  // The mouse wheel moves the settings column only: the question field stays where it is.
   await key.hover();
   await page.mouse.wheel(0, 3000);
+  await expect(page.locator(".ns-settings-advanced > summary")).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#ns-send")).toBeInViewport({ ratio: 1 });
   await page.mouse.wheel(0, -3000);
   await expect(page.getByText("In use: no key yet")).toBeInViewport({ ratio: 1 });
