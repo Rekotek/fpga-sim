@@ -357,6 +357,10 @@ starts with a pointer to a later decision.
 
 - 262. GitHub Sponsors: a sponsor button in the repository and a "Support" section in the README
 
+**2026-12-27. Author's tasks: the hackathon review**
+
+- 263. The lab manifest's peer note says that other sites call the lab through the bridge
+
 **2026-12-28. Author's tasks: the lessons in English**
 
 - 264. The comments and testbench messages of the 32 lessons are in English
@@ -5677,6 +5681,23 @@ they did not.
   section "Support" / "Поддержка" before the license. The tiers promise nothing with a date or a service level.
 - **For the author.** The button shows on the repository page after Settings → General → Features → Sponsorships is
   switched on.
+
+## 2026-12-27. Author's tasks: the hackathon review
+
+### 263. The lab manifest's peer note says that other sites call the lab through the bridge
+
+2026-12-27, the author's command; item 6 of the text section of the hackathon review of 2026-12-26.
+
+- **Why.** `agentic/site/agent-manifest.json` said in `peer_policy.note`: "Local agents and page-local actions only."
+  That is true of the runtime's peers (the lab calls no other network, `mode: "closed"`), but a judge reads it as
+  "no other site can use the lab", while the bridge shares three actions with other sites (decision 221) and the
+  demo caller uses them.
+- **The change.** Only the text of the note: the lab calls no other agent networks; other sites can call `fpga_lab`
+  through the action bridge, `list_examples` and `read_example` for every site, `check_design` only for approved
+  sites. `mode`, `allowed_peers` and the bridge do not change; the runtime reads the mode, not the note.
+- **Checked.** `make check-agentic`.
+- **For the author.** The manifest is a static file of the lab: it reaches production with `make deploy-web`. After
+  the deployment run the organizers' Stage 1 check again.
 
 ## 2026-12-28. Author's tasks: the lessons in English
 

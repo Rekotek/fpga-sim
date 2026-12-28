@@ -28,7 +28,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "The lab calls no other agent networks. Other sites can call fpga_lab through the action bridge (bridge/): list_examples and read_example for every site, check_design only for approved sites."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
