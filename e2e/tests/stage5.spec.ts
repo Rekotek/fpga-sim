@@ -328,6 +328,7 @@ test("файлы проекта создаются, переименовываю
   await page.getByTestId("limits-open").click();
   await expect(page.getByTestId("limits").locator("li")).toHaveCount(6);
   await expect(page.getByTestId("limits")).toContainText("Двунаправленные выводы не работают");
+  await expect(page.getByTestId("limits-notice")).toContainText("не официальный продукт Sipeed");
   await page.getByTestId("limits-close").click();
   await expect(page.getByTestId("limits")).toBeHidden();
 });
