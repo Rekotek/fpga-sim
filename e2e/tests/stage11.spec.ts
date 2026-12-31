@@ -56,7 +56,7 @@ test("краткая справка открывается с экрана пр�
   await expect(page.getByTestId("help")).toBeVisible();
   expect(await sim(page, (api) => api.help())).toEqual({
     open: true,
-    sections: 8,
+    sections: 9,
     shots: 8,
   });
   // Screenshots (decision 116): all loaded, the set matches the interface theme.
@@ -69,7 +69,7 @@ test("краткая справка открывается с экрана пр�
   await expect
     .poll(async () => (await shots()).every((src) => src && src.endsWith(dark ? "-dark.png" : "-light.png")))
     .toBe(true);
-  await expect(page.getByTestId("help-section")).toHaveCount(8);
+  await expect(page.getByTestId("help-section")).toHaveCount(9);
   await expect(page.getByTestId("help")).toContainText("Ctrl+Enter");
   // No dictionary keys are left in the help text.
   await expect(page.getByTestId("help")).not.toContainText("help.");

@@ -370,6 +370,10 @@ starts with a pointer to a later decision.
 
 - 266. The chat stands beside what it is about; the settings and the agents leave the conversation
 
+**2026-12-31. Author's tasks: the answer of Sipeed**
+
+- 267. The project says that it is independent of Sipeed
+
 ## 2026-11-18. Stage 0: measuring speed and build time
 
 Numbers and tables are in `docs/stage0-report.md` and `bench/results.json`.
@@ -5807,3 +5811,19 @@ from the pictures alone.
   time of day they show.
 - **After a deployment:** the organizers' Stage 1 check with a real key; the gallery and the clips of the video show
   the old look.
+
+### 267. The project says that it is independent of Sipeed
+
+2026-12-31. Sipeed answered the author's letter: the names "Sipeed" and "Tang Nano" and our own board drawings may be
+used in the project and in its video, if they describe the simulated boards, the drawings carry no Sipeed logo or
+trademark, and the project and the video say that FPGA SIM is independent and not an official Sipeed product.
+
+- **README** (both languages): the section "Trademarks" with the whole text that Sipeed proposed.
+- **Interface:** the first two sentences of it, in the "Simulator limits" dialog (`limits.notice`) and in the new last
+  section of the help, "About the project" (`help.about`). The sentence about what Sipeed is grateful for stays in the
+  README: in the interface it does not help the user.
+- **Source of the layout.** Sipeed allows its wiki materials with attribution. The positions of the parts follow the wiki
+  photos (decision 195), so the README and the help name the Sipeed Wiki. The license of the wiki was not found.
+- **A rule for later:** no "Sipeed" or "Tang Nano" text and no logo on the board drawing itself. The names stand in the
+  text around it.
+- The demo site "Verilog tutor" is not changed: it names the board once and links to FPGA SIM.

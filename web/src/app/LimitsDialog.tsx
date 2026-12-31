@@ -21,6 +21,10 @@ export function LimitsButton() {
             <li key={item}>{t(`limits.${item}`)}</li>
           ))}
         </ul>
+        {/* The independence notice that Sipeed asked for (decision 267). */}
+        <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground" data-testid="limits-notice">
+          {t("limits.notice")}
+        </p>
       </DialogFrame>
     </Dialog>
   );

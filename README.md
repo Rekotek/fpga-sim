@@ -169,6 +169,15 @@ FPGA SIM is free and open source. If it helps you or your students, you can
 [sponsor it on GitHub](https://github.com/sponsors/Rekotek): the money pays for the build server,
 new boards and the assistant's AI costs.
 
+## Trademarks
+
+FPGA SIM is an independent, community-driven open-source project and is not an official Sipeed product. Sipeed and
+Tang Nano are trademarks of Shenzhen Sipeed Technology Co., Ltd. Sipeed is grateful to the open-source community and
+happy to see Tang Nano boards used in education.
+
+The board drawings are our own. The positions of the parts on them follow the photos of the board pages in the
+[Sipeed Wiki](https://wiki.sipeed.com).
+
 ## License
 
 MIT, see `LICENSE`. The course lessons in `examples/lessons/` are by the same author and are under

@@ -172,6 +172,10 @@ those of 2026-12-07 to 2026-12-28 with their checks and deployments: `git show 5
   in the "Agent lab" tab the AI model settings and the agents stand in a column beside the chat; "LED" stands above the
   LED column at every size of the drawing; the help pictures are retaken. The gallery and the clips of the video were
   retaken the same day (out of Git, next to the plan).
+- **2026-12-31.** Sipeed allowed the use of its names and of our board drawings; the note that FPGA SIM is independent
+  stands in both READMEs, in the "Simulator limits" dialog and in the help (decision 267). Checked: `make lint-web
+  lint-scripts test-web`, and in Chromium the two e2e tests of these dialogs with a stub in place of the build server
+  (no Docker there). Not done: the whole `make e2e`, the deployment (`make deploy-web`).
 
 ## Deployments
 

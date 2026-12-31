@@ -26,6 +26,7 @@ export const HELP_SECTIONS: [name: string, items: number, shots: HelpShot[]][] =
   ["debug", 5, ["signals", "waves", "testbench"]],
   ["folder", 3, []],
   ["limits", 2, []],
+  ["about", 2, []],
 ];
 const SECTIONS = HELP_SECTIONS;
 const SHOTS = SECTIONS.reduce((sum, [, , shots]) => sum + shots.length, 0);
