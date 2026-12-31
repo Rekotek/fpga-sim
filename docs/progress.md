@@ -3,7 +3,7 @@
 The first section says where we are now. Format of a new entry: the date, what was done, what was
 postponed and why, which decisions were made (details are in `docs/decisions.md`).
 
-## Where we are now (2026-12-28)
+## Where we are now (2026-12-31)
 
 **Version 1 is complete.** All stages of spec section 12 (0–11) are done and merged into `main`; the
 summary is `docs/v1-report.md`. New work follows the author's task, and its entry is appended to section
@@ -175,15 +175,17 @@ those of 2026-12-07 to 2026-12-28 with their checks and deployments: `git show 5
 - **2026-12-31.** Sipeed allowed the use of its names and of our board drawings; the note that FPGA SIM is independent
   stands in both READMEs, in the "Simulator limits" dialog and in the help (decision 267). Checked: `make lint-web
   lint-scripts test-web`, and in Chromium the two e2e tests of these dialogs with a stub in place of the build server
-  (no Docker there). Not done: the whole `make e2e`, the deployment (`make deploy-web`).
+  (no Docker there). Deployed the same day, `20261231-0726-65f61e1`. Looked at on production as a guest, in Chromium:
+  the note in the "Simulator limits" dialog, a run of `blink3` (built from the cache), the lab loads with 17 actions.
+  Not done: the whole `make e2e`, the short run of `make e2e-prod`, the new help section on production.
 
 ## Deployments
 
-Production on 2026-12-28:
+Production on 2026-12-31:
 
 | What | Release | The one before |
 |---|---|---|
-| Static files | `20261228-1454-af80289` | `20261228-1251-4dc7791` |
+| Static files | `20261231-0726-65f61e1` | `20261228-1454-af80289` |
 | Build server | `20261227-1648-4e2505b` | `20261224-2342-622b8ed` |
 | Demo caller | from the commit `af80289`, 2026-12-28 | `20261227-1648-4e2505b` |
 
