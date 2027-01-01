@@ -5823,7 +5823,8 @@ trademark, and the project and the video say that FPGA SIM is independent and no
   section of the help, "About the project" (`help.about`). The sentence about what Sipeed is grateful for stays in the
   README: in the interface it does not help the user.
 - **Source of the layout.** Sipeed allows its wiki materials with attribution. The positions of the parts follow the wiki
-  photos (decision 195), so the README and the help name the Sipeed Wiki. The license of the wiki was not found.
+  photos (decision 195), so the README and the help name the Sipeed Wiki. The wiki repository `sipeed/sipeed_wiki` is
+  under the MIT license (its `LICENSE` file, checked 2027-01-01).
 - **A rule for later:** no "Sipeed" or "Tang Nano" text and no logo on the board drawing itself. The names stand in the
   text around it.
 - The demo site "Verilog tutor" is not changed: it names the board once and links to FPGA SIM.
